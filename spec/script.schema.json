@@ -1,0 +1,279 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ostim-vn.local/script.schema.json",
+  "title": "OStim VN script pack file",
+  "description": "A file in Data/OStimVN/scripts/<pack>/ (not pack.json): a map of script id to script. See docs/reference.md (every field) and docs/errors.md. tools/check-scripts.js checks what a schema can't (reachability, end paths, placeholders).",
+  "type": "object",
+  "propertyNames": { "pattern": "^[a-z0-9][a-z0-9-]*$" },
+  "additionalProperties": { "$ref": "#/$defs/script" },
+  "x-inherited": {
+    "description": "What a version (versionOf) takes from its main script unless it sets the field itself, as OStimVN.dll does at load (dll/src/PackLoad.cpp kInherited; docs/versions.md section 2). The DLL is the truth: change this list only with the DLL. Read by the Studio's checker and Play mode (view/dev/studio/js/check-core.js, play/wouldplay.js).",
+    "fields": ["title", "trigger", "priority", "cast", "requires", "setup", "sets", "public", "watch", "memory", "memoryInterrupted"]
+  },
+  "$defs": {
+    "text": {
+      "description": "English text, or a map of language code to text.",
+      "oneOf": [
+        { "type": "string" },
+        { "type": "object", "propertyNames": { "pattern": "^[a-z]{2}$" }, "additionalProperties": { "type": "string" }, "minProperties": 1 }
+      ]
+    },
+    "formRef": { "type": "string", "pattern": "^[^|]+\\.(esm|esp|esl)\\|[0-9A-Fa-f]{1,8}$" },
+    "characterId": { "type": "string", "pattern": "^(player|[^|]+\\.(esm|esp|esl)\\|[0-9A-Fa-f]{6})$" },
+    "compare": {
+      "description": "A comparison: \">=20\", \"<3\", \"==1\", \"!=0\", or a bare number (==).",
+      "oneOf": [{ "type": "number" }, { "type": "string", "pattern": "^\\s*(>=|<=|==|!=|>|<)?\\s*-?[0-9.]+\\s*$" }]
+    },
+    "sets": {
+      "type": "object",
+      "additionalProperties": { "oneOf": [{ "type": "integer" }, { "type": "string", "pattern": "^[+-][0-9]+$" }] }
+    },
+    "requires": {
+      "type": "object",
+      "properties": {
+        "quest": { "type": "object", "propertyNames": { "$ref": "#/$defs/formRef" }, "additionalProperties": { "$ref": "#/$defs/compare" } },
+        "global": { "type": "object", "propertyNames": { "$ref": "#/$defs/formRef" }, "additionalProperties": { "$ref": "#/$defs/compare" } },
+        "follower": { "oneOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }] },
+        "rank": { "type": "object", "additionalProperties": { "$ref": "#/$defs/compare" } },
+        "item": { "type": "object", "propertyNames": { "$ref": "#/$defs/formRef" }, "additionalProperties": { "type": "integer", "minimum": 1 } },
+        "hour": { "type": "array", "items": { "type": "number", "minimum": 0, "maximum": 24 }, "minItems": 2, "maxItems": 2 },
+        "flags": { "type": "object", "additionalProperties": { "$ref": "#/$defs/compare" } },
+        "condition": { "$ref": "#/$defs/formRef" },
+        "nearby": { "type": "object", "additionalProperties": { "type": "number", "exclusiveMinimum": 0 } },
+        "furniture": { "type": "string" },
+        "where": {
+          "type": "object", "additionalProperties": false,
+          "description": "the place and the player's situation (OStimVN.dll checks it; reason key where)",
+          "properties": {
+            "places": { "type": "array", "items": { "anyOf": [{ "enum": ["inn", "home", "house", "dwelling", "city", "town", "settlement", "store", "temple", "castle", "guild", "farm", "mine", "jail", "dungeon", "camp"] }, { "$ref": "#/$defs/formRef" }] } },
+            "indoors": { "type": "boolean" }, "sneaking": { "type": "boolean" }, "riding": { "type": "boolean" }, "fighting": { "type": "boolean" },
+            "weather": { "enum": ["clear", "cloudy", "rain", "snow"] }
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "inlineRequires": {
+      "$ref": "#/$defs/requires",
+      "not": { "required": ["furniture"] }
+    },
+    "conditionalNext": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["beat"],
+        "properties": {
+          "beat": { "type": "string", "minLength": 1 },
+          "requires": { "$ref": "#/$defs/inlineRequires" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "line": {
+      "type": "object",
+      "required": ["who", "text"],
+      "properties": {
+        "requires": { "$ref": "#/$defs/inlineRequires" },
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_-]{1,64}$", "description": "Stable line ID, unique within the beat. Studio assigns it to new and individually edited lines." },
+        "who": { "type": "string", "description": "player, partner, partner2..., narrator, or a cast role" },
+        "text": { "$ref": "#/$defs/text" },
+        "emotion": { "type": "string" },
+        "emotions": {
+          "type": "object",
+          "description": "Portrait emotions by actor key. The speaker's emotion takes precedence.",
+          "additionalProperties": { "type": "string", "pattern": "^[a-z0-9_-]{1,32}$" }
+        },
+        "expression": { "type": "string", "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]*$", "description": "an OStim expression event the speaker's face plays when the line shows: kiss, moan, spank, climax (mods add more), or none (docs/reference.md section 9d)" }
+      },
+      "additionalProperties": false
+    },
+    "choice": {
+      "type": "object",
+      "required": ["text", "next"],
+      "properties": {
+        "requires": { "$ref": "#/$defs/inlineRequires" },
+        "text": { "$ref": "#/$defs/text" },
+        "next": { "type": "string" },
+        "sets": { "$ref": "#/$defs/sets" }
+      },
+      "additionalProperties": false
+    },
+    "clothesWhat": {
+      "description": "\"all\", one part, or a list of parts: head, top, bottom, hands, feet, or a biped slot number 30-61",
+      "oneOf": [
+        { "const": "all" },
+        { "enum": ["head", "top", "bottom", "hands", "feet"] },
+        { "type": "array", "minItems": 1, "items": { "oneOf": [
+          { "enum": ["head", "top", "bottom", "hands", "feet"] },
+          { "type": "integer", "minimum": 30, "maximum": 61 } ] } }
+      ]
+    },
+    "name": { "type": "string", "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]*$" },
+    "expression": {
+      "description": "an OStim expression event (kiss, moan, spank, climax; mods add more), or none (OStim's own face again); bare (everyone) or per person",
+      "oneOf": [{ "$ref": "#/$defs/name" }, { "type": "object", "minProperties": 1, "additionalProperties": { "$ref": "#/$defs/name" } }]
+    },
+    "excitement": {
+      "description": "OStim excitement 0-100; bare (everyone) or per person",
+      "oneOf": [{ "type": "number", "minimum": 0, "maximum": 100 }, { "type": "object", "minProperties": 1, "additionalProperties": { "type": "number", "minimum": 0, "maximum": 100 } }]
+    },
+    "climax": {
+      "description": "hold (no climax yet), allow (again), now; bare (everyone) or per person",
+      "oneOf": [{ "enum": ["hold", "allow", "now"] }, { "type": "object", "minProperties": 1, "additionalProperties": { "enum": ["hold", "allow", "now"] } }]
+    },
+    "equipTypes": {
+      "oneOf": [{ "$ref": "#/$defs/name" }, { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/name" } }]
+    },
+    "equip": {
+      "description": "OStim equip object types (strapon, book, light, tongue, tail; mods add more): one or a list; bare (everyone) or per person",
+      "oneOf": [{ "$ref": "#/$defs/equipTypes" }, { "type": "object", "minProperties": 1, "additionalProperties": { "$ref": "#/$defs/equipTypes" } }]
+    },
+    "mute": {
+      "description": "true: no moans or talk, false: back on; bare (everyone) or per person",
+      "oneOf": [{ "type": "boolean" }, { "type": "object", "minProperties": 1, "additionalProperties": { "type": "boolean" } }]
+    },
+    "onClimax": {
+      "type": "object", "minProperties": 1, "additionalProperties": { "type": "string" },
+      "description": "{ who: beat }: when that person climaxes the story goes to that beat and cuts Back history (who: player, partner, a cast role, or everyone for anyone)"
+    },
+    "clothes": {
+      "description": "everyone (a bare value), or per person: player, partner, partner2..., a cast role, or everyone",
+      "oneOf": [
+        { "$ref": "#/$defs/clothesWhat" },
+        { "type": "object", "minProperties": 1, "additionalProperties": { "$ref": "#/$defs/clothesWhat" } }
+      ]
+    },
+    "beat": {
+      "type": "object",
+      "required": ["say"],
+      "properties": {
+        "scene": { "type": "string", "description": "the OStim scene id; optional (the scene stays where it is)" },
+        "fallback": {
+          "description": "scene(s) to play instead when `scene` is not installed (its animation pack is missing), first installed one wins; use base OStim scenes",
+          "oneOf": [
+            { "type": "string" },
+            { "type": "array", "items": { "type": "string" }, "minItems": 1 }
+          ]
+        },
+        "speed": { "type": "integer", "minimum": 0 },
+        "say": { "type": "array", "items": { "$ref": "#/$defs/line" } },
+        "next": { "oneOf": [{ "type": "string" }, { "$ref": "#/$defs/conditionalNext" }] },
+        "choices": { "type": "array", "items": { "$ref": "#/$defs/choice" }, "minItems": 1 },
+        "prompt": { "$ref": "#/$defs/text" },
+        "end": { "const": true },
+        "then": {
+          "description": "on an end beat: the same scene moves to furniture of that type and plays the next story with the same people (docs/api.md section 5, \"Then\")",
+          "type": "object",
+          "required": ["story"],
+          "properties": {
+            "story": { "type": "string", "description": "the story that plays next (its version that fits the actors)" },
+            "furniture": { "type": "string", "description": "an OStim furniture type (bed, chair, table...); default: the next story's setup.furniture, else they stay where they are" },
+            "ref": { "$ref": "#/$defs/formRef", "description": "a placed furniture reference to use first, when it is near and free" },
+            "radius": { "type": "number", "exclusiveMinimum": 0, "description": "search radius in game units, default 1500" },
+            "fallback": { "type": "string", "description": "the story that plays where they are when no such furniture is near; none: the scene ends" },
+            "join": { "type": "boolean", "description": "watch stories only: the player joins the NPCs' thread and the next story (a story with the player) plays (docs/api.md section 12)" }
+          },
+          "additionalProperties": false
+        },
+        "sets": { "$ref": "#/$defs/sets" },
+        "test": { "type": "integer", "minimum": 0 },
+        "hold": { "type": "number", "minimum": 0 },
+        "undress": { "$ref": "#/$defs/clothes", "description": "clothes OStim takes off when the beat shows (docs/reference.md section 9c)" },
+        "dress": { "$ref": "#/$defs/clothes", "description": "clothes OStim puts back on (what it took off in this scene) when the beat shows" },
+        "expression": { "$ref": "#/$defs/expression", "description": "faces when the beat shows (docs/reference.md section 9d)" },
+        "excitement": { "$ref": "#/$defs/excitement", "description": "OStim excitement when the beat shows; Back restores it" },
+        "climax": { "$ref": "#/$defs/climax" },
+        "equip": { "$ref": "#/$defs/equip", "description": "equip objects OStim puts on when the beat shows" },
+        "unequip": { "$ref": "#/$defs/equip", "description": "equip objects OStim takes off when the beat shows" },
+        "mute": { "$ref": "#/$defs/mute" },
+        "onClimax": { "$ref": "#/$defs/onClimax", "description": "while this beat shows (before the story's onClimax)" },
+        "leave": { "type": "boolean", "description": "an end beat of a watch story: the watcher walks away and the NPCs carry on (docs/api.md section 12)" },
+        "noBack": { "type": "boolean", "default": false, "description": "true: when this beat shows, it becomes the earliest beat Back can reach" },
+        "sequence": { "$ref": "#/$defs/name", "description": "an OStim sequence id: it plays when the beat shows; when it ends the story goes on (next or end). Not with scene or choices" },
+        "memory": { "$ref": "#/$defs/text", "description": "an end beat: what SkyrimNet NPCs remember when the story ends here; replaces the story's memory (docs/reference.md, Memory for SkyrimNet)" }
+      },
+      "oneOf": [
+        { "required": ["next"], "not": { "anyOf": [{ "required": ["choices"] }, { "required": ["end"] }] } },
+        { "required": ["choices"], "not": { "anyOf": [{ "required": ["next"] }, { "required": ["end"] }] } },
+        { "required": ["end"], "not": { "anyOf": [{ "required": ["next"] }, { "required": ["choices"] }] } }
+      ],
+      "additionalProperties": false
+    },
+    "script": {
+      "type": "object",
+      "required": ["start", "beats"],
+      "anyOf": [{ "required": ["title"] }, { "required": ["versionOf"] }],
+      "properties": {
+        "title": { "$ref": "#/$defs/text", "description": "a version (versionOf) takes its main script's title unless it sets one" },
+        "pairing": {
+          "description": "who the script is written for, in any order (the DLL seats it in the slot order of the story's first scene). Letters (people only): M, F or * (any), e.g. \"MF\"; one letter is a solo story. Or a list of slots, for creatures: [{ \"sex\": \"F\" }, { \"type\": \"troll\" }]. 1 to 8 slots. Without it: any sexes, as many actors as the start scene has (docs/reference.md section 7)",
+          "oneOf": [
+            { "type": "string", "pattern": "^[MF*]+$" },
+            { "type": "array", "minItems": 1, "items": {
+              "type": "object", "additionalProperties": false,
+              "properties": {
+                "type": { "type": "string", "pattern": "^[a-z0-9_ -]{1,64}$", "description": "OStim's actor type for the slot, lower case (\"npc\" for people, the default; creature packs add types such as \"troll\")" },
+                "sex": { "enum": ["M", "F", "*"], "description": "M, F or * (any). Default * for creatures; required for a person (npc) slot" }
+              },
+              "anyOf": [{ "required": ["sex"] }, { "required": ["type"], "properties": { "type": { "not": { "const": "npc" } } } }]
+            } }
+          ]
+        },
+        "soloFallback": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$", "description": "solo human version to use at a new start when this human + creature version has no installed animations" },
+        "versionOf": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$", "description": "the id of the main script of the story (same pack, not itself a version). The version takes the main script's fields listed in x-inherited (title, trigger, priority, cast, requires, setup, sets, public, watch, memory, memoryInterrupted) unless it sets them (docs/reference.md section 6)" },
+        "start": { "type": "string" },
+        "watch": { "type": "boolean", "description": "true: a watch story (API 3): the thread holds only the cast, the player watches (docs/api.md section 12). The main script's; a version can't change it" },
+        "memory": { "$ref": "#/$defs/text", "description": "with SkyrimNet installed: one or two sentences each NPC of the cast remembers when the story reaches an end beat (third person, past tense, {player} and roles for the names; English is best). At most 400 characters are sent (docs/reference.md, Memory for SkyrimNet)" },
+        "memoryInterrupted": { "$ref": "#/$defs/text", "description": "the same, sent when the story is cut short (End, the scene stopped). Without it nothing is sent then" },
+        "mute": { "$ref": "#/$defs/mute", "description": "moans when the story starts (docs/reference.md section 9d)" },
+        "onClimax": { "$ref": "#/$defs/onClimax", "description": "on every beat, for the climaxes the beat's own onClimax doesn't name" },
+        "trigger": {
+          "description": "how the script starts; default manual (docs/reference.md section 5). test: only OSVTest / OSVCall",
+          "oneOf": [
+            { "enum": ["scene", "manual", "quest", "test"] },
+            { "type": "array", "items": { "enum": ["scene", "manual", "quest", "test"] }, "minItems": 1 }
+          ]
+        },
+        "public": { "type": "boolean", "description": "true keeps bystanders on their normal schedules during this story. Versions inherit this setting." },
+        "priority": { "type": "number" },
+        "cast": {
+          "type": "object",
+          "propertyNames": { "pattern": "^[a-z][a-z0-9_-]*$" },
+          "additionalProperties": {
+            "type": "object",
+            "properties": { "id": { "$ref": "#/$defs/characterId" }, "optional": { "type": "boolean" } },
+            "additionalProperties": false
+          }
+        },
+        "setup": {
+          "type": "object",
+          "properties": {
+            "duration": { "type": "number", "minimum": 1, "maximum": 600, "description": "watch stories: minutes the NPC thread may run (default 120)" },
+            "positions": { "type": "array", "items": { "type": "string" } },
+            "dominant": { "type": "array", "items": { "type": "string" } },
+            "furniture": {
+              "oneOf": [
+                { "const": false },
+                {
+                  "type": "object",
+                  "required": ["type"],
+                  "properties": { "type": { "type": "string" }, "radius": { "type": "number", "exclusiveMinimum": 0 }, "required": { "type": "boolean" } },
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "undress": { "type": "boolean" },
+            "auto": { "type": "boolean" },
+            "postDialogue": { "type": "boolean" }
+          },
+          "additionalProperties": false
+        },
+        "requires": { "$ref": "#/$defs/requires" },
+        "beats": { "type": "object", "additionalProperties": { "$ref": "#/$defs/beat" }, "minProperties": 1 },
+        "sets": { "$ref": "#/$defs/sets" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

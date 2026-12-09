@@ -1,0 +1,17 @@
+name: Story pack / API request
+description: A question or a request about script packs, the Papyrus API, ModEvents or the web API.
+labels: [api]
+body:
+  - type: markdown
+    attributes:
+      value: "Story packs are published as your own mods; this repo takes only small examples."
+  - type: input
+    id: version
+    attributes: { label: OStim VN version and API version }
+  - type: textarea
+    id: want
+    attributes: { label: What do you want to do?, description: "The story or mod you are building, and where OStim VN stops you." }
+    validations: { required: true }
+  - type: textarea
+    id: tried
+    attributes: { label: What did you try?, description: "The pack JSON or Papyrus call, and the checker's output (node tools/check-scripts.js)." }

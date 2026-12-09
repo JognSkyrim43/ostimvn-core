@@ -1,0 +1,105 @@
+# OStim VN data schema (draft 1)
+
+Two kinds of data drive the overlay: **portraits** (who is drawn, and how) and **scenes** (scripts: what is said, what
+the OStim scene does, what the player chooses). Both come in packs (portrait packs, script packs) that the DLL loads;
+the trigger lines for scenes without a script are `overlay/data/lines.js`. Script fields: `ostimvn-studio/docs/reference.md`. The shapes below are what the code reads. Open questions are marked **Q**.
+
+## Portraits
+
+### The image
+
+| | |
+|---|---|
+| File | PNG with a transparent background (a cut-out: no box, no backdrop) |
+| Facing | the figure **looks to the viewer's left**. The overlay mirrors a portrait that stands on the left, so everyone faces the middle. Art that looks right says `facing: "right"`. |
+| Framing | head to hips, the figure centred horizontally, the bottom edge of the image is where the figure is cut off (it stands on the bottom edge of the screen) |
+| Size | about 1024 wide × 1024–1536 tall. Drawn at the "Portrait size" setting (a share of the screen height), times `scale` |
+| Eye line | about a quarter of the way down, so busts of different art line up |
+
+**Q:** one fixed framing (head to hips) for everyone, or also full-body art with its own anchor?
+
+### Characters and portrait packs
+
+A character is identified by its **base NPC record from the game**: `"<plugin>|<local form id, 6 hex>"`, e.g.
+`Skyrim.esm|0A2C8E` for Lydia (modded NPCs the same way); the main character is `player`.
+
+Portraits come in **packs**: `Data/OStimVN/portraits/<pack>/pack.json` plus one folder per character, shipped by MO2
+mods (one character or a whole town) or made by the player. A character uses one pack at a time. Layout, `pack.json`,
+which image shows and the player's settings: **`docs/packs.md`** (schema: `spec/pack.schema.json`).
+
+### The Characters page and the local web server
+
+OStimVN.dll runs a small web server on `127.0.0.1:8790` (this computer only; `WebPort` in OStimVN.ini, 0 = off), the
+way SkyrimNet serves its dashboard. It serves the page files, the portrait images and a JSON API. The portrait part
+is below; the full list (also `/api/info`, `/api/settings`, `/api/scripts`, `/api/scenes`, `/api/actor-types`,
+`/api/apply`) is in `docs/resources.md`.
+
+| | |
+|---|---|
+| `GET /api/characters?q=&limit=` | NPCs from every loaded plugin (no query: the unique, named ones); a creature (a race without `ActorTypeNPC`) has `"creature": true` |
+| `GET /api/nearby?radius=` | the main character and the actors near them |
+| `GET /api/packs` / `POST /api/packs` | the installed packs / a new pack of the player's own |
+| `GET /api/portraits?id=` | the character's images in every pack |
+| `GET /api/portrait-settings` / `POST ...?id=` / `POST /api/pack-settings` | the player's settings (docs/packs.md) |
+| `PUT /api/portrait?pack=&id=&emotion=` (body: PNG / WebP) / `DELETE` | add, replace or remove an image in a pack of the player's own |
+
+The Characters page (`characters.html`) opens in a browser at `http://127.0.0.1:8790/characters.html` while the game
+runs. In game, Settings > "Characters and emotions" opens it in your web browser. Search every character, see who is near
+you, pick one: show or hide, which way the art looks, size, and the image for each emotion (drop a file or Upload).
+
+**Q:** should NPCs without art get a rendered head shot from the game (as Prism does with Phantasm)?
+
+## Scenes (scripts)
+
+The script format (every field, its type, default and behaviour) is in `ostimvn-studio/docs/reference.md`; how a story plays is its
+section 14. The formal schema is `spec/script.schema.json`. This file keeps how the overlay shows texts.
+
+**Stories in a row (`then`).** An end beat's `then` (`{ story, furniture, ref, radius, fallback }`) keeps the OStim
+scene going: the same people move to the furniture (OStim's ChangeFurniture, a short fade) and the next story plays.
+The overlay shows no story for that moment, then the next one's title. Details: `docs/api.md` section 5, "Then".
+
+### Languages
+
+Only the dialogue is translated (lines, choices, script titles). The page's own controls stay English.
+A script pack has one main language (`pack.json` `"language"`, default English; the DLL puts it on each script as
+`language`). Any `text` (a line, a choice) and a script's `title` is either a string in the main language or a map of
+language codes with the main language in it (`ostimvn-studio/docs/reference.md` section 12):
+
+```js
+{ who: "partner", text: { en: "Your hands are cold.", ru: "У вас холодные руки.", de: "Eure Hände sind kalt." } }
+```
+
+- **Which language:** Settings → Language.
+  "Auto" follows the game's language (`sLanguage` in Skyrim.ini, which the DLL reports as `state.lang`), else the
+  browser's, else English.
+- **Missing text:** a line without the language in use shows its pack's main language (else English, else the first
+  language it has). Each miss is logged once to `OStimVN.log` (`i18n: no 'de' text for: …`), so a translator can find
+  the gaps. The trigger lines (`overlay/data/lines.js`) are English.
+- **The languages offered:** Auto comes first. Green languages have text in at least one installed story. Red
+  languages are also selectable and use each story's fallback. English trigger lines do not count as story text.
+  The overlay saves additional language codes supplied by story packs. Choose a language in the MCM to replace an
+  overlay-only choice with one of the MCM languages.
+- `{partners}` joins names with that language's "and" (`overlay/js/i18n.js`, `WORDS`).
+- `osvdev-basic` is in English, Russian, German, French, Spanish, Polish and Chinese, and serves as the example. The
+  translations are machine-quality: a native speaker should review them.
+
+### Long text
+
+- **A line longer than the box** (three lines at the current width and text size) is split into pages when it is shown.
+  The split falls at a sentence end when it can, else between words, else between characters (Chinese and Japanese
+  have no spaces). A split page shows "…" where it carries on. Next and Back step through the pages before they move
+  to the next line, so nothing is cut off and the box never grows past three lines. Pages are measured again when the
+  window size, text size or language changes.
+- **A long speaker name** is cut with "…".
+- **Choices** wrap inside a button no wider than 70% of the screen. A long list scrolls instead of reaching the top band.
+- **Advice for authors:** one or two sentences per line, and a few words per choice with at most about six choices.
+  Text in other languages runs longer (German and Russian run about 30% longer than English), and pages handle that.
+- **Fonts:** Georgia and Bahnschrift cover Latin, Greek and Cyrillic. Chinese, Japanese and Korean fall back to
+  Windows' own fonts (Microsoft YaHei, Yu Gothic, Malgun Gothic). Right-to-left text gets `dir="auto"`.
+
+**Q:** translations as separate files (a translation pack for someone else's script, like portrait packs), instead of
+inline maps. That is easier for translators who don't own the script, but harder to keep in step.
+
+**Q:** a line that changes the scene mid-beat (e.g. a speed change on one line), or keep "one beat = one scene"?
+**Q:** loops and returning to an earlier beat are allowed by the format (it is a graph); should Back then follow the
+path taken (today) or the graph?

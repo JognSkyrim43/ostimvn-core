@@ -1,0 +1,7 @@
+{
+  "name": "OStim VN dev tests",
+  "author": "OStim VN",
+  "version": "1.0.0",
+  "description": "Test-only scripts for the Papyrus API (not shipped). Copy into an installed mod's OStimVN/scripts/ for a test session.",
+  "api": 3
+}

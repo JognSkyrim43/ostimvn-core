@@ -1,0 +1,33 @@
+{
+  "_comment": "Copy to local.config.json (git-ignored) and fill in what you have. Every key is optional; an environment variable with the name in _env wins over the file. Use forward slashes.",
+  "_env": {
+    "mo2": "OSV_MO2", "profile": "OSV_PROFILE", "gameRoot": "OSV_GAME_ROOT", "mods": "MO2_MODS", "modlist": "MO2_MODLIST", "snapshot": "OSV_SNAPSHOT",
+    "ostimScenes": "OSTIM_SCENES", "skeleton": "OSV_SKELETON", "logDir": "OSV_LOG_DIR", "installMod": "OSV_INSTALL_MOD", "backups": "OSV_BACKUPS", "changelog": "OSV_CHANGELOG",
+    "buildDir": "OSV_BUILD", "commonlib": "OSV_COMMONLIB", "vcpkgRoot": "OSV_VCPKG_ROOT", "vcpkgInstalled": "OSV_VCPKG_INSTALLED",
+    "magelightInclude": "OSV_MAGELIGHT", "hde64Src": "OSV_HDE64_SRC", "buildOut": "OSV_OUT", "vsDevCmd": "OSV_VSDEVCMD",
+    "offline": "OSV_OFFLINE", "(this file)": "OSV_CONFIG"
+  },
+
+  "mo2": "C:/path/to/your/MO2 instance",
+  "profile": "Default",
+  "gameRoot": "",
+  "snapshot": "",
+  "ostimScenes": "",
+  "skeleton": "",
+  "logDir": "",
+  "installMod": "OStim VN",
+  "backups": "",
+  "changelog": "",
+  "externalPacks": [],
+  "writableMods": [],
+
+  "buildDir": "",
+  "commonlib": "",
+  "vcpkgRoot": "",
+  "vcpkgInstalled": "",
+  "magelightInclude": "",
+  "hde64Src": "",
+  "buildOut": "",
+  "vsDevCmd": "",
+  "offline": false
+}

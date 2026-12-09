@@ -1,0 +1,56 @@
+{
+  "no-pack-story": {
+    "title": {
+      "en": "Not in a pack"
+    },
+    "start": "start",
+    "beats": {
+      "start": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "None: the keeper wipes the counter."
+            }
+          }
+        ],
+        "next": "middle"
+      },
+      "middle": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Another cup?"
+            }
+          }
+        ],
+        "choices": [
+          {
+            "text": {
+              "en": "Yes"
+            },
+            "next": "after"
+          },
+          {
+            "text": {
+              "en": "No"
+            },
+            "next": "after"
+          }
+        ]
+      },
+      "after": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "The evening goes on."
+            }
+          }
+        ],
+        "end": true
+      }
+    }
+  }
+}

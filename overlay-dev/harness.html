@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OStim VN UI harness</title>
+<!-- Dev only (not staged into the mod). Shows the page (../index.html?scenario=...) at a game resolution over a stand-in
+     backdrop, with outlined guides where other game UI sits during an OStim scene, so overlaps show without the game.
+     Params: scenario, w, h, bg (scenery | snow | dark | none), guides (comma list or "all" / "none"), chrome (0 = no
+     controls, the frame fills the window 1:1: used by tools/ui-shot.ps1).
+     Guide zones are measured from an in-game screenshot (2026-12-03, 16:9, cinematic camera, OStim Prism open). -->
+<style>
+  :root { --ui: #1b1d22; --ui2: #262932; --line: #3a3f4b; --txt: #e6e8ee; --dim: #9aa1b1; --acc: #e0b960; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #111318; color: var(--txt); font: 13px/1.4 system-ui, sans-serif; overflow: hidden; }
+  body { display: flex; }
+  aside { width: 260px; flex: 0 0 auto; background: var(--ui); border-right: 1px solid var(--line); padding: 14px; overflow-y: auto; }
+  aside h1 { font-size: 15px; margin: 0 0 12px; }
+  aside h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--dim); margin: 16px 0 6px; }
+  aside label { display: flex; align-items: center; gap: 8px; padding: 3px 0; cursor: pointer; }
+  aside select, aside button { width: 100%; background: var(--ui2); color: var(--txt); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: inherit; }
+  aside button { cursor: pointer; margin-top: 6px; }
+  aside button:hover { border-color: var(--acc); }
+  .hint { color: var(--dim); font-size: 12px; margin-top: 10px; }
+  .intro { color: var(--dim); margin: 0 0 4px; }
+  main { flex: 1 1 auto; position: relative; overflow: hidden; display: grid; place-items: center; }
+  .stage { position: absolute; left: 50%; top: 50%; transform-origin: center center; box-shadow: 0 0 0 1px var(--line); overflow: hidden; }
+  .stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; z-index: 2; color-scheme: normal; }
+  .bars { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+  .bg, .guides { position: absolute; inset: 0; }
+  .guides { z-index: 3; pointer-events: none; }
+  .bg.scenery { background:
+      radial-gradient(ellipse 30% 22% at 52% 55%, rgba(70, 60, 50, .9), transparent 70%),
+      linear-gradient(180deg, #8fb3d6 0%, #c9d9e6 38%, #6f7d63 40%, #4f5b44 62%, #6b5a45 100%); }
+  .bg.snow { background: linear-gradient(180deg, #dfe8f1 0%, #f4f6f8 45%, #e9ecef 46%, #ffffff 100%); }
+  .bg.dark { background: linear-gradient(180deg, #121416 0%, #1d2024 60%, #0d0e10 100%); }
+  .bg.none { background: repeating-conic-gradient(#2a2a2a 0 25%, #333 0 50%) 0 0 / 32px 32px; }
+  .z { position: absolute; border: 2px dashed rgba(255, 90, 200, .9); background: rgba(255, 90, 200, .12); }
+  .z span { position: absolute; left: 4px; top: 2px; font: 600 calc(var(--h) * 0.013) / 1.2 system-ui, sans-serif; color: #ff9be0; text-shadow: 0 1px 2px #000; white-space: nowrap; }
+  .z.bar { border: 0; background: rgba(0, 0, 0, .88); }
+  .z.bar span { color: #777; }
+  .z.popup { border-color: rgba(120, 200, 255, .9); background: rgba(120, 200, 255, .12); }
+  .z.popup span { color: #a8dcff; }
+</style>
+</head>
+<body>
+<aside id="ctl">
+  <h1>OStim VN preview</h1>
+  <p class="intro">The right side shows the OStim VN overlay as it would look in game, at full screen, over a stand-in
+    background (the blurred landscape). The page is live: click the line or Next to read on, click a choice, try the
+    controls at the top. Nothing here talks to the game.</p>
+  <h2>Moment</h2>
+  <select id="scenario"></select>
+  <h2>Resolution</h2>
+  <select id="res">
+    <option value="2560x1440">2560 × 1440</option>
+    <option value="1920x1080">1920 × 1080</option>
+    <option value="3440x1440">3440 × 1440 (ultrawide)</option>
+    <option value="1280x720">1280 × 720</option>
+  </select>
+  <h2>Backdrop</h2>
+  <select id="bg">
+    <option value="scenery">Scenery (mid)</option>
+    <option value="snow">Snow (bright)</option>
+    <option value="dark">Night (dark)</option>
+    <option value="none">Checker</option>
+  </select>
+  <h2>Show other game UI (pink outlines)</h2>
+  <p class="hint" style="margin-top:0">OStim's own interface (Prism, its meters) appears as pink stand-ins when you press "OStim UI" in the overlay.</p>
+  <div id="guideBoxes"></div>
+  <button id="reload" type="button">Reload page</button>
+  <button id="open" type="button">Open page alone</button>
+  <p class="hint">After editing view/ files, press Reload page.</p>
+</aside>
+<main id="main">
+  <div class="stage" id="stage">
+    <div class="bg" id="bgEl"></div>
+    <div class="bars" id="bars"></div>
+    <iframe id="frame" title="OStim VN page"></iframe>
+    <div class="guides" id="guides"></div>
+  </div>
+</main>
+<script src="scenarios.js"></script>
+<script>
+(function () {
+  "use strict";
+  // [group, label, left%, top%, width%, height%, kind]
+  const ZONES = [
+    ["letterbox", "cinematic camera bar", 0, 0, 100, 12.4, "bar"],
+    ["letterbox", "cinematic camera bar", 0, 91, 100, 9, "bar"],
+    ["prism", "OStim Prism: side menu (stand-in)", 1, 18.4, 6.5, 59.6],
+    ["prism", "OStim Prism: scene grid (stand-in)", 9, 41, 20, 38],
+    ["ostimhud", "OStim: speed (stand-in)", 0.75, 81, 9.25, 16],
+    ["ostimhud", "OStim: actor meters (stand-in)", 15, 83, 21, 10],
+    ["subtitles", "vanilla subtitles", 35, 92.5, 30, 4.5],
+    ["skyrimnet", "SkyrimNet / OStimNet popup", 29, 23, 42, 57, "popup"],
+  ];
+  // prism and ostimhud are not toggles: they show when the page switches to OStim's own interface (its "OStim UI" key)
+  const GROUPS = { letterbox: "Cinematic letterbox", subtitles: "Game subtitles", skyrimnet: "SkyrimNet popup" };
+  const DEFAULT_ON = ["letterbox"];
+  let ostimUi = false;
+
+  const q = new URLSearchParams(location.search);
+  const chrome = q.get("chrome") !== "0";
+  const $ = (id) => document.getElementById(id);
+  const sc = window.OSV_SCENARIOS || {};
+  const state = {
+    scenario: q.get("scenario") || Object.keys(sc)[0],
+    w: +(q.get("w") || 2560), h: +(q.get("h") || 1440),
+    bg: q.get("bg") || "scenery",
+    // the interactive preview always opens without pink outlines; only screenshots (chrome=0) take them from the URL
+    guides: q.has("guides") && q.get("chrome") === "0" ? (q.get("guides") === "all" ? Object.keys(GROUPS) : q.get("guides") === "none" ? [] : q.get("guides").split(",")) : DEFAULT_ON.slice(),
+  };
+  state.guides = state.guides.filter((g) => g in GROUPS);   // old links may still name groups that are gone
+
+  if (!chrome) { $("ctl").hidden = true; $("ctl").style.display = "none"; }
+
+  // controls
+  Object.entries(sc).forEach(([k, v]) => { const o = new Option(v.title || k, k); $("scenario").add(o); });
+  Object.entries(GROUPS).forEach(([k, label]) => {
+    const l = document.createElement("label");
+    l.innerHTML = `<input type="checkbox" value="${k}"> ${label}`;
+    $("guideBoxes").appendChild(l);
+  });
+  function sync() {
+    $("scenario").value = state.scenario; $("res").value = state.w + "x" + state.h; $("bg").value = state.bg;
+    document.querySelectorAll("#guideBoxes input").forEach((c) => { c.checked = state.guides.includes(c.value); });
+  }
+  function url() { return "../index.html?scenario=" + encodeURIComponent(state.scenario) + (chrome ? "" : "&freeze=1"); }
+  function load() { $("frame").src = url() + "&t=" + Date.now(); }
+  function layout() {
+    const st = $("stage");
+    st.style.width = state.w + "px"; st.style.height = state.h + "px"; st.style.setProperty("--h", state.h + "px");
+    $("bgEl").className = "bg " + state.bg;
+    // the game draws the cinematic bars under our overlay; outlined zones go on top so overlaps show
+    const zone = (z) => `<div class="z ${z[6] || ""}" style="left:${z[2]}%;top:${z[3]}%;width:${z[4]}%;height:${z[5]}%"><span>${z[1]}</span></div>`;
+    const on = (g) => state.guides.includes(g) || (ostimUi && (g === "prism" || g === "ostimhud"));
+    $("bars").innerHTML = ZONES.filter((z) => on(z[0]) && z[6] === "bar").map(zone).join("");
+    $("guides").innerHTML = ZONES.filter((z) => on(z[0]) && z[6] !== "bar").map((z) =>
+      `<div class="z ${z[6] || ""}" style="left:${z[2]}%;top:${z[3]}%;width:${z[4]}%;height:${z[5]}%"><span>${z[1]}</span></div>`).join("");
+    if (chrome) {
+      const m = $("main"), s = Math.min((m.clientWidth - 24) / state.w, (m.clientHeight - 24) / state.h, 1);
+      st.style.transform = `translate(-50%, -50%) scale(${s})`;
+    } else {
+      document.body.style.display = "block";
+      $("main").style.cssText = "display:block;width:100vw;height:100vh";
+      st.style.left = st.style.top = "0";
+    }
+    const p = new URLSearchParams({ scenario: state.scenario, w: state.w, h: state.h, bg: state.bg });
+    if (chrome) history.replaceState(null, "", "?" + p);
+  }
+  $("scenario").onchange = (e) => { state.scenario = e.target.value; layout(); load(); };
+  $("res").onchange = (e) => { [state.w, state.h] = e.target.value.split("x").map(Number); layout(); load(); };
+  $("bg").onchange = (e) => { state.bg = e.target.value; layout(); };
+  $("guideBoxes").onchange = () => { state.guides = Array.from(document.querySelectorAll("#guideBoxes input:checked")).map((c) => c.value); layout(); };
+  $("reload").onclick = () => { ostimUi = false; layout(); load(); };
+  window.addEventListener("message", (e) => { if (e.data && e.data.osv === "ostimui") { ostimUi = !!e.data.on; layout(); } });
+  $("open").onclick = () => window.open(url(), "_blank");
+  window.addEventListener("resize", layout);
+  sync(); layout(); load();
+})();
+</script>
+</body>
+</html>

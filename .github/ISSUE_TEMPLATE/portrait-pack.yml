@@ -1,0 +1,8 @@
+name: Portrait pack question
+description: Making or installing a portrait pack (docs/packs.md).
+labels: [portraits]
+body:
+  - type: textarea
+    id: question
+    attributes: { label: Question, description: "What you are trying to do, the pack.json, and where the files are." }
+    validations: { required: true }

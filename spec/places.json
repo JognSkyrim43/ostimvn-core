@@ -1,0 +1,21 @@
+{
+  "$comment": "The kinds of place of requires.where.places and a quest start's when.where.places: each the Skyrim.esm location keyword (LocType*) the game puts on such places, and its words in the Studio. OStimVN.dll checks the same keywords (dll/src/Requires.cpp PlaceKeywords); the DLL is the truth.",
+  "places": {
+    "inn": { "keyword": "Skyrim.esm|01CB87", "words": "an inn" },
+    "home": { "keyword": "Skyrim.esm|0FC1A3", "words": "the player's home" },
+    "house": { "keyword": "Skyrim.esm|01CB85", "words": "a house" },
+    "dwelling": { "keyword": "Skyrim.esm|0130DC", "words": "someone's home" },
+    "city": { "keyword": "Skyrim.esm|013168", "words": "a city" },
+    "town": { "keyword": "Skyrim.esm|013166", "words": "a town" },
+    "settlement": { "keyword": "Skyrim.esm|013167", "words": "a settlement" },
+    "store": { "keyword": "Skyrim.esm|01CB86", "words": "a shop" },
+    "temple": { "keyword": "Skyrim.esm|01CD56", "words": "a temple" },
+    "castle": { "keyword": "Skyrim.esm|01CD57", "words": "a castle" },
+    "guild": { "keyword": "Skyrim.esm|01CD5A", "words": "a guild hall" },
+    "farm": { "keyword": "Skyrim.esm|018EF0", "words": "a farm" },
+    "mine": { "keyword": "Skyrim.esm|018EF1", "words": "a mine" },
+    "jail": { "keyword": "Skyrim.esm|01CD59", "words": "a jail" },
+    "dungeon": { "keyword": "Skyrim.esm|0130DB", "words": "a dungeon" },
+    "camp": { "keyword": "Skyrim.esm|0130DF", "words": "a bandit camp" }
+  }
+}

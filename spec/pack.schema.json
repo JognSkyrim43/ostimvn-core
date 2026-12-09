@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ostimvn.local/pack.schema.json",
+  "title": "OStim VN portrait pack (pack.json)",
+  "description": "A folder Data/OStimVN/portraits/<pack id>/ with this file and one folder per character. See docs/packs.md.",
+  "type": "object",
+  "required": ["name"],
+  "additionalProperties": false,
+  "properties": {
+    "name": { "type": "string", "minLength": 1, "maxLength": 80, "description": "Shown on the Characters page." },
+    "author": { "type": "string", "maxLength": 80 },
+    "version": { "type": "string", "maxLength": 32 },
+    "description": { "type": "string", "maxLength": 1000 },
+    "facing": { "enum": ["left", "right"], "default": "left", "description": "The way the figures in this pack look." },
+    "scale": { "type": "number", "minimum": 0.3, "maximum": 2, "default": 1, "description": "A size correction for this pack's art." },
+    "editable": { "type": "boolean", "default": false, "description": "True only for packs made on the Characters page." },
+    "priority": { "type": "number", "minimum": -1000, "maximum": 1000, "default": 0, "description": "Higher first within an automatically ordered group of mod packs." },
+    "role": { "const": "fallback", "description": "Reserve this pack for characters without other mod portraits." },
+    "characters": {
+      "type": "object",
+      "description": "The characters in the pack, by character id: \"player\" or \"<plugin>|<local form id, 6 hex>\".",
+      "propertyNames": { "pattern": "^(player|[^\\\\/:*?\"<>|]+\\.(esm|esp|esl)\\|[0-9A-Fa-f]{6})$" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "folder": { "type": "string", "pattern": "^[^\\\\:*?\"<>|]+$", "description": "The character's folder, relative to the pack (no \"..\")." },
+          "name": { "type": "string", "maxLength": 80, "description": "For people browsing the pack; the game's name is shown in play." },
+          "facing": { "enum": ["left", "right"] },
+          "sex": { "enum": ["F", "M"], "description": "Matches the character's sex for automatic pack selection. Omit for any sex." },
+          "scale": { "type": "number", "minimum": 0.3, "maximum": 2 }
+        }
+      }
+    }
+  }
+}

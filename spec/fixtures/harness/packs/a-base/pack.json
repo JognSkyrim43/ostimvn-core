@@ -1,0 +1,20 @@
+{
+  "name": "Harness Base",
+  "language": "de",
+  "api": 3,
+  "portraits": [
+    "harness-faces",
+    "Bad Id!",
+    5
+  ],
+  "requires": [
+    {
+      "name": "Harness Animations",
+      "detect": {
+        "scene": [
+          "hx_"
+        ]
+      }
+    }
+  ]
+}

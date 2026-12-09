@@ -1,0 +1,43 @@
+{
+  "osvdev-solo": {
+    "title": { "en": "Solo test" },
+    "trigger": "test",
+    "pairing": "M",
+    "setup": { "furniture": false, "undress": false, "auto": false, "postDialogue": false },
+    "start": "stand",
+    "beats": {
+      "stand": {
+        "scene": "OStim1PStandingM",
+        "say": [
+          { "who": "narrator", "text": { "en": "A quiet moment on the road. Nobody else is around." } },
+          { "who": "player", "text": { "en": "Testing, alone. {player} checks the sky for rain." } }
+        ],
+        "prompt": { "en": "Rest a while?" },
+        "choices": [
+          { "text": { "en": "Sit down" }, "next": "sit", "sets": { "dev.solo": "+1" } },
+          { "text": { "en": "Keep standing" }, "next": "done" }
+        ],
+        "test": 0
+      },
+      "sit": {
+        "scene": "OStim1PSittingM",
+        "next": "rise",
+        "say": [
+          { "who": "player", "text": { "en": "My feet needed this." } },
+          { "who": "narrator", "text": { "en": "The wind moves through the pines." } }
+        ]
+      },
+      "rise": {
+        "scene": "OStim1PStandingM",
+        "end": true,
+        "say": [ { "who": "player", "text": { "en": "Back on the road, then." } } ]
+      },
+      "done": {
+        "scene": "OStim1PStandingM",
+        "end": true,
+        "say": [ { "who": "narrator", "text": { "en": "The road goes on." } } ]
+      }
+    },
+    "sets": { "dev.runs": "+1" }
+  }
+}

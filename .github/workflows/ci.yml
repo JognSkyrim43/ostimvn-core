@@ -1,0 +1,73 @@
+# Checks on every push and pull request to main: the test suites (with the SFW check), the privacy check and the
+# native C++ tests (dll/tests: no CommonLib, nlohmann_json through FetchContent). The full DLL build (CommonLibSSE-NG
+# from the pinned submodule, the other libraries from vcpkg) runs on pull requests and by hand (Actions > ci > Run).
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4.2.2
+        with:
+          fetch-depth: 0          # privacy-check reads every commit
+      - uses: actions/setup-node@v4.1.0
+        with:
+          node-version: 22
+      - name: Test suites and SFW check
+        run: node tools/run-tests.js --skip privacy
+      - name: Privacy check (generic patterns; .privacy.local is never committed)
+        run: node tools/privacy-check.js
+
+  native-tests:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: ilammy/msvc-dev-cmd@v1.13.0
+        with:
+          arch: amd64
+      - name: Configure
+        run: cmake -S dll/tests -B out/build-tests -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
+      - name: Build
+        run: cmake --build out/build-tests
+      - name: ctest
+        run: ctest --test-dir out/build-tests --output-on-failure
+
+  dll:
+    if: github.event_name != 'push'
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - name: CommonLibSSE-NG (pinned commit; OpenVR headers and lib only)
+        shell: pwsh
+        run: ./tools/get-commonlib.ps1
+      - uses: ilammy/msvc-dev-cmd@v1.13.0
+        with:
+          arch: amd64
+      - uses: lukka/run-vcpkg@v11.5
+        with:
+          vcpkgGitCommitId: ee12231b20c95013c6638d845d04c91559a1d1ff   # = builtin-baseline in dll/vcpkg.json
+          vcpkgJsonGlob: dll/vcpkg.json
+      - name: Configure
+        shell: pwsh
+        run: cmake -S dll -B out/build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DOSV_VCPKG_ROOT="${{ github.workspace }}/vcpkg"
+      - name: Build
+        run: cmake --build out/build --target OStimVN
+      - name: No build paths in the DLL
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory out/dll-check | Out-Null
+          Copy-Item out/build/OStimVN.dll out/dll-check
+          node tools/privacy-check.js --no-tracked --dir out/dll-check
+      - uses: actions/upload-artifact@v4.6.0
+        with:
+          name: OStimVN-dll
+          path: |
+            out/build/OStimVN.dll
+            out/build/OStimVN.pdb

@@ -1,0 +1,11 @@
+{
+  "name": "OStim VN placeholders",
+  "author": "OStim VN",
+  "version": "0.2.0",
+  "description": "Neutral silhouettes (tools/make-placeholders.ps1) until a portrait pack with real art replaces them.",
+  "facing": "left",
+  "characters": {
+    "player": { "folder": "main-character", "name": "The main character" },
+    "Skyrim.esm|0A2C8E": { "folder": "lydia", "name": "Lydia" }
+  }
+}

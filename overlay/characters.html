@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OStim VN characters</title>
+<link rel="stylesheet" href="css/characters.css">
+</head>
+<body>
+  <!-- The Characters page: every NPC of the loaded game (modded ones included) and the portrait packs installed
+       (docs/packs.md), from OStimVN.dll's local web server. In a browser at http://127.0.0.1:8790/characters.html
+       while the game runs, or in game from the overlay's Settings. -->
+  <aside class="side">
+    <header class="side-head">
+      <h1>Characters</h1>
+      <nav class="tabs" role="tablist">
+        <button type="button" role="tab" data-tab="chars" aria-selected="true">Characters</button>
+        <button type="button" role="tab" data-tab="packs" aria-selected="false">Packs</button>
+      </nav>
+      <input type="search" id="q" placeholder="Search every character" spellcheck="false" autocomplete="off">
+    </header>
+    <div class="lists" id="lists">
+      <section><h2>Near you</h2><div class="list" id="nearby"></div></section>
+      <section><h2 id="resultsTitle">Named characters</h2><div class="list" id="results"></div></section>
+    </div>
+    <footer class="side-foot">
+      <p class="status" id="status"></p>
+      <button type="button" class="save" id="save" disabled title="Make the running game use your changes now">Show in game</button>
+    </footer>
+  </aside>
+
+  <main class="detail" id="detail">
+    <div class="empty intro"><p>Pick a character on the left to give them portraits: one image per emotion, a cut-out (transparent PNG or WebP) with the figure looking to the left.</p><p>Your uploads go to the <b>My portraits</b> pack, in MO2's <b>overwrite</b> folder. Cleaning overwrite deletes them: to keep them, create a mod from overwrite in MO2 (right-click overwrite, "Create Mod").</p><p>Changes are kept as you make them. <b>Show in game</b> makes the running game use them now.</p></div>
+  </main>
+
+  <template id="tplDetail">
+    <header class="who">
+      <h2 class="name"></h2>
+      <p class="meta"></p>
+    </header>
+    <div class="opts">
+      <label class="opt"><input type="checkbox" data-set="shown"> Show portrait</label>
+      <div class="opt">Looks
+        <span class="seg"><button type="button" data-facing="left">Left</button><button type="button" data-facing="right">Right</button></span>
+      </div>
+      <label class="opt">Size <input type="range" data-set="scale" min="0.5" max="1.5" step="0.05"><output></output></label>
+    </div>
+    <h3>Pack</h3>
+    <p class="meta pack-status"></p>
+    <div class="packs-pick"></div>
+    <h3 class="images-title"></h3>
+    <p class="hint"></p>
+    <div class="cards"></div>
+    <form class="add" autocomplete="off" hidden><input type="text" placeholder="Add an emotion" maxlength="32" spellcheck="false"><button type="submit">Add</button></form>
+  </template>
+
+  <template id="tplPacks">
+    <header class="who">
+      <h2 class="name">Packs</h2>
+      <p class="meta">Add mod packs to your order to give them preference over story and other mod packs. You can also pick a pack for a single character on their page.</p>
+    </header>
+    <div class="pack-list"></div>
+    <form class="add new-pack" autocomplete="off"><input type="text" placeholder="New pack name" maxlength="80" spellcheck="false"><button type="submit">Create pack</button></form>
+  </template>
+
+  <script src="data/portraits.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/portraits.js"></script>
+  <script src="js/characters.js"></script>
+</body>
+</html>

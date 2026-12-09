@@ -1,0 +1,348 @@
+{
+  "modName": "OStimVN",
+  "displayName": "OStim VN",
+  "minMcmVersion": 1,
+  "pages": [
+    {
+      "pageDisplayName": "Overlay",
+      "cursorFillMode": "topToBottom",
+      "content": [
+        {
+          "text": "When it shows",
+          "type": "header"
+        },
+        {
+          "id": "iShow:Overlay",
+          "text": "Show the overlay",
+          "type": "enum",
+          "help": "Which OStim scenes get the dialogue box and the scene panel. Only story scenes: scenes a story mod starts through OStim VN (the default); scenes you start yourself with OStim's key stay as they are. Every scene: every OStim scene you are in, with Play buttons for the stories that fit, and stories made for a scene's start begin by themselves. Never: OStim VN stays out of the way. Takes effect from the next scene.",
+          "valueOptions": {
+            "options": [
+              "Never",
+              "Only story scenes",
+              "Every OStim scene"
+            ],
+            "sourceType": "ModSettingInt"
+          }
+        },
+        {
+          "id": "bCursor:Overlay",
+          "text": "Mouse cursor when a scene starts",
+          "type": "toggle",
+          "help": "On: when the overlay appears, the mouse cursor shows and the panel takes clicks while the scene keeps playing. Off: the mouse turns the camera until you press the cursor key.",
+          "valueOptions": {
+            "sourceType": "ModSettingBool"
+          }
+        },
+        {
+          "id": "iCursorKey:Overlay",
+          "text": "Cursor key",
+          "type": "keymap",
+          "help": "Gives the cursor to the overlay, or the mouse back to the camera, while the overlay shows. Like OStim Prism's focus key: default Left Alt. While the overlay shows, this key does nothing else in the game; after you switch to OStim's own interface (the OStim button) it is left to Prism. Keyboard, mouse buttons and gamepad buttons work. Esc and the eye button on the panel also give the mouse back to the camera. Clear it for no key.",
+          "valueOptions": {
+            "sourceType": "ModSettingInt"
+          },
+          "ignoreConflicts": true
+        },
+        {
+          "type": "empty"
+        },
+        {
+          "text": "Looks",
+          "type": "header"
+        },
+        {
+          "id": "bPortraits:Overlay",
+          "text": "Portraits",
+          "type": "toggle",
+          "help": "Show the characters' portraits beside the text box. The same as Portraits in the overlay's Settings (the gear).",
+          "valueOptions": {
+            "sourceType": "ModSettingBool"
+          }
+        },
+        {
+          "id": "iPortraitSize:Overlay",
+          "text": "Portrait size",
+          "type": "slider",
+          "help": "How big the portraits stand (30 to 100). The same as Portrait size in the overlay's Settings.",
+          "valueOptions": {
+            "min": 30,
+            "max": 100,
+            "step": 5,
+            "formatString": "{0}",
+            "sourceType": "ModSettingInt"
+          }
+        },
+        {
+          "id": "iTextSize:Overlay",
+          "text": "Text size",
+          "type": "enum",
+          "help": "The size of the dialogue text.",
+          "valueOptions": {
+            "options": [
+              "Small",
+              "Medium",
+              "Large"
+            ],
+            "sourceType": "ModSettingInt"
+          }
+        },
+        {
+          "id": "bTextBackground:Overlay",
+          "text": "Text background",
+          "type": "toggle",
+          "help": "A dark box behind the dialogue text. Turn it off for text straight over the scene.",
+          "valueOptions": {
+            "sourceType": "ModSettingBool"
+          }
+        },
+        {
+          "id": "bOfferReplay:Overlay",
+          "text": "$OSV_OfferReplay",
+          "type": "toggle",
+          "help": "$OSV_OfferReplayHelp",
+          "valueOptions": {
+            "sourceType": "ModSettingBool"
+          }
+        },
+        {
+          "id": "iLabels:Overlay",
+          "text": "Button labels",
+          "type": "enum",
+          "help": "Names under the buttons at the top of the panel. First scenes: shown for your first few scenes, then hidden.",
+          "valueOptions": {
+            "options": [
+              "First scenes",
+              "Always",
+              "Never"
+            ],
+            "sourceType": "ModSettingInt"
+          }
+        },
+        {
+          "id": "iLanguage:Overlay",
+          "text": "Dialogue language",
+          "type": "menu",
+          "help": "Auto follows your game's language when available. Missing translations fall back to the story's main language. The overlay's Settings shows which languages have installed story text.",
+          "valueOptions": {
+            "options": [
+              "Auto (the game's language)",
+              "English",
+              "Russian",
+              "Ukrainian",
+              "German",
+              "French",
+              "Spanish",
+              "Italian",
+              "Polish",
+              "Portuguese",
+              "Czech",
+              "Turkish",
+              "Japanese",
+              "Chinese",
+              "Korean"
+            ],
+            "sourceType": "ModSettingInt"
+          }
+        }
+      ]
+    },
+    {
+      "pageDisplayName": "Story options",
+      "cursorFillMode": "topToBottom",
+      "content": [
+        {
+          "text": "Stories",
+          "type": "header"
+        },
+        {
+          "id": "bFollowMe:Stories",
+          "text": "Follow me before a story",
+          "type": "toggle",
+          "help": "Offer a choice to start here or ask the actors to follow you after eligible story dialogue.",
+          "valueOptions": {
+            "sourceType": "ModSettingBool"
+          }
+        },
+        {
+          "id": "iWatchCamera:Stories",
+          "text": "Camera for watch stories",
+          "type": "menu",
+          "help": "Auto uses Cinematic OStim Camera when available. My own view aims your current camera at the actors. Use INI setting follows WatchCamera in OStimVN.ini.",
+          "valueOptions": {
+            "options": [
+              "Auto",
+              "Cinematic OStim Camera",
+              "OStim's scene camera",
+              "My own view",
+              "Use INI setting"
+            ],
+            "sourceType": "ModSettingInt"
+          }
+        },
+        {
+          "id": "bPrivateBystanders:Stories",
+          "text": "$Keep bystanders away in private scenes",
+          "type": "toggle",
+          "help": "$OSV_PrivateBystandersHelp",
+          "valueOptions": {
+            "sourceType": "ModSettingBool"
+          }
+        },
+        {
+          "id": "iBystanderRadius:Stories",
+          "text": "$Bystander radius",
+          "type": "slider",
+          "help": "$OSV_BystanderRadiusHelp",
+          "valueOptions": {
+            "min": 500,
+            "max": 2500,
+            "step": 100,
+            "formatString": "{0}",
+            "sourceType": "ModSettingInt"
+          }
+        },
+        {
+          "type": "empty"
+        },
+        {
+          "text": "SkyrimNet",
+          "type": "header"
+        },
+        {
+          "id": "bSkyrimNetMemory:Stories",
+          "text": "$OSV_SkyrimNetMemory",
+          "type": "toggle",
+          "help": "$OSV_SkyrimNetMemoryHelp",
+          "valueOptions": {
+            "sourceType": "ModSettingBool"
+          }
+        },
+        {
+          "id": "bSkyrimNetAutoMemory:Stories",
+          "text": "$OSV_SkyrimNetAutoMemory",
+          "type": "toggle",
+          "help": "$OSV_SkyrimNetAutoMemoryHelp",
+          "valueOptions": {
+            "sourceType": "ModSettingBool"
+          }
+        },
+        {
+          "type": "empty"
+        },
+        {
+          "id": "sStoriesInfo:Stories",
+          "text": "Installed",
+          "type": "text",
+          "help": "The stories OStim VN found in Data\\OStimVN\\scripts (story mods and the built-in packs). A story's versions for different pairings count once.",
+          "valueOptions": {
+            "sourceType": "ModSettingString",
+            "defaultValue": ""
+          }
+        },
+        {
+          "id": "sMissingAnimations:Stories",
+          "text": "Unavailable animations",
+          "type": "text",
+          "help": "Story scenes were not found from these sources. Check that the packs and modules that supply them are installed. Stories use a stand-in or keep the current scene when possible.",
+          "valueOptions": {
+            "sourceType": "ModSettingString",
+            "defaultValue": ""
+          }
+        },
+        {
+          "id": "sPlaying:Stories",
+          "text": "Playing now",
+          "type": "text",
+          "help": "The story that plays in your current scene, if any.",
+          "valueOptions": {
+            "sourceType": "ModSettingString",
+            "defaultValue": ""
+          }
+        },
+        {
+          "type": "empty"
+        },
+        {
+          "id": "sReloadStories:Stories",
+          "text": "Reload stories",
+          "type": "text",
+          "help": "Reads the story packs again, for example after you changed a story mod's files with the game running. A story that plays now keeps playing.",
+          "valueOptions": {
+            "sourceType": "ModSettingString",
+            "defaultValue": ""
+          },
+          "action": {
+            "type": "CallFunction",
+            "function": "ReloadStoriesAction"
+          }
+        }
+      ]
+    },
+    {
+      "pageDisplayName": "Developer",
+      "cursorFillMode": "topToBottom",
+      "content": [
+        {
+          "text": "Log",
+          "type": "header"
+        },
+        {
+          "id": "iLogLevel:Developer",
+          "text": "Log detail",
+          "type": "menu",
+          "help": "How much goes to Documents\\My Games\\Skyrim Special Edition\\SKSE\\OStimVN.log. Info is enough for a bug report; Debug and Trace write much more.",
+          "valueOptions": {
+            "options": [
+              "Trace",
+              "Debug",
+              "Info",
+              "Warnings",
+              "Errors"
+            ],
+            "sourceType": "ModSettingInt"
+          }
+        },
+        {
+          "type": "empty"
+        },
+        {
+          "text": "Characters page",
+          "type": "header"
+        },
+        {
+          "id": "sWebPort:Developer",
+          "text": "Web port",
+          "type": "input",
+          "help": "The port of OStim VN's small local web server, which serves the Characters page (portraits and emotions). It only answers on this computer (127.0.0.1). 0 turns it off. Needs a game restart.",
+          "valueOptions": {
+            "sourceType": "ModSettingString"
+          }
+        },
+        {
+          "id": "sCharactersUrl:Developer",
+          "text": "Address",
+          "type": "text",
+          "help": "Open this address in your web browser while the game runs to manage portraits. In a scene, the overlay's Settings (the gear) > Characters and emotions opens it too.",
+          "valueOptions": {
+            "sourceType": "ModSettingString",
+            "defaultValue": ""
+          }
+        },
+        {
+          "type": "empty"
+        },
+        {
+          "id": "sVersion:Developer",
+          "text": "OStimVN.dll version",
+          "type": "text",
+          "help": "The version of OStimVN.dll that runs.",
+          "valueOptions": {
+            "sourceType": "ModSettingString",
+            "defaultValue": ""
+          }
+        }
+      ]
+    }
+  ]
+}

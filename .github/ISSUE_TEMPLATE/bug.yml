@@ -1,0 +1,29 @@
+name: Bug report
+description: Something in OStim VN doesn't work.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Attach logs, not save files."
+  - type: input
+    id: version
+    attributes: { label: OStim VN version, description: "MCM page, or the first line of OStimVN.log" }
+    validations: { required: true }
+  - type: input
+    id: runtime
+    attributes: { label: Game runtime and version, placeholder: "SE 1.5.97 / AE 1.6.1170 / VR" }
+    validations: { required: true }
+  - type: input
+    id: deps
+    attributes: { label: OStim Standalone and Magelight UI versions, placeholder: "OStim 7.4a, Magelight 1.10.0" }
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes: { label: Steps to reproduce, description: "What you did, what you expected, what happened." }
+    validations: { required: true }
+  - type: textarea
+    id: log
+    attributes:
+      label: OStimVN.log
+      description: "The relevant lines of Documents/My Games/Skyrim Special Edition/SKSE/OStimVN.log. Remove your user name from any paths."
+      render: text

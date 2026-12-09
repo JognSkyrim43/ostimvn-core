@@ -1,0 +1,20 @@
+{
+  "osvtest-scene-assets": {
+    "title": "Scene asset fixture",
+    "pairing": "FF",
+    "start": "toy",
+    "beats": {
+      "toy": {
+        "scene": "LeitoLesbianDildo2-1",
+        "fallback": "BillyyLesmdil3-1",
+        "say": [{ "who": "player", "text": "Over here." }],
+        "next": "equip"
+      },
+      "equip": {
+        "equip": { "player": "strapon" },
+        "say": [{ "who": "player", "text": "Ready." }],
+        "end": true
+      }
+    }
+  }
+}

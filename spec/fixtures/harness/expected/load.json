@@ -1,0 +1,1465 @@
+{
+  "animationRequirements": {
+    "a-base": [
+      {
+        "detect": {
+          "scene": [
+            "hx_"
+          ]
+        },
+        "name": "Harness Animations"
+      }
+    ]
+  },
+  "beatOrder": {
+    "Case-Twin": [
+      "start",
+      "middle",
+      "after"
+    ],
+    "bad-hour": [
+      "start",
+      "middle",
+      "after"
+    ],
+    "bad-line-furniture": [
+      "start"
+    ],
+    "bad-pairing": [
+      "start",
+      "middle",
+      "after"
+    ],
+    "bad-watch": [
+      "start",
+      "middle",
+      "after"
+    ],
+    "broken-pack-story": [
+      "start",
+      "middle",
+      "after"
+    ],
+    "case-twin": [
+      "start",
+      "middle",
+      "after"
+    ],
+    "cross-pack": [
+      "start",
+      "middle",
+      "after"
+    ],
+    "dup-story": [
+      "start",
+      "middle",
+      "after"
+    ],
+    "missing-main": [
+      "start",
+      "middle",
+      "after"
+    ],
+    "no-beats": [],
+    "other-main": [
+      "start",
+      "middle",
+      "after"
+    ],
+    "self-version": [
+      "start",
+      "middle",
+      "after"
+    ],
+    "tavern-chat": [
+      "start",
+      "middle",
+      "after"
+    ],
+    "tavern-chat-ff": [
+      "start",
+      "middle",
+      "after"
+    ],
+    "tavern-chat-fm": [
+      "start",
+      "middle",
+      "after"
+    ],
+    "tavern-chat-mf": [
+      "start",
+      "middle",
+      "after"
+    ],
+    "tavern-chat-mm": [
+      "start",
+      "middle",
+      "after"
+    ],
+    "version-of-version": [
+      "start",
+      "middle",
+      "after"
+    ]
+  },
+  "castOrder": {
+    "Case-Twin": [],
+    "bad-hour": [],
+    "bad-line-furniture": [],
+    "bad-pairing": [],
+    "bad-watch": [],
+    "broken-pack-story": [],
+    "case-twin": [],
+    "cross-pack": [],
+    "dup-story": [],
+    "missing-main": [],
+    "no-beats": [],
+    "other-main": [],
+    "self-version": [],
+    "tavern-chat": [
+      "keeper",
+      "guest"
+    ],
+    "tavern-chat-ff": [
+      "keeper",
+      "guest"
+    ],
+    "tavern-chat-fm": [
+      "keeper",
+      "guest"
+    ],
+    "tavern-chat-mf": [
+      "keeper",
+      "guest"
+    ],
+    "tavern-chat-mm": [
+      "bard"
+    ],
+    "version-of-version": []
+  },
+  "groups": {
+    "Case-Twin": [
+      "Case-Twin"
+    ],
+    "bad-hour": [
+      "bad-hour"
+    ],
+    "bad-line-furniture": [
+      "bad-line-furniture"
+    ],
+    "bad-pairing": [
+      "bad-pairing"
+    ],
+    "bad-watch": [
+      "bad-watch"
+    ],
+    "broken-pack-story": [
+      "broken-pack-story"
+    ],
+    "case-twin": [
+      "case-twin"
+    ],
+    "dup-story": [
+      "dup-story"
+    ],
+    "no-beats": [
+      "no-beats"
+    ],
+    "other-main": [
+      "other-main"
+    ],
+    "tavern-chat": [
+      "tavern-chat",
+      "tavern-chat-ff",
+      "tavern-chat-mm",
+      "tavern-chat-mf",
+      "tavern-chat-fm"
+    ]
+  },
+  "log": [
+    "W scripts: ids 'Case-Twin' and 'case-twin' differ only by case; non-exact spelling resolves to 'Case-Twin'",
+    "W scripts: pack b-later: pack.json \"language\" \"english\" is not a two-letter code; English is used",
+    "W scripts: pack b-later: pack.json \"api\" \"3\" is not a whole number >= 1; ignored",
+    "W scripts: 'dup-story' in pack b-later replaces the one in pack a-base",
+    "W scripts: pack c-newer needs API 99, this OStim VN has API 3: the pack is left out (update OStim VN)",
+    "W scripts: pack d-broken: pack.json does not load (parse error in pack.json); the pack loads anyway",
+    "E scripts: <root>/d-broken/b-bad.json does not load: parse error in <root>/d-broken/b-bad.json",
+    "E scripts: 'bad-pairing' (pack a-base): pairing \"XY\" is not 1 to 8 M, F and * letters (\"MF\", \"FF\", \"F*\"): the script is off",
+    "E scripts: 'cross-pack' (pack a-base): versionOf 'other-main' names a script of another pack: the version is off",
+    "E scripts: 'missing-main' (pack a-base): versionOf 'no-such-story' names no script: the version is off",
+    "E scripts: 'self-version' (pack a-base): versionOf 'self-version' names itself: the version is off",
+    "E scripts: 'version-of-version' (pack a-base): versionOf 'tavern-chat-ff' names a version, not a main script: the version is off",
+    "E scripts: 'bad-hour' (pack a-base): requires.hour is not [from, to]: the script is off",
+    "E scripts: 'bad-line-furniture' (pack a-base): beat start: say: requires.furniture only applies to story starts: the script is off",
+    "E scripts: 'bad-watch' (pack a-base): watch is not true / false: the script is off",
+    "E scripts: 'no-beats' (pack a-base): beats is not an object { beat id: beat }: the script is off",
+    "W scripts: story 'tavern-chat': 'tavern-chat-mf' and 'tavern-chat-fm' have the same pairing FM (in any order); the first one always wins",
+    "I scripts: 19 scripts (11 stories, 4 versions) from 3 files in 3 packs (API 3, 1 left out: need a newer API)"
+  ],
+  "newerApi": [
+    "c-newer"
+  ],
+  "newerApiScripts": [
+    "future-story"
+  ],
+  "off": {
+    "bad-hour": "invalid",
+    "bad-line-furniture": "invalid",
+    "bad-pairing": "invalid",
+    "bad-watch": "invalid",
+    "cross-pack": "invalid",
+    "missing-main": "invalid",
+    "no-beats": "invalid",
+    "self-version": "invalid",
+    "version-of-version": "invalid"
+  },
+  "portraitStories": {
+    "harness-faces": "Harness Base",
+    "later-faces": "Harness Later"
+  },
+  "scripts": {
+    "Case-Twin": {
+      "beats": {
+        "after": {
+          "end": true,
+          "say": [
+            {
+              "text": {
+                "en": "The evening goes on."
+              },
+              "who": "narrator"
+            }
+          ]
+        },
+        "middle": {
+          "choices": [
+            {
+              "next": "after",
+              "text": {
+                "en": "Yes"
+              }
+            },
+            {
+              "next": "after",
+              "text": {
+                "en": "No"
+              }
+            }
+          ],
+          "say": [
+            {
+              "text": {
+                "en": "Another cup?"
+              },
+              "who": "narrator"
+            }
+          ]
+        },
+        "start": {
+          "next": "middle",
+          "say": [
+            {
+              "text": {
+                "en": "Twin A: the keeper wipes the counter."
+              },
+              "who": "narrator"
+            }
+          ]
+        }
+      },
+      "language": "de",
+      "pack": "a-base",
+      "portraitPacks": [
+        "harness-faces"
+      ],
+      "portraitStory": "Harness Base",
+      "start": "start",
+      "title": {
+        "en": "Case twin A"
+      }
+    },
+    "bad-hour": {
+      "beats": {
+        "after": {
+          "end": true,
+          "say": [
+            {
+              "text": {
+                "en": "The evening goes on."
+              },
+              "who": "narrator"
+            }
+          ]
+        },
+        "middle": {
+          "choices": [
+            {
+              "next": "after",
+              "text": {
+                "en": "Yes"
+              }
+            },
+            {
+              "next": "after",
+              "text": {
+                "en": "No"
+              }
+            }
+          ],
+          "say": [
+            {
+              "text": {
+                "en": "Another cup?"
+              },
+              "who": "narrator"
+            }
+          ]
+        },
+        "start": {
+          "next": "middle",
+          "say": [
+            {
+              "text": {
+                "en": "Hour: the keeper wipes the counter."
+              },
+              "who": "narrator"
+            }
+          ]
+        }
+      },
+      "language": "de",
+      "pack": "a-base",
+      "portraitPacks": [
+        "harness-faces"
+      ],
+      "portraitStory": "Harness Base",
+      "requires": {
+        "hour": [
+          20
+        ]
+      },
+      "start": "start",
+      "title": {
+        "en": "Bad hour"
+      }
+    },
+    "bad-line-furniture": {
+      "beats": {
+        "start": {
+          "end": true,
+          "say": [
+            {
+              "requires": {
+                "furniture": "bed"
+              },
+              "text": {
+                "en": "A line that asks for a bed."
+              },
+              "who": "narrator"
+            }
+          ]
+        }
+      },
+      "language": "de",
+      "pack": "a-base",
+      "portraitPacks": [
+        "harness-faces"
+      ],
+      "portraitStory": "Harness Base",
+      "start": "start",
+      "title": {
+        "en": "Bad line furniture"
+      }
+    },
+    "bad-pairing": {
+      "beats": {
+        "after": {
+          "end": true,
+          "say": [
+            {
+              "text": {
+                "en": "The evening goes on."
+              },
+              "who": "narrator"
+            }
+          ]
+        },
+        "middle": {
+          "choices": [
+            {
+              "next": "after",
+              "text": {
+                "en": "Yes"
+              }
+            },
+            {
+              "next": "after",
+              "text": {
+                "en": "No"
+              }
+            }
+          ],
+          "say": [
+            {
+              "text": {
+                "en": "Another cup?"
+              },
+              "who": "narrator"
+            }
+          ]
+        },
+        "start": {
+          "next": "middle",
+          "say": [
+            {
+              "text": {
+                "en": "Pairing: the keeper wipes the counter."
+              },
+              "who": "narrator"
+            }
+          ]
+        }
+      },
+      "language": "de",
+      "pack": "a-base",
+      "pairing": "XY",
+      "portraitPacks": [
+        "harness-faces"
+      ],
+      "portraitStory": "Harness Base",
+      "start": "start",
+      "title": {
+        "en": "Bad pairing"
+      }
+    },
+    "bad-watch": {
+      "beats": {
+        "after": {
+          "end": true,
+          "say": [
+            {
+              "text": {
+                "en": "The evening goes on."
+              },
+              "who": "narrator"
+            }
+          ]
+        },
+        "middle": {
+          "choices": [
+            {
+              "next": "after",
+              "text": {
+                "en": "Yes"
+              }
+            },
+            {
+              "next": "after",
+              "text": {
+                "en": "No"
+              }
+            }
+          ],
+          "say": [
+            {
+              "text": {
+                "en": "Another cup?"
+              },
+              "who": "narrator"
+            }
+          ]
+        },
+        "start": {
+          "next": "middle",
+          "say": [
+            {
+              "text": {
+                "en": "Watch: the keeper wipes the counter."
+              },
+              "who": "narrator"
+            }
+          ]
+        }
+      },
+      "language": "de",
+      "pack": "a-base",
+      "portraitPacks": [
+        "harness-faces"
+      ],
+      "portraitStory": "Harness Base",
+      "start": "start",
+      "title": {
+        "en": "Bad watch"
+      },
+      "watch": "yes"
+    },
+    "broken-pack-story": {
+      "beats": {
+        "after": {
+          "end": true,
+          "say": [
+            {
+              "text": {
+                "en": "The evening goes on."
+              },
+              "who": "narrator"
+            }
+          ]
+        },
+        "middle": {
+          "choices": [
+            {
+              "next": "after",
+              "text": {
+                "en": "Yes"
+              }
+            },
+            {
+              "next": "after",
+              "text": {
+                "en": "No"
+              }
+            }
+          ],
+          "say": [
+            {
+              "text": {
+                "en": "Another cup?"
+              },
+              "who": "narrator"
+            }
+          ]
+        },
+        "start": {
+          "next": "middle",
+          "say": [
+            {
+              "text": {
+                "en": "Broken: the keeper wipes the counter."
+              },
+              "who": "narrator"
+            }
+          ]
+        }
+      },
+      "language": "en",
+      "pack": "d-broken",
+      "portraitPacks": [],
+      "portraitStory": "d-broken",
+      "start": "start",
+      "title": {
+        "en": "Loads although pack.json does not"
+      }
+    },
+    "case-twin": {
+      "beats": {
+        "after": {
+          "end": true,
+          "say": [
+            {
+              "text": {
+                "en": "The evening goes on."
+              },
+              "who": "narrator"
+            }
+          ]
+        },
+        "middle": {
+          "choices": [
+            {
+              "next": "after",
+              "text": {
+                "en": "Yes"
+              }
+            },
+            {
+              "next": "after",
+              "text": {
+                "en": "No"
+              }
+            }
+          ],
+          "say": [
+            {
+              "text": {
+                "en": "Another cup?"
+              },
+              "who": "narrator"
+            }
+          ]
+        },
+        "start": {
+          "next": "middle",
+          "say": [
+            {
+              "text": {
+                "en": "Twin B: the keeper wipes the counter."
+              },
+              "who": "narrator"
+            }
+          ]
+        }
+      },
+      "language": "de",
+      "pack": "a-base",
+      "portraitPacks": [
+        "harness-faces"
+      ],
+      "portraitStory": "Harness Base",
+      "start": "start",
+      "title": {
+        "en": "Case twin B"
+      }
+    },
+    "cross-pack": {
+      "beats": {
+        "after": {
+          "end": true,
+          "say": [
+            {
+              "text": {
+                "en": "The evening goes on."
+              },
+              "who": "narrator"
+            }
+          ]
+        },
+        "middle": {
+          "choices": [
+            {
+              "next": "after",
+              "text": {
+                "en": "Yes"
+              }
+            },
+            {
+              "next": "after",
+              "text": {
+                "en": "No"
+              }
+            }
+          ],
+          "say": [
+            {
+              "text": {
+                "en": "Another cup?"
+              },
+              "who": "narrator"
+            }
+          ]
+        },
+        "start": {
+          "next": "middle",
+          "say": [
+            {
+              "text": {
+                "en": "Cross: the keeper wipes the counter."
+              },
+              "who": "narrator"
+            }
+          ]
+        }
+      },
+      "language": "de",
+      "pack": "a-base",
+      "pairing": "MF",
+      "portraitPacks": [
+        "harness-faces"
+      ],
+      "portraitStory": "Harness Base",
+      "start": "start",
+      "versionOf": "other-main"
+    },
+    "dup-story": {
+      "beats": {
+        "after": {
+          "end": true,
+          "say": [
+            {
+              "text": {
+                "en": "The evening goes on."
+              },
+              "who": "narrator"
+            }
+          ]
+        },
+        "middle": {
+          "choices": [
+            {
+              "next": "after",
+              "text": {
+                "en": "Yes"
+              }
+            },
+            {
+              "next": "after",
+              "text": {
+                "en": "No"
+              }
+            }
+          ],
+          "say": [
+            {
+              "text": {
+                "en": "Another cup?"
+              },
+              "who": "narrator"
+            }
+          ]
+        },
+        "start": {
+          "next": "middle",
+          "say": [
+            {
+              "text": {
+                "en": "Dup B: the keeper wipes the counter."
+              },
+              "who": "narrator"
+            }
+          ]
+        }
+      },
+      "language": "en",
+      "pack": "b-later",
+      "portraitPacks": [
+        "harness-faces",
+        "later-faces"
+      ],
+      "portraitStory": "Harness Later",
+      "start": "start",
+      "title": {
+        "en": "Duplicate (later pack wins)"
+      }
+    },
+    "missing-main": {
+      "beats": {
+        "after": {
+          "end": true,
+          "say": [
+            {
+              "text": {
+                "en": "The evening goes on."
+              },
+              "who": "narrator"
+            }
+          ]
+        },
+        "middle": {
+          "choices": [
+            {
+              "next": "after",
+              "text": {
+                "en": "Yes"
+              }
+            },
+            {
+              "next": "after",
+              "text": {
+                "en": "No"
+              }
+            }
+          ],
+          "say": [
+            {
+              "text": {
+                "en": "Another cup?"
+              },
+              "who": "narrator"
+            }
+          ]
+        },
+        "start": {
+          "next": "middle",
+          "say": [
+            {
+              "text": {
+                "en": "Missing: the keeper wipes the counter."
+              },
+              "who": "narrator"
+            }
+          ]
+        }
+      },
+      "language": "de",
+      "pack": "a-base",
+      "pairing": "MF",
+      "portraitPacks": [
+        "harness-faces"
+      ],
+      "portraitStory": "Harness Base",
+      "start": "start",
+      "versionOf": "no-such-story"
+    },
+    "no-beats": {
+      "language": "de",
+      "pack": "a-base",
+      "portraitPacks": [
+        "harness-faces"
+      ],
+      "portraitStory": "Harness Base",
+      "start": "start",
+      "title": {
+        "en": "No beats"
+      }
+    },
+    "other-main": {
+      "beats": {
+        "after": {
+          "end": true,
+          "say": [
+            {
+              "text": {
+                "en": "The evening goes on."
+              },
+              "who": "narrator"
+            }
+          ]
+        },
+        "middle": {
+          "choices": [
+            {
+              "next": "after",
+              "text": {
+                "en": "Yes"
+              }
+            },
+            {
+              "next": "after",
+              "text": {
+                "en": "No"
+              }
+            }
+          ],
+          "say": [
+            {
+              "text": {
+                "en": "Another cup?"
+              },
+              "who": "narrator"
+            }
+          ]
+        },
+        "start": {
+          "next": "middle",
+          "say": [
+            {
+              "text": {
+                "en": "Other: the keeper wipes the counter."
+              },
+              "who": "narrator"
+            }
+          ]
+        }
+      },
+      "language": "en",
+      "pack": "b-later",
+      "portraitPacks": [
+        "harness-faces",
+        "later-faces"
+      ],
+      "portraitStory": "Harness Later",
+      "start": "start",
+      "title": {
+        "en": "Other main"
+      }
+    },
+    "self-version": {
+      "beats": {
+        "after": {
+          "end": true,
+          "say": [
+            {
+              "text": {
+                "en": "The evening goes on."
+              },
+              "who": "narrator"
+            }
+          ]
+        },
+        "middle": {
+          "choices": [
+            {
+              "next": "after",
+              "text": {
+                "en": "Yes"
+              }
+            },
+            {
+              "next": "after",
+              "text": {
+                "en": "No"
+              }
+            }
+          ],
+          "say": [
+            {
+              "text": {
+                "en": "Another cup?"
+              },
+              "who": "narrator"
+            }
+          ]
+        },
+        "start": {
+          "next": "middle",
+          "say": [
+            {
+              "text": {
+                "en": "Self: the keeper wipes the counter."
+              },
+              "who": "narrator"
+            }
+          ]
+        }
+      },
+      "language": "de",
+      "pack": "a-base",
+      "pairing": "MF",
+      "portraitPacks": [
+        "harness-faces"
+      ],
+      "portraitStory": "Harness Base",
+      "start": "start",
+      "versionOf": "self-version"
+    },
+    "tavern-chat": {
+      "beats": {
+        "after": {
+          "end": true,
+          "say": [
+            {
+              "text": {
+                "en": "The evening goes on."
+              },
+              "who": "narrator"
+            }
+          ]
+        },
+        "middle": {
+          "choices": [
+            {
+              "next": "after",
+              "text": {
+                "en": "Yes"
+              }
+            },
+            {
+              "next": "after",
+              "text": {
+                "en": "No"
+              }
+            }
+          ],
+          "say": [
+            {
+              "text": {
+                "en": "Another cup?"
+              },
+              "who": "keeper"
+            }
+          ]
+        },
+        "start": {
+          "next": "middle",
+          "say": [
+            {
+              "text": {
+                "en": "Main: the keeper wipes the counter."
+              },
+              "who": "narrator"
+            }
+          ]
+        }
+      },
+      "cast": {
+        "guest": {
+          "id": "Skyrim.esm|01A696",
+          "optional": true
+        },
+        "keeper": {
+          "id": "Skyrim.esm|0A2C8E"
+        }
+      },
+      "language": "de",
+      "memory": {
+        "en": "{keeper} shared a cup with {player} at the inn."
+      },
+      "memoryInterrupted": {
+        "en": "{keeper} was talking with {player} when it was cut short."
+      },
+      "pack": "a-base",
+      "portraitPacks": [
+        "harness-faces"
+      ],
+      "portraitStory": "Harness Base",
+      "priority": 2,
+      "public": true,
+      "requires": {
+        "flags": {
+          "harness_met": ">=1"
+        }
+      },
+      "sets": {
+        "harness_chat": 1
+      },
+      "setup": {
+        "positions": [
+          "keeper",
+          "player"
+        ],
+        "undress": false
+      },
+      "start": "start",
+      "title": {
+        "en": "Tavern chat"
+      },
+      "trigger": "manual",
+      "watch": false
+    },
+    "tavern-chat-ff": {
+      "beats": {
+        "after": {
+          "end": true,
+          "say": [
+            {
+              "text": {
+                "en": "The evening goes on."
+              },
+              "who": "narrator"
+            }
+          ]
+        },
+        "middle": {
+          "choices": [
+            {
+              "next": "after",
+              "text": {
+                "en": "Yes"
+              }
+            },
+            {
+              "next": "after",
+              "text": {
+                "en": "No"
+              }
+            }
+          ],
+          "say": [
+            {
+              "text": {
+                "en": "Another cup?"
+              },
+              "who": "keeper"
+            }
+          ]
+        },
+        "start": {
+          "next": "middle",
+          "say": [
+            {
+              "text": {
+                "en": "FF: the keeper wipes the counter."
+              },
+              "who": "narrator"
+            }
+          ]
+        }
+      },
+      "cast": {
+        "guest": {
+          "id": "Skyrim.esm|01A696",
+          "optional": true
+        },
+        "keeper": {
+          "id": "Skyrim.esm|0A2C8E"
+        }
+      },
+      "language": "de",
+      "memory": {
+        "en": "{keeper} shared a cup with {player} at the inn."
+      },
+      "memoryInterrupted": {
+        "en": "{keeper} was talking with {player} when it was cut short."
+      },
+      "pack": "a-base",
+      "pairing": "FF",
+      "portraitPacks": [
+        "harness-faces"
+      ],
+      "portraitStory": "Harness Base",
+      "priority": 2,
+      "public": true,
+      "requires": {
+        "flags": {
+          "harness_met": ">=1"
+        }
+      },
+      "sets": {
+        "harness_chat": 1
+      },
+      "setup": {
+        "positions": [
+          "keeper",
+          "player"
+        ],
+        "undress": false
+      },
+      "start": "start",
+      "title": {
+        "en": "Tavern chat (FF)"
+      },
+      "trigger": "manual",
+      "versionOf": "tavern-chat",
+      "watch": false
+    },
+    "tavern-chat-fm": {
+      "beats": {
+        "after": {
+          "end": true,
+          "say": [
+            {
+              "text": {
+                "en": "The evening goes on."
+              },
+              "who": "narrator"
+            }
+          ]
+        },
+        "middle": {
+          "choices": [
+            {
+              "next": "after",
+              "text": {
+                "en": "Yes"
+              }
+            },
+            {
+              "next": "after",
+              "text": {
+                "en": "No"
+              }
+            }
+          ],
+          "say": [
+            {
+              "text": {
+                "en": "Another cup?"
+              },
+              "who": "keeper"
+            }
+          ]
+        },
+        "start": {
+          "next": "middle",
+          "say": [
+            {
+              "text": {
+                "en": "FM: the keeper wipes the counter."
+              },
+              "who": "narrator"
+            }
+          ]
+        }
+      },
+      "cast": {
+        "guest": {
+          "id": "Skyrim.esm|01A696",
+          "optional": true
+        },
+        "keeper": {
+          "id": "Skyrim.esm|0A2C8E"
+        }
+      },
+      "language": "de",
+      "memory": {
+        "en": "{keeper} shared a cup with {player} at the inn."
+      },
+      "memoryInterrupted": {
+        "en": "{keeper} was talking with {player} when it was cut short."
+      },
+      "pack": "a-base",
+      "pairing": "FM",
+      "portraitPacks": [
+        "harness-faces"
+      ],
+      "portraitStory": "Harness Base",
+      "priority": 2,
+      "public": true,
+      "requires": {
+        "flags": {
+          "harness_met": ">=1"
+        }
+      },
+      "sets": {
+        "harness_chat": 1
+      },
+      "setup": {
+        "positions": [
+          "keeper",
+          "player"
+        ],
+        "undress": false
+      },
+      "start": "start",
+      "title": {
+        "en": "Tavern chat"
+      },
+      "trigger": "manual",
+      "versionOf": "tavern-chat",
+      "watch": false
+    },
+    "tavern-chat-mf": {
+      "beats": {
+        "after": {
+          "end": true,
+          "say": [
+            {
+              "text": {
+                "en": "The evening goes on."
+              },
+              "who": "narrator"
+            }
+          ]
+        },
+        "middle": {
+          "choices": [
+            {
+              "next": "after",
+              "text": {
+                "en": "Yes"
+              }
+            },
+            {
+              "next": "after",
+              "text": {
+                "en": "No"
+              }
+            }
+          ],
+          "say": [
+            {
+              "text": {
+                "en": "Another cup?"
+              },
+              "who": "keeper"
+            }
+          ]
+        },
+        "start": {
+          "next": "middle",
+          "say": [
+            {
+              "text": {
+                "en": "MF: the keeper wipes the counter."
+              },
+              "who": "narrator"
+            }
+          ]
+        }
+      },
+      "cast": {
+        "guest": {
+          "id": "Skyrim.esm|01A696",
+          "optional": true
+        },
+        "keeper": {
+          "id": "Skyrim.esm|0A2C8E"
+        }
+      },
+      "language": "de",
+      "memory": {
+        "en": "{keeper} shared a cup with {player} at the inn."
+      },
+      "memoryInterrupted": {
+        "en": "{keeper} was talking with {player} when it was cut short."
+      },
+      "pack": "a-base",
+      "pairing": "MF",
+      "portraitPacks": [
+        "harness-faces"
+      ],
+      "portraitStory": "Harness Base",
+      "priority": 2,
+      "public": true,
+      "requires": {
+        "flags": {
+          "harness_met": ">=1"
+        }
+      },
+      "sets": {
+        "harness_chat": 1
+      },
+      "setup": {
+        "positions": [
+          "keeper",
+          "player"
+        ],
+        "undress": false
+      },
+      "start": "start",
+      "title": {
+        "en": "Tavern chat"
+      },
+      "trigger": "manual",
+      "versionOf": "tavern-chat",
+      "watch": false
+    },
+    "tavern-chat-mm": {
+      "beats": {
+        "after": {
+          "end": true,
+          "say": [
+            {
+              "text": {
+                "en": "The evening goes on."
+              },
+              "who": "narrator"
+            }
+          ]
+        },
+        "middle": {
+          "choices": [
+            {
+              "next": "after",
+              "text": {
+                "en": "Yes"
+              }
+            },
+            {
+              "next": "after",
+              "text": {
+                "en": "No"
+              }
+            }
+          ],
+          "say": [
+            {
+              "text": {
+                "en": "Another cup?"
+              },
+              "who": "bard"
+            }
+          ]
+        },
+        "start": {
+          "next": "middle",
+          "say": [
+            {
+              "text": {
+                "en": "MM: the keeper wipes the counter."
+              },
+              "who": "narrator"
+            }
+          ]
+        }
+      },
+      "cast": {
+        "bard": {
+          "id": "Skyrim.esm|01A69A"
+        }
+      },
+      "language": "de",
+      "memory": {
+        "en": "{keeper} shared a cup with {player} at the inn."
+      },
+      "memoryInterrupted": {
+        "en": "{keeper} was talking with {player} when it was cut short."
+      },
+      "pack": "a-base",
+      "pairing": "MM",
+      "portraitPacks": [
+        "harness-faces"
+      ],
+      "portraitStory": "Harness Base",
+      "priority": 2,
+      "public": true,
+      "requires": {
+        "flags": {
+          "harness_met": ">=1"
+        }
+      },
+      "sets": {
+        "harness_chat": 1
+      },
+      "setup": {
+        "positions": [
+          "keeper",
+          "player"
+        ],
+        "undress": false
+      },
+      "start": "start",
+      "title": {
+        "en": "Tavern chat"
+      },
+      "trigger": "manual",
+      "versionOf": "tavern-chat",
+      "watch": false
+    },
+    "version-of-version": {
+      "beats": {
+        "after": {
+          "end": true,
+          "say": [
+            {
+              "text": {
+                "en": "The evening goes on."
+              },
+              "who": "narrator"
+            }
+          ]
+        },
+        "middle": {
+          "choices": [
+            {
+              "next": "after",
+              "text": {
+                "en": "Yes"
+              }
+            },
+            {
+              "next": "after",
+              "text": {
+                "en": "No"
+              }
+            }
+          ],
+          "say": [
+            {
+              "text": {
+                "en": "Another cup?"
+              },
+              "who": "narrator"
+            }
+          ]
+        },
+        "start": {
+          "next": "middle",
+          "say": [
+            {
+              "text": {
+                "en": "VoV: the keeper wipes the counter."
+              },
+              "who": "narrator"
+            }
+          ]
+        }
+      },
+      "language": "de",
+      "pack": "a-base",
+      "pairing": "FF",
+      "portraitPacks": [
+        "harness-faces"
+      ],
+      "portraitStory": "Harness Base",
+      "start": "start",
+      "versionOf": "tavern-chat-ff"
+    }
+  },
+  "versionOf": {
+    "tavern-chat-ff": "tavern-chat",
+    "tavern-chat-fm": "tavern-chat",
+    "tavern-chat-mf": "tavern-chat",
+    "tavern-chat-mm": "tavern-chat"
+  }
+}

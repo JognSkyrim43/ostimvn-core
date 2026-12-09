@@ -1,0 +1,56 @@
+{
+  "Future-Story": {
+    "title": {
+      "en": "Future"
+    },
+    "start": "start",
+    "beats": {
+      "start": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Future: the keeper wipes the counter."
+            }
+          }
+        ],
+        "next": "middle"
+      },
+      "middle": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Another cup?"
+            }
+          }
+        ],
+        "choices": [
+          {
+            "text": {
+              "en": "Yes"
+            },
+            "next": "after"
+          },
+          {
+            "text": {
+              "en": "No"
+            },
+            "next": "after"
+          }
+        ]
+      },
+      "after": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "The evening goes on."
+            }
+          }
+        ],
+        "end": true
+      }
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "$comment": "The mocks' stand-in for the game's characters (dll/src/Web.cpp /api/characters and /api/nearby, the fields as dll/src/Characters.cpp writes them). Read by the Studio app's mock (studio/app/src-tauri/src/mock.rs) and the Studio MCP's fallback (tools/studio-mcp/data.js). Not game data.",
+  "player": {"id": "player", "name": "Prisoner", "plugin": "Skyrim.esm", "formId": "000007", "race": "Nord", "female": false, "unique": true},
+  "characters": [
+    {"id": "Skyrim.esm|0A2C8E", "name": "Lydia", "plugin": "Skyrim.esm", "formId": "0A2C8E", "race": "Nord", "female": true, "unique": true, "ref": "Skyrim.esm|0A2C94"},
+    {"id": "Skyrim.esm|01A696", "name": "Aela the Huntress", "plugin": "Skyrim.esm", "formId": "01A696", "race": "Nord", "female": true, "unique": true},
+    {"id": "Dawnguard.esm|002B6C", "name": "Serana", "plugin": "Dawnguard.esm", "formId": "002B6C", "race": "Nord", "female": true, "unique": true},
+    {"id": "Skyrim.esm|013480", "name": "Faendal", "plugin": "Skyrim.esm", "formId": "013480", "race": "Wood Elf", "female": false, "unique": true},
+    {"id": "Skyrim.esm|035533", "name": "Hilde", "plugin": "Skyrim.esm", "formId": "035533", "race": "Nord", "female": true, "unique": true},
+    {"id": "Skyrim.esm|013BAB", "name": "Ysolda", "plugin": "Skyrim.esm", "formId": "013BAB", "race": "Nord", "female": true, "unique": true},
+    {"id": "Skyrim.esm|0B9982", "name": "Jenassa", "plugin": "Skyrim.esm", "formId": "0B9982", "race": "Dark Elf", "female": true, "unique": true, "ref": "Skyrim.esm|0E1BA9"},
+    {"id": "MockFollower.esp|000D62", "name": "Janessa", "plugin": "MockFollower.esp", "formId": "000D62", "race": "Breton", "female": true, "unique": true},
+    {"id": "Skyrim.esm|03DF08", "name": "Bandit", "plugin": "Skyrim.esm", "formId": "03DF08", "race": "Nord", "female": false, "unique": false},
+    {"id": "Skyrim.esm|01A692", "name": "Farkas", "plugin": "Skyrim.esm", "formId": "01A692", "race": "Nord", "female": false, "unique": true},
+    {"id": "Skyrim.esm|0204C0", "name": "Ember", "plugin": "Skyrim.esm", "formId": "0204C0", "race": "Flame Atronach", "female": false, "unique": true, "creature": true}
+  ],
+  "nearby": ["Skyrim.esm|0A2C8E", "Skyrim.esm|013480", "Skyrim.esm|035533"]
+}

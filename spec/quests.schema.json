@@ -1,0 +1,211 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ostimvn.local/quests.schema.json",
+  "title": "OStim VN quests (quests.json)",
+  "description": "A script pack's quests: Data/OStimVN/scripts/<pack id>/quests.json, made by the Studio's Quest mode or the Studio MCP. The plugin it names is exported from it. See docs/quests.md. Needs \"api\": 2 in pack.json.",
+  "type": "object",
+  "required": ["plugin", "quests"],
+  "additionalProperties": false,
+  "$defs": {
+    "key": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$" },
+    "form": { "type": "string", "pattern": "^[^|]+\\.(esm|esp|esl)\\|[0-9A-Fa-f]{6}$", "description": "\"<plugin>|<6 hex digits>\"" },
+    "fid": { "type": "string", "pattern": "^[0-9A-Fa-f]{6}$", "description": "a form id in this plugin (written by the export; keep it)" },
+    "cmp": {
+      "oneOf": [
+        { "type": "integer" },
+        { "type": "string", "pattern": "^\\s*(>=|<=|==|!=|>|<)?\\s*-?\\d+\\s*$" }
+      ],
+      "description": "a comparison: 10 (equal), \">=10\", \"<30\", \"!=0\""
+    },
+    "cmps": { "oneOf": [{ "$ref": "#/$defs/cmp" }, { "type": "array", "items": { "$ref": "#/$defs/cmp" }, "minItems": 1 }] },
+    "set": { "oneOf": [{ "type": "integer" }, { "type": "string", "pattern": "^[+-]\\d+$" }], "description": "a number sets the flag, \"+1\" / \"-1\" add" },
+    "resultFlags": { "type": "object", "propertyNames": { "minLength": 1, "not": { "pattern": "[A-Z]" } }, "additionalProperties": { "type": "integer", "minimum": -2147483648, "maximum": 2147483647 }, "description": "Run values delivered only on story completion in OSV_ScriptResult. Use names without ASCII uppercase letters." },
+    "objective": {
+      "type": "object",
+      "required": ["text"],
+      "additionalProperties": false,
+      "properties": {
+        "text": { "type": "string", "minLength": 1 },
+        "target": { "$ref": "#/$defs/key", "description": "a key of npcs (an actor): the compass and map marker" },
+        "index": { "type": "integer", "minimum": 0, "maximum": 65535, "description": "the objective's number in the plugin (written by the export)" }
+      }
+    },
+    "stage": {
+      "type": "object",
+      "required": ["stage"],
+      "additionalProperties": false,
+      "properties": {
+        "stage": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "journal": { "type": "string", "maxLength": 2000 },
+        "objectives": { "type": "array", "items": { "$ref": "#/$defs/objective" } },
+        "complete": { "type": "boolean", "description": "reaching this stage completes the quest" }
+      }
+    },
+    "start": {
+      "type": "object",
+      "required": ["id"],
+      "description": "Talk to (say + reply: a dialogue line), Cast a spell (spell: a lesser power the player casts at the actor), Interact (interact: a prompt on the actor) or an event (on: no player action; the actor is optional). A creature has no dialogue menu: its starts are spells, prompts or events",
+      "if": { "required": ["on"], "properties": { "on": { "const": "script" } } },
+      "then": { "required": ["event"] },
+      "allOf": [{ "if": { "required": ["topicPriority"] }, "then": { "not": { "anyOf": [{ "required": ["spell"] }, { "required": ["interact"] }, { "required": ["on"] }] } } }],
+      "oneOf": [{ "required": ["npc", "say", "reply"], "not": { "anyOf": [{ "required": ["interact"] }, { "required": ["spell"] }, { "required": ["on"] }] } },
+                { "required": ["npc", "spell"], "not": { "anyOf": [{ "required": ["interact"] }, { "required": ["on"] }] } }, { "required": ["npc", "interact"], "not": { "anyOf": [{ "required": ["spell"] }, { "required": ["on"] }] } },
+                { "required": ["on"], "not": { "anyOf": [{ "required": ["say"] }, { "required": ["interact"] }, { "required": ["spell"] }] } }],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/key" },
+        "npc": { "$ref": "#/$defs/key", "description": "a key of npcs: the actor the player talks to or interacts with" },
+        "say": { "type": "string", "minLength": 1, "description": "Talk to: the player's line in the dialogue menu" },
+        "topicPriority": { "type": "number", "minimum": 0, "maximum": 100, "description": "Talk to: dialogue menu order, higher first. Defaults to 60 for story starts or lines beginning with [VN], 50 otherwise." },
+        "reply": { "type": "string", "minLength": 1, "maxLength": 1000, "description": "Talk to: what the actor answers" },
+        "interact": { "type": "string", "minLength": 1, "maxLength": 40, "description": "Interact: the word of the activate prompt on the actor, e.g. \"Pet\" (a perk entry in the plugin)" },
+        "on": { "enum": ["arrive", "wake", "hour", "script"], "description": "an event start: the player arrives somewhere, wakes up, the clock reaches at, or Papyrus fires a named event" },
+        "event": { "$ref": "#/$defs/key", "description": "the event name for on: script" },
+        "at": { "type": "integer", "minimum": 0, "maximum": 23, "description": "an \"hour\" event: the hour (0-23)" },
+        "parallelStages": { "type": "boolean", "description": "opt in to running this storyless stage-only event alongside the usual first passing start" },
+        "spell": { "type": "string", "minLength": 1, "maxLength": 40, "description": "Cast a spell: the lesser power's name, e.g. \"Pet\" (SPEL + MGEF in the plugin, the conditions on the effect); the player has it while the quest runs" },
+        "story": { "type": "string", "description": "a story id of this pack (its version for the player and the actor plays)" },
+        "stories": { "type": "array", "items": { "type": "string" }, "minItems": 1, "description": "several stories instead of story: the first that can play now, or a menu (pick)" },
+        "pick": { "enum": ["first", "menu"], "description": "with stories: \"first\" (default) plays the first that can play; \"menu\" lets the player choose from those that can (the overlay's story menu)" },
+        "follow": { "type": "boolean", "default": true, "description": "Allow the Follow me choice for a Talk to start with a story. Set false for a fixed place." },
+        "refuse": { "type": "string", "description": "what the actor says when the story can't play now" },
+        "holdCast": { "type": "boolean", "default": false, "description": "hold the story's NPCs in place from the moment the start is chosen until OStim starts the scene (or the start fails): a vanilla package can't walk them away during the start" },
+        "cooldown": { "oneOf": [{ "const": "once" }, { "type": "number", "exclusiveMinimum": 0 }], "description": "after the story reaches its end: \"once\" (never again) or game hours until the start shows again (24: once a day). A float global per start in the plugin, compared with GameDaysPassed" },
+        "when": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "stage": { "$ref": "#/$defs/cmps" },
+            "quests": { "type": "object", "additionalProperties": { "$ref": "#/$defs/cmps" }, "description": "{ \"<quest key or form id>\": \">=10\" }" },
+            "hour": { "type": "array", "items": { "type": "number", "minimum": 0, "maximum": 24 }, "minItems": 2, "maxItems": 2, "description": "[from, to]; wraps past midnight when from > to" },
+            "follower": { "type": "boolean" },
+            "flags": { "type": "object", "additionalProperties": { "$ref": "#/$defs/cmp" } },
+            "globals": { "type": "object", "propertyNames": { "$ref": "#/$defs/form" }, "additionalProperties": { "$ref": "#/$defs/cmps" }, "description": "{ \"<plugin>|<6 hex>\": \">=1\" }: a global of the game or another mod" },
+            "factions": { "type": "object", "propertyNames": { "$ref": "#/$defs/form" }, "additionalProperties": { "$ref": "#/$defs/cmps" }, "description": "{ \"<plugin>|<6 hex>\": \">=0\" }: the actor's rank in a faction of the game or another mod (-1: not in it)" },
+            "form": { "type": "string", "pattern": "^[a-z][a-z0-9_-]*$", "description": "the actor's current form: \"human\" or a creature form (\"werewolf\"); a Transform changes it" },
+            "pairing": { "enum": ["any", "MF", "FF", "MM", "M", "F"], "description": "with a human actor: any, MF, FF, MM (the pair); with a creature actor: any, M, F (the player's sex)" },
+            "affection": { "$ref": "#/$defs/cmps", "description": "the start's actor's affection (0 to 100): \">=3\". A faction rank in the plugin (GetFactionRank)" },
+            "where": {
+              "type": "object", "additionalProperties": false,
+              "description": "the place and the situation (plain conditions in the plugin)",
+              "properties": {
+                "places": { "type": "array", "items": { "anyOf": [{ "enum": ["inn", "home", "house", "dwelling", "city", "town", "settlement", "store", "temple", "castle", "guild", "farm", "mine", "jail", "dungeon", "camp"] }, { "$ref": "#/$defs/form" }] },
+                  "description": "the player is at one of these: a kind of place (its location keyword, LocType*) or a location id (GetInCurrentLoc)" },
+                "indoors": { "type": "boolean", "description": "true: the player is indoors; false: outdoors" },
+                "sneaking": { "type": "boolean", "description": "the player sneaks (false: not)" },
+                "riding": { "type": "boolean", "description": "the player is on a horse (false: not)" },
+                "fighting": { "type": "boolean", "description": "the player is in combat (false: not)" },
+                "near": { "type": "number", "exclusiveMinimum": 0, "description": "the actor is within this many units of the player (500: a room)" },
+                "weather": { "enum": ["clear", "cloudy", "rain", "snow"] }
+              }
+            }
+          }
+        },
+        "onEnd": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "applied when the story reaches its end (at once for a start without a story)",
+          "properties": {
+            "stage": { "type": "integer" },
+            "complete": { "type": "boolean" },
+            "quests": { "type": "object", "additionalProperties": { "type": "integer" }, "description": "{ \"<quest key>\": 20 } for this pack's quests, or { \"<plugin>|<6 hex>\": 50 } for another mod's quest (set once the player and the actor are out of OStim: that stage may start the mod's own scene)" },
+            "flags": { "type": "object", "additionalProperties": { "$ref": "#/$defs/set" } },
+            "resultFlags": { "$ref": "#/$defs/resultFlags" },
+            "globals": { "type": "object", "propertyNames": { "$ref": "#/$defs/form" }, "description": "{ \"<plugin>|<6 hex>\": 5 | \"+1\" | \"days+3\" }: set a global of the game or another mod (\"days+N\": the days passed plus N)",
+              "additionalProperties": { "oneOf": [{ "type": "number" }, { "type": "string", "pattern": "^(days)?[+-][0-9]+([.][0-9]+)?$" }] } },
+            "transform": {
+              "type": "object", "required": ["npc", "into"], "additionalProperties": false,
+              "description": "Then <npc> turns into <into> (OStimVN.dll: the change effect, then a race switch); back: turns back when their next story ends",
+              "properties": {
+                "npc": { "$ref": "#/$defs/key" },
+                "into": { "type": "string", "description": "\"werewolf\", or a race's form id" },
+                "as": { "type": "string", "description": "the OStim actor type in that form, when into is a form id" },
+                "back": { "type": "boolean" },
+                "requires": {
+                  "type": "object", "additionalProperties": false,
+                  "properties": {
+                    "quests": { "type": "object", "additionalProperties": { "$ref": "#/$defs/cmps" } },
+                    "globals": { "type": "object", "additionalProperties": { "$ref": "#/$defs/cmps" } },
+                    "property": { "type": "object", "required": ["quest", "script", "name"], "additionalProperties": false,
+                      "properties": { "quest": { "$ref": "#/$defs/form" }, "script": { "type": "string" }, "name": { "type": "string" }, "value": { "type": ["boolean", "number"] } } }
+                  }
+                }
+              }
+            },
+            "turnBack": { "oneOf": [{ "$ref": "#/$defs/key" }, { "type": "array", "items": { "$ref": "#/$defs/key" } }], "description": "Then <npc> turns back" },
+            "affection": { "type": "object", "propertyNames": { "$ref": "#/$defs/key" }, "additionalProperties": { "$ref": "#/$defs/set" }, "description": "{ \"<actor>\": \"+1\" }: raise, lower (\"-1\") or set an actor's affection (0 to 100); the player gets a notice (\"Lydia liked that.\")" }
+          }
+        },
+        "endings": {
+          "type": "object",
+          "description": "{ \"<end beat id>\": { the same fields as onEnd } }: more end effects when the story ends on that beat (they add to onEnd and win over it). E.g. \"original\": { \"quests\": { \"Their.esp|504852\": 50 } } hands over to the extended mod's own scene",
+          "additionalProperties": { "type": "object", "properties": { "resultFlags": { "$ref": "#/$defs/resultFlags" } } }
+        },
+        "fids": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "topic": { "$ref": "#/$defs/fid" }, "info": { "$ref": "#/$defs/fid" }, "branch": { "$ref": "#/$defs/fid" }, "gate": { "$ref": "#/$defs/fid" },
+            "effect": { "$ref": "#/$defs/fid" }, "spell": { "$ref": "#/$defs/fid" }, "cooldown": { "$ref": "#/$defs/fid" } }
+        }
+      }
+    }
+  },
+  "properties": {
+    "$schema": { "type": "string" },
+    "description": { "type": "string" },
+    "dialogueRefusals": { "type": "boolean", "description": "Show refused Talk to starts as NPC subtitles and refused Interact or spell starts as message boxes" },
+    "extends": { "type": "object", "required": ["plugin"], "additionalProperties": false, "description": "the mod this pack extends (docs/extend-a-mod.md): its plugin is a master of this pack's plugin",
+      "properties": { "plugin": { "type": "string" }, "name": { "type": "string" }, "url": { "type": "string" } } },
+    "plugin": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9 _.'()&+-]{0,58}\\.(esp|esl)$", "description": "the exported plugin's file name; keep it once players have it" },
+    "nextFormId": { "$ref": "#/$defs/fid" },
+    "npcs": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/key" },
+      "additionalProperties": {
+        "type": "object",
+        "anyOf": [{ "required": ["id"] }, { "required": ["match"] }],
+        "properties": {
+          "id": { "$ref": "#/$defs/form", "description": "the base NPC" },
+          "match": { "type": "object", "additionalProperties": false, "description": "anyone of a kind instead of one character (no id, no marker)",
+            "properties": {
+              "races": { "type": "array", "items": { "$ref": "#/$defs/form" } },
+              "keywords": { "type": "array", "items": { "$ref": "#/$defs/form" } },
+              "except": { "type": "array", "items": { "$ref": "#/$defs/key" } },
+              "followers": { "type": "boolean", "description": "followers count too (default: not)" } } },
+          "ref": { "$ref": "#/$defs/form", "description": "the placed reference (map markers point at it)" },
+          "name": { "type": "string" },
+          "female": { "type": "boolean" },
+          "unique": { "type": "boolean" },
+          "type": { "type": "string", "pattern": "^[A-Za-z0-9_ -]{1,64}$", "description": "a creature: OStim's actor type in lower case (\"atronachflame\", \"werewolf\"), the type the actor has in the scene. Left out: a human" },
+          "affection": { "type": "object", "additionalProperties": false, "description": "how the actor's affection shows: vanilla relationship ranks it raises (Actor.SetRelationshipRank, so other mods see it), whether it may lower them, no notices",
+            "properties": {
+              "ranks": { "type": "object", "additionalProperties": false, "description": "the affection each rank needs: { \"friend\": 3, \"confidant\": 6, \"lover\": 10 }; a rank left out is skipped",
+                "properties": { "friend": { "type": "integer", "minimum": 1, "maximum": 100 }, "confidant": { "type": "integer", "minimum": 1, "maximum": 100 }, "ally": { "type": "integer", "minimum": 1, "maximum": 100 }, "lover": { "type": "integer", "minimum": 1, "maximum": 100 } } },
+              "lower": { "type": "boolean", "description": "lower the relationship rank too when affection drops (default: only raise, never below what the game or another mod set)" },
+              "quiet": { "type": "boolean", "description": "no notice when it changes" } } },
+          "fids": { "type": "object", "additionalProperties": false, "properties": { "affection": { "$ref": "#/$defs/fid" } }, "description": "written by the export: the affection faction" }
+        }
+      }
+    },
+    "quests": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/key" },
+      "additionalProperties": {
+        "type": "object",
+        "required": ["title", "stages"],
+        "additionalProperties": false,
+        "properties": {
+          "title": { "type": "string", "minLength": 1 },
+          "type": { "enum": ["side", "misc"] },
+          "startsWithGame": { "type": "boolean" },
+          "startsAfter": { "type": "object", "propertyNames": { "$ref": "#/$defs/form" }, "additionalProperties": { "$ref": "#/$defs/cmps" }, "description": "{ \"<plugin>|<6 hex>\": \">=50\" }: the quest starts once another mod's quest is at that stage (docs/extend-a-mod.md)" },
+          "stages": { "type": "array", "items": { "$ref": "#/$defs/stage" }, "minItems": 1 },
+          "starts": { "type": "array", "items": { "$ref": "#/$defs/start" } },
+          "fids": { "type": "object", "additionalProperties": false, "properties": { "quest": { "$ref": "#/$defs/fid" }, "view": { "$ref": "#/$defs/fid" }, "perk": { "$ref": "#/$defs/fid" } } },
+
+          "aliases": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 } }
+        }
+      }
+    }
+  }
+}

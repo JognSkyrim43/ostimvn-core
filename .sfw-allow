@@ -1,0 +1,34 @@
+# Allowed by tools/sfw-check.js (the user's rule: OStim's codewords are fine, prose is not). One entry per line:
+#   <token>            anywhere
+#   <glob>: <token>    only in matching files
+#   image: <path>      an image someone looked at
+
+# OStim NG action types and aliases (SKSE/Plugins/OStim/actions), also its intimacy level name
+blowjob
+deepthroat
+deepthroating
+handjob
+footjob
+boobjob
+titjob
+rimjob
+cunnilingus
+anilingus
+fellatio
+cumshot
+foreplay
+# OStim's body-part requirement ids (actions' "requirements")
+penis
+testicles
+# OStim's equip object type and its "end on orgasm" setting names
+strapon
+end-on-orgasm
+# the Characters page's standard emotion key (overlay/data/portraits.js)
+aroused
+
+
+# images looked at (logos and placeholders)
+image: docs/images/logo.webp
+image: docs/images/logo-light.webp
+image: packs/ostimvn-placeholders/lydia/default.png
+image: packs/ostimvn-placeholders/main-character/default.png

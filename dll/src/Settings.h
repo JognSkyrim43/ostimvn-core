@@ -1,0 +1,43 @@
+#pragma once
+
+namespace OSV
+{
+	// Settings.cpp. One source of truth: SKSE/Plugins/OStimVN.ini, then the MCM's files on top (MCM wins):
+	// Data/MCM/Config/OStimVN/settings.ini (defaults), Data/MCM/Settings/OStimVN.ini (the player's values, MCM Helper).
+	// Changed on the game thread only (the MCM's natives and the page's op queue there); cursorKey is read by the input hook.
+	struct Settings
+	{
+		bool          enabled = true;       // show the overlay when the player's OStim scene starts
+		bool          showAll = false;      // Show = all: every player scene gets the overlay; api (default): only threads started through OStim VN
+		bool          cursor = true;        // take UI mode (no pause) while shown, so the page takes clicks
+		std::atomic<std::uint32_t> cursorKey{ 56 };   // toggles the cursor while the overlay shows (SKSE key code: keyboard 1-255,
+		                                              // mouse 256-265, gamepad 266-281); 0 = none. Default Left Alt, like OStim Prism
+		std::uint32_t pollMs = 500;         // state refresh while a scene runs (speed, excitement, auto mode)
+		std::string   page = "OStimVN/index.html";
+		std::string   logLevel = "info";
+		std::uint32_t webPort = 8790;       // the local web server (127.0.0.1 only): the Characters page and its API; 0 = off
+		bool          followMe = true;
+		// watch stories (NPC-only scenes the player watches, docs/api.md section 12): which camera films them:
+		// 0 auto (Cinematic OStim Camera when installed, else OStim's own scene camera), 1 Cinematic OStim Camera only,
+		// 2 OStim's scene camera (its free camera / Improved Camera / FOV settings), 3 the player's own view
+		int           watchCamera = 0;
+		std::uint32_t watchDistance = 3000;   // a watch story ends as "left" when the player is this far (game units) from the scene
+		bool          privateBystanders = false;
+		int           bystanderRadius = 1500;
+		bool          devCommands = false;  // [Dev] Commands = 1: OSVTest and the VN automation hooks (Test.cpp)
+		bool          skyrimNetMemory = true;   // a finished story tells SkyrimNet what happened (SkyrimNet.cpp; nothing without SkyrimNet)
+		bool          skyrimNetAuto = true;     // ... with a generic line when the story has no "memory" of its own
+	};
+	Settings&   GetSettings();
+	void        LoadSettings();
+	std::string GameRelative(const std::string& a_rel);   // absolute path under the game folder (VFS-visible)
+	// the overlay's own settings (the page's Settings panel = the MCM's "Overlay" page): { portraits, psize, size: "s"|"m"|"l",
+	// textBg, offerReplay, labels: null (first scenes) | true | false, lang: "auto" | code, starts, cursorKey, cursorKeyName }. Any thread.
+	json        PageSettings();
+	// the page changed some (op "settings"): kept, then saved where the MCM reads them (MCM Helper's
+	// SetModSetting* when it and our MCM are installed, else Data/MCM/Settings/OStimVN.ini directly). Game thread.
+	bool        SetPageSettings(const json& a_patch, std::string& a_err);
+	void        ReloadSettings(const char* a_why);                              // read every file again, tell the page. Game thread
+	bool        ApplyMcmSetting(const std::string& a_id, const std::string& a_value);   // "iTextSize:Overlay", "2": true when it changed. Game thread
+	std::string KeyName(std::uint32_t a_code);                                 // "Left Alt", "Mouse 4", "Gamepad Y", "key 0x2A"
+}

@@ -1,0 +1,216 @@
+#pragma once
+
+// OSV::Scene inside: the running thread's state and what Scene, SceneActors, SceneNavigate, SceneStart and
+// SceneWatch.cpp share. The API is Scene.h.
+#include "Common.h"
+#include "Settings.h"
+#include "View.h"
+#include "Camera.h"
+#include "SkyrimNet.h"
+#include "Bystanders.h"
+#include "Scene.h"
+#include "ReviewNotes.h"
+#include "Scripts.h"
+#include "Quests.h"
+#include "Characters.h"
+#include "Scenes.h"
+#include "Web.h"
+#include "GameFormRef.h"
+#include "Text.h"
+#include "StoryFail.h"
+#include "HeadGear.h"
+#include "SceneEnd.h"
+#include "StartGuard.h"
+#include "SceneFallback.h"
+#include "IdIndex.h"
+#include "OverlayLanguage.h"
+
+#include "Climax.h"
+#include "ToyGuard.h"
+#include "ReplayCast.h"
+#include "StoryLifetime.h"
+#include "OStimVN_OStimAPI.h"
+
+#ifdef GetObject
+#	undef GetObject   // Windows names GetObject as GetObjectW in a Unicode build.
+#endif
+
+namespace OSV::Scene
+{
+	namespace detail
+	{
+		namespace TA = OStimAPI::Thread;
+		namespace SA = OStimAPI::Scene;
+
+		constexpr const char* kPlugin = "OStimVN";
+		constexpr int         kEndLingerMs = 4000;   // the page stays up this long after the scene ends
+		constexpr const char* kMetaRun = "osv:run=";
+
+		inline TA::IThreadInterface* g_thread = nullptr;
+		inline SA::ISceneInterface*  g_scene = nullptr;
+		inline std::atomic<bool>     g_active{ false };
+		inline std::atomic<std::uint32_t> g_threadId{ 0 };
+		inline std::atomic<std::uint64_t> g_epoch{ 0 };   // bumps on every start / end, so a stale poller stops
+		inline std::uint64_t         g_climaxThread = 0;    // generation from OStim's player-thread start callback
+		inline std::string           g_lastSent;            // last state JSON sent (game thread only)
+		inline std::string           g_test;                // the running thread is this dev test ("" = none; game thread only)
+		inline std::string           g_script;              // the script the page plays in the running thread ("" = none; game thread only)
+		inline StoryLifetime         g_storyLifetime;
+		inline std::vector<RE::ActorHandle> g_replayCast;     // the completed run's actors in OStim slot order
+		inline bool                  g_replaying = false;
+		inline json                  g_offers = json::array();   // scripts with trigger "manual" the player may start (game thread only)
+		inline std::uint64_t         g_startSeq = 0;        // bumps on every start / end event: a late metadata answer for an old one is dropped
+		inline bool                  g_owned = false;       // the running player thread was started through OStim VN
+		inline std::map<std::string, std::uint32_t> g_roles;          // the cast bound to the thread's actors: role -> FormID (state.roles)
+		// watch stories: the thread holds only NPCs and the player watches (BindWatch, docs/api.md section 12)
+		inline bool                  g_watch = false;       // the running thread is a watch thread (game thread only)
+		inline std::atomic<std::uint32_t> g_watchThread{ 0 };   // its id for the mod-event sink (any thread); 0 = none
+		inline std::string           g_watchRun;            // its osv:run id
+		inline std::string           g_watchScene;          // NPC thread's node, from OThread.GetScene and scenechanged events
+		inline std::uint64_t         g_watchNodeRevision = 0;
+		inline bool                  g_watchReadPending = false;
+		inline std::string           g_watchEndBeat;        // the page is on this end beat of the watch story ("" = not on one)
+		inline RE::FormID            g_watchCell = 0;
+		inline RE::NiPoint3          g_watchCenter;
+		inline json                  g_watchFinale;        // last live state if the installed OStim can end the watch on climax
+		inline bool                  g_watchReading = false;
+		struct WatchActorPose
+		{
+			RE::FormID actor;
+			RE::FormID cell;
+			RE::NiPoint3 before;
+			RE::NiPoint3 angle;
+			RE::NiPoint3 inScene;
+		};
+		// OStimVN.Start's request for the next player thread. SetPendingScript writes it on a Papyrus VM thread; Decide,
+		// the watch bind, the join and the load reset use it on the game thread. Every access holds g_requestLock
+		// briefly and calls nothing out while it holds it (copy out, then act).
+		struct PendingRequest
+		{
+			std::string   script;       // OStimVN.Start asked OStim to play this script
+			std::string   run;          // the request's ID ("" = no pending request)
+			std::string   questRun;     // request made just before the builder starts
+			std::uint64_t generation = 0;   // the load generation of the request (a run of a left game never binds)
+			std::map<std::string, std::uint32_t> roles;   // the cast as OStimVN.StartScript bound it (Scripts::LastPick)
+			std::vector<std::uint32_t>           actors;  // ... and the actors it ordered
+			std::string   start;        // the scene the script starts in (a warning when OStim drops it)
+			RE::FormID    watchCell = 0;
+			std::vector<WatchActorPose> watchPoses;
+		};
+		inline std::mutex            g_requestLock;
+		inline PendingRequest        g_request;             // guarded by g_requestLock
+		PendingRequest PendingCopy();
+		inline std::vector<WatchActorPose> g_watchPoses;
+		inline std::vector<WatchActorPose> g_loadedWatchPoses;
+		struct JoinState { bool on = false; std::string run; std::uint64_t epoch = 0; };
+		inline JoinState             g_join;                // a join is under way: the player's thread that starts next carries the next story
+		inline OStimAPI::Plugin::ThreadInterface* g_threads = nullptr;   // OStim's plugin interface "Threads" (setStartingNodeSafe), or null
+		std::map<std::string, std::uint32_t> FormIds(const std::map<std::string, RE::Actor*>& a_roles);
+		std::vector<RE::ActorHandle> ActorHandles(const std::vector<RE::Actor*>& a_actors);
+		std::string Str(const char* a_s);
+		RE::FormID CellId(const RE::TESObjectREFR* a_ref);
+		std::vector<WatchActorPose> CaptureWatchPoses(RE::FormID a_cell);
+		void ReportFailedStart(const std::string& a_script, const std::string& a_run, const std::string& a_questRun);
+		std::string CurrentScene(std::uint32_t a_id);
+		void SelectStory(const std::string& a_script, std::string a_run = {});
+		std::string ActorName(std::uint32_t a_formID);
+
+		using Text::Lower;
+
+		class StringCallback : public RE::BSScript::IStackCallbackFunctor
+		{
+		public:
+			explicit StringCallback(std::function<void(bool, std::string)> a_then) :
+				_then(std::move(a_then)) {}
+			void operator()(RE::BSScript::Variable a_result) override
+			{
+				const bool  ok = a_result.IsString();
+				std::string s = ok ? std::string(a_result.GetString()) : std::string();
+				SKSE::GetTaskInterface()->AddTask([then = _then, ok, s = std::move(s)]() { then(ok, s); });
+			}
+			void SetObject(const RE::BSTSmartPointer<RE::BSScript::Object>&) override {}
+
+		private:
+			std::function<void(bool, std::string)> _then;
+		};
+		void ReadWatchScene(std::uint32_t a_id, std::function<void(bool, std::string)> a_then);
+
+		class FurnitureCallback : public RE::BSScript::IStackCallbackFunctor
+		{
+		public:
+			explicit FurnitureCallback(std::function<void(bool, std::string)> a_done) :
+				_done(std::move(a_done)) {}
+
+			void operator()(RE::BSScript::Variable a_result) override
+			{
+				SKSE::GetTaskInterface()->AddTask([done = _done, value = std::move(a_result)]() {
+					if (value.IsNoneObject() || (value.IsObject() && !value.GetObject()))
+						return done(true, {});   // OStim has no furniture reference
+					const auto furniture = value.IsObject() ? value.Unpack<RE::TESObjectREFR*>() : nullptr;
+					const auto vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
+					if (!furniture || !vm) return done(false, {});
+					RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> cb{ new StringCallback(done) };
+					const auto args = RE::MakeFunctionArguments(static_cast<RE::TESObjectREFR*>(furniture));
+					if (!vm->DispatchStaticCall("OFurniture", "GetFurnitureType", args, cb)) done(false, {});
+				});
+			}
+			void SetObject(const RE::BSTSmartPointer<RE::BSScript::Object>&) override {}
+
+		private:
+			std::function<void(bool, std::string)> _done;
+		};
+
+		// Round G2 diagnostics (heap corruption in OStim's expression maps at a scene's close): OActor.Climax and
+		// PlayExpression / ClearExpression run on a Papyrus VM thread, outside OStim's own loop. Each dispatch gets a
+		// number; the log line of the dispatch (time, game thread id, OStim thread, node) and of its return (time, the
+		// thread that finished the call, delay) carry it. Logging only: what the calls do is unchanged.
+		inline std::atomic<std::uint64_t> g_actorCallSeq{ 0 };
+
+		class ActorCallLog : public RE::BSScript::IStackCallbackFunctor
+		{
+		public:
+			ActorCallLog(std::uint64_t a_seq, std::string a_what) :
+				_seq(a_seq), _what(std::move(a_what)), _sent(std::chrono::steady_clock::now()) {}
+			void operator()(RE::BSScript::Variable) override
+			{
+				// on the VM thread that ran the native, right after it returned (the log line's own thread id says which)
+				const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - _sent).count();
+				logger::info("actors: #{} {} ran and returned, {} ms after the dispatch", _seq, _what, ms);
+			}
+			void SetObject(const RE::BSTSmartPointer<RE::BSScript::Object>&) override {}
+
+		private:
+			std::uint64_t _seq;
+			std::string _what;
+			std::chrono::steady_clock::time_point _sent;
+		};
+		std::string MissingPropPlugin(const std::string& a_scene);
+		void Decide(std::uint32_t a_id, bool a_metaOk, const std::vector<std::string>& a_meta, std::string a_watchScene = {});
+		void FinishStory(const std::string& a_script, std::uint64_t a_epoch, const std::string& a_beat, bool a_completed, bool a_failed = false);
+		void ClearWatch();
+		void Notify(const std::string& a_text);
+		void TeardownWatch(const char* a_why, bool a_completed, bool a_release, bool a_linger = true);
+		void AbandonWatch(const char* a_why);
+		void WatchThreadEnded(const char* a_why);
+		void WatchNode(std::string a_scene);
+		void WatchTick();
+		bool Ready(std::string& a_err);
+		void RestoreHeadGearAfterEnd();
+		void ForgetHeadGear();
+
+		// the chain step under way: the next story waits for the thread to arrive in `wait` on the new furniture
+		struct ChainStep
+		{
+			std::uint64_t seq = 0;      // bumps on every step, end and load: a late answer for an old one is dropped
+			std::string   story;        // the next story (its version is picked again on arrival)
+			std::string   run;
+			std::string   fallback;     // played where they are when no furniture is near
+			std::string   wait;         // the scene the thread moves to ("" = not waiting; "*" = any next scene)
+			std::uint32_t thread = 0;
+		};
+		inline ChainStep g_chain;
+		void ChainClear();
+		void ChainOnNode();
+	}
+	using namespace detail;
+}

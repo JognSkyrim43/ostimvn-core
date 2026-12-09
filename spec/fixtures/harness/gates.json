@@ -1,0 +1,494 @@
+{
+  "_comment": "Requires blocks with the game facts they are judged against (dll/src/Requires.h GateFacts; \"bound\" is boundRoles). osv-core-cli gate prints each case's failing key (\"\" passes); expected/gates.json is the golden output. The Studio's test-core-fixtures.js runs the cases it can judge (hour, flags) through wouldplay.js.",
+  "cases": {
+    "nothing-required": {
+      "requires": {}
+    },
+    "malformed-hour": {
+      "requires": {
+        "hour": [
+          20
+        ]
+      }
+    },
+    "quest-at-stage": {
+      "requires": {
+        "quest": {
+          "Harness.esp|000801": ">= 20"
+        }
+      },
+      "facts": {
+        "quest": {
+          "Harness.esp|000801": 20
+        }
+      }
+    },
+    "quest-below-stage": {
+      "requires": {
+        "quest": {
+          "Harness.esp|000801": ">=20"
+        }
+      },
+      "facts": {
+        "quest": {
+          "Harness.esp|000801": 10
+        }
+      }
+    },
+    "quest-not-loaded": {
+      "requires": {
+        "quest": {
+          "Harness.esp|000801": ">=0"
+        }
+      }
+    },
+    "compare-bare-number": {
+      "requires": {
+        "global": {
+          "Harness.esp|000802": 5
+        }
+      },
+      "facts": {
+        "global": {
+          "Harness.esp|000802": 5
+        }
+      }
+    },
+    "compare-bare-number-differs": {
+      "requires": {
+        "global": {
+          "Harness.esp|000802": 5
+        }
+      },
+      "facts": {
+        "global": {
+          "Harness.esp|000802": 6
+        }
+      }
+    },
+    "compare-less-equal": {
+      "requires": {
+        "global": {
+          "Harness.esp|000802": "<=3"
+        }
+      },
+      "facts": {
+        "global": {
+          "Harness.esp|000802": 3
+        }
+      }
+    },
+    "compare-not-equal": {
+      "requires": {
+        "global": {
+          "Harness.esp|000802": "!=0"
+        }
+      },
+      "facts": {
+        "global": {
+          "Harness.esp|000802": 0
+        }
+      }
+    },
+    "compare-fraction": {
+      "requires": {
+        "global": {
+          "Harness.esp|000802": "<0.5"
+        }
+      },
+      "facts": {
+        "global": {
+          "Harness.esp|000802": 0.25
+        }
+      }
+    },
+    "compare-not-a-number": {
+      "requires": {
+        "global": {
+          "Harness.esp|000802": "high"
+        }
+      },
+      "facts": {
+        "global": {
+          "Harness.esp|000802": 1
+        }
+      }
+    },
+    "follower-one-role": {
+      "requires": {
+        "follower": "keeper"
+      },
+      "facts": {
+        "bound": [
+          "keeper"
+        ],
+        "followers": [
+          "keeper"
+        ]
+      }
+    },
+    "follower-list-one-missing": {
+      "requires": {
+        "follower": [
+          "keeper",
+          "guest"
+        ]
+      },
+      "facts": {
+        "bound": [
+          "keeper",
+          "guest"
+        ],
+        "followers": [
+          "keeper"
+        ]
+      }
+    },
+    "rank-role-unbound": {
+      "requires": {
+        "rank": {
+          "keeper": ">=0"
+        }
+      },
+      "facts": {
+        "rank": {
+          "keeper": 1
+        }
+      }
+    },
+    "rank-friend": {
+      "requires": {
+        "rank": {
+          "keeper": ">=1"
+        }
+      },
+      "facts": {
+        "bound": [
+          "keeper"
+        ],
+        "rank": {
+          "keeper": 2
+        }
+      }
+    },
+    "rank-rival": {
+      "requires": {
+        "rank": {
+          "keeper": ">=1"
+        }
+      },
+      "facts": {
+        "bound": [
+          "keeper"
+        ],
+        "rank": {
+          "keeper": -1
+        }
+      }
+    },
+    "item-enough": {
+      "requires": {
+        "item": {
+          "Skyrim.esm|00000F": 2
+        }
+      },
+      "facts": {
+        "items": {
+          "Skyrim.esm|00000F": 2
+        }
+      }
+    },
+    "item-too-few": {
+      "requires": {
+        "item": {
+          "Skyrim.esm|00000F": 2
+        }
+      },
+      "facts": {
+        "items": {
+          "Skyrim.esm|00000F": 1
+        }
+      }
+    },
+    "hour-inside": {
+      "requires": {
+        "hour": [
+          8,
+          20
+        ]
+      },
+      "facts": {
+        "hour": 8
+      }
+    },
+    "hour-end-excluded": {
+      "requires": {
+        "hour": [
+          8,
+          20
+        ]
+      },
+      "facts": {
+        "hour": 20
+      }
+    },
+    "hour-wraps-midnight": {
+      "requires": {
+        "hour": [
+          18,
+          4
+        ]
+      },
+      "facts": {
+        "hour": 2
+      }
+    },
+    "hour-wraps-midday-out": {
+      "requires": {
+        "hour": [
+          18,
+          4
+        ]
+      },
+      "facts": {
+        "hour": 12
+      }
+    },
+    "flag-unset-is-zero": {
+      "requires": {
+        "flags": {
+          "harness_met": "==0"
+        }
+      }
+    },
+    "flag-unset-fails-at-least-one": {
+      "requires": {
+        "flags": {
+          "harness_met": ">=1"
+        }
+      }
+    },
+    "flag-set": {
+      "requires": {
+        "flags": {
+          "harness_met": ">=1"
+        }
+      },
+      "facts": {
+        "flags": {
+          "harness_met": 3
+        }
+      }
+    },
+    "nearby-bound-too-far": {
+      "requires": {
+        "nearby": {
+          "keeper": 1000
+        }
+      },
+      "facts": {
+        "bound": [
+          "keeper"
+        ],
+        "roleDistance": {
+          "keeper": 1500
+        }
+      }
+    },
+    "nearby-default-radius": {
+      "requires": {
+        "nearby": {
+          "keeper": null
+        }
+      },
+      "facts": {
+        "bound": [
+          "keeper"
+        ],
+        "roleDistance": {
+          "keeper": 1500
+        }
+      }
+    },
+    "nearby-no-player": {
+      "requires": {
+        "nearby": {
+          "keeper": 10
+        }
+      },
+      "facts": {
+        "player": false,
+        "bound": [
+          "keeper"
+        ],
+        "roleDistance": {
+          "keeper": 1500
+        }
+      }
+    },
+    "nearby-unbound-by-cast-id": {
+      "requires": {
+        "nearby": {
+          "guest": 1000
+        }
+      },
+      "cast": {
+        "guest": {
+          "id": "Skyrim.esm|0A2C8E"
+        }
+      },
+      "facts": {
+        "idDistance": {
+          "Skyrim.esm|0A2C8E": 500
+        }
+      }
+    },
+    "nearby-unbound-nobody-near": {
+      "requires": {
+        "nearby": {
+          "guest": 1000
+        }
+      },
+      "cast": {
+        "guest": {
+          "id": "Skyrim.esm|0A2C8E"
+        }
+      }
+    },
+    "nearby-role-not-in-cast": {
+      "requires": {
+        "nearby": {
+          "guest": 1000
+        }
+      },
+      "facts": {
+        "idDistance": {
+          "Skyrim.esm|0A2C8E": 10
+        }
+      }
+    },
+    "where-any-place": {
+      "requires": {
+        "where": {
+          "places": [
+            "inn",
+            "city"
+          ]
+        }
+      },
+      "facts": {
+        "where": {
+          "places": [
+            "city"
+          ]
+        }
+      }
+    },
+    "where-no-place": {
+      "requires": {
+        "where": {
+          "places": [
+            "inn",
+            "city"
+          ]
+        }
+      },
+      "facts": {
+        "where": {
+          "places": []
+        }
+      }
+    },
+    "where-outdoors-wanted": {
+      "requires": {
+        "where": {
+          "indoors": false
+        }
+      },
+      "facts": {
+        "where": {
+          "indoors": true
+        }
+      }
+    },
+    "where-rain-wanted": {
+      "requires": {
+        "where": {
+          "weather": "rain"
+        }
+      },
+      "facts": {
+        "where": {
+          "weather": [
+            "cloudy"
+          ]
+        }
+      }
+    },
+    "where-rain": {
+      "requires": {
+        "where": {
+          "weather": "rain",
+          "sneaking": false
+        }
+      },
+      "facts": {
+        "where": {
+          "weather": [
+            "cloudy",
+            "rain"
+          ]
+        }
+      }
+    },
+    "where-no-player": {
+      "requires": {
+        "where": {
+          "places": [
+            "inn"
+          ]
+        }
+      },
+      "facts": {
+        "player": false
+      }
+    },
+    "condition-fails": {
+      "requires": {
+        "condition": "Harness.esp|000803"
+      }
+    },
+    "condition-passes": {
+      "requires": {
+        "condition": "Harness.esp|000803"
+      },
+      "facts": {
+        "condition": true
+      }
+    },
+    "first-failing-key-quest-before-flags": {
+      "requires": {
+        "flags": {
+          "harness_met": ">=1"
+        },
+        "quest": {
+          "Harness.esp|000801": ">=20"
+        }
+      }
+    },
+    "first-failing-key-hour-before-where": {
+      "requires": {
+        "where": {
+          "indoors": true
+        },
+        "hour": [
+          8,
+          20
+        ]
+      },
+      "facts": {
+        "hour": 22
+      }
+    }
+  }
+}

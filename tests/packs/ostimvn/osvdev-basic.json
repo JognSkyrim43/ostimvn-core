@@ -1,0 +1,419 @@
+{
+  "osvdev-basic": {
+    "title": {
+      "en": "A quiet moment",
+      "ru": "Тихая минута",
+      "de": "Ein stiller Moment",
+      "fr": "Un moment tranquille",
+      "es": "Un momento tranquilo",
+      "pl": "Chwila spokoju",
+      "zh": "安静的片刻"
+    },
+    "trigger": "test",
+    "pairing": "MF",
+    "start": "intro",
+    "beats": {
+      "intro": {
+        "scene": "OStim2PStandingApartMF",
+        "next": "closer",
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "The road is quiet. {partner} sets down the pack and looks over.",
+              "ru": "На дороге тихо. {partner} опускает сумку на землю и смотрит на тебя.",
+              "de": "Die Straße ist still. {partner} stellt das Gepäck ab und sieht herüber.",
+              "fr": "La route est calme. {partner} pose son sac et lève les yeux vers toi.",
+              "es": "El camino está en calma. {partner} deja la mochila en el suelo y te mira.",
+              "pl": "Na drodze panuje cisza. {partner} odkłada plecak i spogląda w twoją stronę.",
+              "zh": "路上很安静。{partner}放下行囊，朝你看过来。"
+            }
+          },
+          {
+            "who": "partner",
+            "text": {
+              "en": "You wanted a word, my Thane?",
+              "ru": "Вы хотели поговорить, мой тан?",
+              "de": "Ihr wolltet mich sprechen, mein Thane?",
+              "fr": "Vous vouliez me parler, mon Thane ?",
+              "es": "¿Queríais hablar conmigo, mi señor?",
+              "pl": "Mój tanie, chcesz porozmawiać?",
+              "zh": "您想和我谈谈吗，领主大人？"
+            }
+          },
+          {
+            "who": "player",
+            "text": {
+              "en": "Not a word. Just a moment, away from all of it.",
+              "ru": "Не поговорить. Просто побыть немного вдали от всего этого.",
+              "de": "Nicht sprechen. Nur einen Moment, weit weg von allem.",
+              "fr": "Pas parler. Juste un moment, loin de tout ça.",
+              "es": "No hablar. Solo un momento, lejos de todo.",
+              "pl": "Nie porozmawiać. Po prostu chwila z dala od tego wszystkiego.",
+              "zh": "不是谈话。只是想离开这一切，待一会儿。"
+            }
+          },
+          {
+            "who": "player",
+            "text": {
+              "en": "Come here.",
+              "ru": "Иди сюда.",
+              "de": "Komm her.",
+              "fr": "Viens là.",
+              "es": "Ven aquí.",
+              "pl": "Chodź tutaj.",
+              "zh": "过来。"
+            }
+          }
+        ]
+      },
+      "closer": {
+        "scene": "OStim2PStandingHoldingMF",
+        "next": "hug",
+        "say": [
+          {
+            "who": "partner",
+            "text": {
+              "en": "Is something wrong?",
+              "ru": "Что-то случилось?",
+              "de": "Stimmt etwas nicht?",
+              "fr": "Quelque chose ne va pas ?",
+              "es": "¿Ocurre algo?",
+              "pl": "Coś się stało?",
+              "zh": "出什么事了吗？"
+            }
+          },
+          {
+            "who": "player",
+            "text": {
+              "en": "Nothing's wrong. I'm glad you're here, that's all.",
+              "ru": "Ничего. Просто хорошо, что ты рядом.",
+              "de": "Nichts. Schön, dass du da bist, das ist alles.",
+              "fr": "Rien du tout. C'est bien que tu sois là, c'est tout.",
+              "es": "Nada. Es bueno que estés aquí, eso es todo.",
+              "pl": "Nic. Dobrze, że tu jesteś, to wszystko.",
+              "zh": "没事。只是很高兴有你在身边。"
+            }
+          }
+        ]
+      },
+      "hug": {
+        "scene": "OStim2PStandingHugMF",
+        "next": "embrace",
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "You pull {partner} into a hug.",
+              "ru": "{partner} оказывается в твоих объятиях.",
+              "de": "{partner} landet in deiner Umarmung.",
+              "fr": "{partner} se retrouve dans tes bras.",
+              "es": "{partner} acaba entre tus brazos.",
+              "pl": "{partner} ląduje w twoich ramionach.",
+              "zh": "你把{partner}拥入怀中。"
+            }
+          },
+          {
+            "who": "partner",
+            "text": {
+              "en": "You'll dent my armor, you know.",
+              "ru": "Вы мне так доспехи помнёте.",
+              "de": "Ihr verbeult mir noch die Rüstung.",
+              "fr": "Vous allez cabosser mon armure, vous savez.",
+              "es": "Me vais a abollar la armadura.",
+              "pl": "Pogniesz mi zbroję.",
+              "zh": "您会把我的盔甲压坏的。"
+            },
+            "emotion": "happy"
+          },
+          {
+            "who": "player",
+            "text": {
+              "en": "Then I'll buy you new armor.",
+              "ru": "Тогда куплю тебе новые.",
+              "de": "Dann kaufe ich dir eine neue.",
+              "fr": "Alors je t'en achèterai une neuve.",
+              "es": "Entonces te compraré una nueva.",
+              "pl": "To kupię ci nową.",
+              "zh": "那我就给你买套新的。"
+            }
+          }
+        ]
+      },
+      "embrace": {
+        "scene": "OStim2PStandingCuddleHoldingHeadMF",
+        "next": "hugEnd",
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "{partner} leans into the embrace.",
+              "ru": "{partner} прижимается крепче.",
+              "de": "{partner} schmiegt sich in die Umarmung.",
+              "fr": "{partner} se blottit dans l'étreinte.",
+              "es": "{partner} se acurruca en el abrazo.",
+              "pl": "{partner} wtula się mocniej.",
+              "zh": "{partner}靠得更紧了。"
+            }
+          }
+        ]
+      },
+      "hugEnd": {
+        "scene": "OStim2PStandingHugMF",
+        "next": "release",
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "{partner} laughs under their breath and loosens the embrace.",
+              "ru": "{partner} тихо смеётся и ослабляет объятия.",
+              "de": "{partner} lacht leise und lockert die Umarmung.",
+              "fr": "{partner} rit doucement et desserre l'étreinte.",
+              "es": "{partner} ríe por lo bajo y afloja el abrazo.",
+              "pl": "{partner} śmieje się cicho i rozluźnia uścisk.",
+              "zh": "{partner}轻声笑了笑，松开了怀抱。"
+            }
+          }
+        ]
+      },
+      "release": {
+        "scene": "OStim2PStandingHoldingMF",
+        "next": "apart",
+        "say": [
+          {
+            "who": "partner",
+            "text": {
+              "en": "Thank you. I needed that more than I thought.",
+              "ru": "Спасибо. Мне этого очень не хватало.",
+              "de": "Danke. Das hat mir mehr gefehlt, als ich dachte.",
+              "fr": "Merci. J'en avais plus besoin que je ne le pensais.",
+              "es": "Gracias. Lo necesitaba más de lo que creía.",
+              "pl": "Dziękuję. Bardzo mi tego brakowało.",
+              "zh": "谢谢。我比自己想的更需要这个。"
+            }
+          }
+        ]
+      },
+      "apart": {
+        "scene": "OStim2PStandingApartMF",
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "You step back and give each other a little room.",
+              "ru": "Вы отступаете друг от друга на шаг.",
+              "de": "Ihr tretet einen Schritt auseinander.",
+              "fr": "Vous reculez d'un pas, l'un et l'autre.",
+              "es": "Os separáis un paso.",
+              "pl": "Odsuwacie się od siebie o krok.",
+              "zh": "你们各自退开一步。"
+            }
+          }
+        ],
+        "choices": [
+          {
+            "text": {
+              "en": "Pat {partner}'s head",
+              "ru": "Погладить по голове",
+              "de": "Den Kopf tätscheln",
+              "fr": "Caresser la tête",
+              "es": "Acariciar la cabeza",
+              "pl": "Pogłaskać po głowie",
+              "zh": "摸摸头"
+            },
+            "next": "pat"
+          },
+          {
+            "text": {
+              "en": "Take {partner}'s hand",
+              "ru": "Взять за руку",
+              "de": "Die Hand nehmen",
+              "fr": "Prendre la main",
+              "es": "Tomar la mano",
+              "pl": "Wziąć za rękę",
+              "zh": "牵起手"
+            },
+            "next": "hands"
+          }
+        ]
+      },
+      "pat": {
+        "scene": "OStim2PStandingHeadPattingMF",
+        "next": "patEnd",
+        "say": [
+          {
+            "who": "player",
+            "text": {
+              "en": "You did well today.",
+              "ru": "Ты сегодня молодец.",
+              "de": "Du hast dich heute gut geschlagen.",
+              "fr": "Tu as bien travaillé aujourd'hui.",
+              "es": "Hoy lo has hecho bien.",
+              "pl": "Dobra robota dzisiaj.",
+              "zh": "你今天做得很好。"
+            }
+          },
+          {
+            "who": "partner",
+            "text": {
+              "en": "Are you patting my head? I'm a housecarl, not a hound.",
+              "ru": "Вы что, гладите меня по голове? Я хускарл, а не гончая.",
+              "de": "Tätschelt Ihr mir etwa den Kopf? Ich bin eine Huscarl, kein Jagdhund.",
+              "fr": "Vous me caressez la tête ? Je suis une housecarl, pas un chien de chasse.",
+              "es": "¿Me estáis acariciando la cabeza? Soy una guardaespaldas, no un perro.",
+              "pl": "Głaszczesz mnie po głowie? Jestem huskarlem, nie psem.",
+              "zh": "您是在摸我的头吗？我是侍卫，又不是猎犬。"
+            },
+            "emotion": "surprised"
+          }
+        ]
+      },
+      "patEnd": {
+        "scene": "OStim2PStandingApartMF",
+        "next": "hands",
+        "say": [
+          {
+            "who": "player",
+            "text": {
+              "en": "Sorry. Habit.",
+              "ru": "Прости. Привычка.",
+              "de": "Entschuldige. Gewohnheit.",
+              "fr": "Pardon. L'habitude.",
+              "es": "Perdona. La costumbre.",
+              "pl": "Przepraszam. Nawyk.",
+              "zh": "抱歉，习惯了。"
+            }
+          }
+        ]
+      },
+      "hands": {
+        "scene": "OStim2PStandingHandHoldingLowMF",
+        "next": "raise",
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "{partner} takes your hand without a word.",
+              "ru": "{partner} молча берёт тебя за руку.",
+              "de": "{partner} nimmt wortlos deine Hand.",
+              "fr": "{partner} te prend la main sans un mot.",
+              "es": "{partner} te toma la mano sin decir nada.",
+              "pl": "{partner} bez słowa bierze cię za rękę.",
+              "zh": "{partner}一言不发地握住你的手。"
+            }
+          }
+        ]
+      },
+      "raise": {
+        "scene": "OStim2PStandingHandHoldingHighMF",
+        "next": "kiss",
+        "say": [
+          {
+            "who": "partner",
+            "text": {
+              "en": "Your hands are cold.",
+              "ru": "У вас холодные руки.",
+              "de": "Eure Hände sind kalt.",
+              "fr": "Vos mains sont froides.",
+              "es": "Tenéis las manos frías.",
+              "pl": "Masz zimne dłonie.",
+              "zh": "您的手好凉。"
+            },
+            "emotion": "shy"
+          },
+          {
+            "who": "player",
+            "text": {
+              "en": "Then keep holding them.",
+              "ru": "Тогда не отпускай их.",
+              "de": "Dann halt sie weiter fest.",
+              "fr": "Alors garde-les dans les tiennes.",
+              "es": "Entonces no las sueltes.",
+              "pl": "To ich nie puszczaj.",
+              "zh": "那就别松开。"
+            }
+          }
+        ]
+      },
+      "kiss": {
+        "scene": "OStim2PStandingHandHoldingKissMF",
+        "next": "kissEnd",
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "You lean in, and {partner} meets you halfway.",
+              "ru": "Ты наклоняешься, и {partner} тянется навстречу.",
+              "de": "Du beugst dich vor, und {partner} kommt dir entgegen.",
+              "fr": "Tu te penches, et {partner} vient à ta rencontre.",
+              "es": "Te inclinas, y {partner} sale a tu encuentro.",
+              "pl": "Pochylasz się, a {partner} wychodzi ci naprzeciw.",
+              "zh": "你俯下身，{partner}也迎了上来。"
+            }
+          }
+        ]
+      },
+      "kissEnd": {
+        "scene": "OStim2PStandingHandHoldingHighMF",
+        "next": "part",
+        "say": [
+          {
+            "who": "partner",
+            "text": {
+              "en": "We should get back on the road.",
+              "ru": "Нам пора в путь.",
+              "de": "Wir sollten weiter.",
+              "fr": "Nous devrions reprendre la route.",
+              "es": "Deberíamos volver al camino.",
+              "pl": "Powinniśmy ruszać w drogę.",
+              "zh": "我们该上路了。"
+            }
+          },
+          {
+            "who": "player",
+            "text": {
+              "en": "In a moment.",
+              "ru": "Ещё минутку.",
+              "de": "Gleich.",
+              "fr": "Dans un instant.",
+              "es": "En un momento.",
+              "pl": "Za chwilę.",
+              "zh": "再等一下。"
+            }
+          }
+        ]
+      },
+      "part": {
+        "scene": "OStim2PStandingApartMF",
+        "end": true,
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Your hands part, slowly.",
+              "ru": "Ваши руки медленно расходятся.",
+              "de": "Eure Hände lösen sich, langsam.",
+              "fr": "Vos mains se séparent, lentement.",
+              "es": "Vuestras manos se separan, despacio.",
+              "pl": "Wasze dłonie powoli się rozdzielają.",
+              "zh": "你们的手慢慢分开。"
+            }
+          },
+          {
+            "who": "partner",
+            "text": {
+              "en": "Lead on. I'm right behind you.",
+              "ru": "Ведите. Я прямо за вами.",
+              "de": "Geht voran. Ich bin direkt hinter Euch.",
+              "fr": "Passez devant. Je suis juste derrière vous.",
+              "es": "Id delante. Estoy justo detrás.",
+              "pl": "Prowadź. Jestem tuż za tobą.",
+              "zh": "您先走，我就在您身后。"
+            },
+            "emotion": "default"
+          }
+        ]
+      }
+    }
+  }
+}

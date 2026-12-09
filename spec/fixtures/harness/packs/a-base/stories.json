@@ -1,0 +1,882 @@
+{
+  "tavern-chat": {
+    "title": {
+      "en": "Tavern chat"
+    },
+    "trigger": "manual",
+    "priority": 2,
+    "cast": {
+      "keeper": {
+        "id": "Skyrim.esm|0A2C8E"
+      },
+      "guest": {
+        "id": "Skyrim.esm|01A696",
+        "optional": true
+      }
+    },
+    "requires": {
+      "flags": {
+        "harness_met": ">=1"
+      }
+    },
+    "setup": {
+      "positions": [
+        "keeper",
+        "player"
+      ],
+      "undress": false
+    },
+    "sets": {
+      "harness_chat": 1
+    },
+    "public": true,
+    "watch": false,
+    "memory": {
+      "en": "{keeper} shared a cup with {player} at the inn."
+    },
+    "memoryInterrupted": {
+      "en": "{keeper} was talking with {player} when it was cut short."
+    },
+    "start": "start",
+    "beats": {
+      "start": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Main: the keeper wipes the counter."
+            }
+          }
+        ],
+        "next": "middle"
+      },
+      "middle": {
+        "say": [
+          {
+            "who": "keeper",
+            "text": {
+              "en": "Another cup?"
+            }
+          }
+        ],
+        "choices": [
+          {
+            "text": {
+              "en": "Yes"
+            },
+            "next": "after"
+          },
+          {
+            "text": {
+              "en": "No"
+            },
+            "next": "after"
+          }
+        ]
+      },
+      "after": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "The evening goes on."
+            }
+          }
+        ],
+        "end": true
+      }
+    }
+  },
+  "tavern-chat-ff": {
+    "versionOf": "tavern-chat",
+    "pairing": "FF",
+    "title": {
+      "en": "Tavern chat (FF)"
+    },
+    "start": "start",
+    "beats": {
+      "start": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "FF: the keeper wipes the counter."
+            }
+          }
+        ],
+        "next": "middle"
+      },
+      "middle": {
+        "say": [
+          {
+            "who": "keeper",
+            "text": {
+              "en": "Another cup?"
+            }
+          }
+        ],
+        "choices": [
+          {
+            "text": {
+              "en": "Yes"
+            },
+            "next": "after"
+          },
+          {
+            "text": {
+              "en": "No"
+            },
+            "next": "after"
+          }
+        ]
+      },
+      "after": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "The evening goes on."
+            }
+          }
+        ],
+        "end": true
+      }
+    }
+  },
+  "tavern-chat-mm": {
+    "versionOf": "Tavern-Chat",
+    "pairing": "MM",
+    "cast": {
+      "bard": {
+        "id": "Skyrim.esm|01A69A"
+      }
+    },
+    "start": "start",
+    "beats": {
+      "start": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "MM: the keeper wipes the counter."
+            }
+          }
+        ],
+        "next": "middle"
+      },
+      "middle": {
+        "say": [
+          {
+            "who": "bard",
+            "text": {
+              "en": "Another cup?"
+            }
+          }
+        ],
+        "choices": [
+          {
+            "text": {
+              "en": "Yes"
+            },
+            "next": "after"
+          },
+          {
+            "text": {
+              "en": "No"
+            },
+            "next": "after"
+          }
+        ]
+      },
+      "after": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "The evening goes on."
+            }
+          }
+        ],
+        "end": true
+      }
+    }
+  },
+  "tavern-chat-mf": {
+    "versionOf": "tavern-chat",
+    "pairing": "MF",
+    "start": "start",
+    "beats": {
+      "start": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "MF: the keeper wipes the counter."
+            }
+          }
+        ],
+        "next": "middle"
+      },
+      "middle": {
+        "say": [
+          {
+            "who": "keeper",
+            "text": {
+              "en": "Another cup?"
+            }
+          }
+        ],
+        "choices": [
+          {
+            "text": {
+              "en": "Yes"
+            },
+            "next": "after"
+          },
+          {
+            "text": {
+              "en": "No"
+            },
+            "next": "after"
+          }
+        ]
+      },
+      "after": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "The evening goes on."
+            }
+          }
+        ],
+        "end": true
+      }
+    }
+  },
+  "tavern-chat-fm": {
+    "versionOf": "tavern-chat",
+    "pairing": "FM",
+    "start": "start",
+    "beats": {
+      "start": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "FM: the keeper wipes the counter."
+            }
+          }
+        ],
+        "next": "middle"
+      },
+      "middle": {
+        "say": [
+          {
+            "who": "keeper",
+            "text": {
+              "en": "Another cup?"
+            }
+          }
+        ],
+        "choices": [
+          {
+            "text": {
+              "en": "Yes"
+            },
+            "next": "after"
+          },
+          {
+            "text": {
+              "en": "No"
+            },
+            "next": "after"
+          }
+        ]
+      },
+      "after": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "The evening goes on."
+            }
+          }
+        ],
+        "end": true
+      }
+    }
+  },
+  "self-version": {
+    "versionOf": "self-version",
+    "pairing": "MF",
+    "start": "start",
+    "beats": {
+      "start": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Self: the keeper wipes the counter."
+            }
+          }
+        ],
+        "next": "middle"
+      },
+      "middle": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Another cup?"
+            }
+          }
+        ],
+        "choices": [
+          {
+            "text": {
+              "en": "Yes"
+            },
+            "next": "after"
+          },
+          {
+            "text": {
+              "en": "No"
+            },
+            "next": "after"
+          }
+        ]
+      },
+      "after": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "The evening goes on."
+            }
+          }
+        ],
+        "end": true
+      }
+    }
+  },
+  "version-of-version": {
+    "versionOf": "tavern-chat-ff",
+    "pairing": "FF",
+    "start": "start",
+    "beats": {
+      "start": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "VoV: the keeper wipes the counter."
+            }
+          }
+        ],
+        "next": "middle"
+      },
+      "middle": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Another cup?"
+            }
+          }
+        ],
+        "choices": [
+          {
+            "text": {
+              "en": "Yes"
+            },
+            "next": "after"
+          },
+          {
+            "text": {
+              "en": "No"
+            },
+            "next": "after"
+          }
+        ]
+      },
+      "after": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "The evening goes on."
+            }
+          }
+        ],
+        "end": true
+      }
+    }
+  },
+  "missing-main": {
+    "versionOf": "no-such-story",
+    "pairing": "MF",
+    "start": "start",
+    "beats": {
+      "start": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Missing: the keeper wipes the counter."
+            }
+          }
+        ],
+        "next": "middle"
+      },
+      "middle": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Another cup?"
+            }
+          }
+        ],
+        "choices": [
+          {
+            "text": {
+              "en": "Yes"
+            },
+            "next": "after"
+          },
+          {
+            "text": {
+              "en": "No"
+            },
+            "next": "after"
+          }
+        ]
+      },
+      "after": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "The evening goes on."
+            }
+          }
+        ],
+        "end": true
+      }
+    }
+  },
+  "cross-pack": {
+    "versionOf": "other-main",
+    "pairing": "MF",
+    "start": "start",
+    "beats": {
+      "start": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Cross: the keeper wipes the counter."
+            }
+          }
+        ],
+        "next": "middle"
+      },
+      "middle": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Another cup?"
+            }
+          }
+        ],
+        "choices": [
+          {
+            "text": {
+              "en": "Yes"
+            },
+            "next": "after"
+          },
+          {
+            "text": {
+              "en": "No"
+            },
+            "next": "after"
+          }
+        ]
+      },
+      "after": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "The evening goes on."
+            }
+          }
+        ],
+        "end": true
+      }
+    }
+  },
+  "bad-pairing": {
+    "title": {
+      "en": "Bad pairing"
+    },
+    "pairing": "XY",
+    "start": "start",
+    "beats": {
+      "start": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Pairing: the keeper wipes the counter."
+            }
+          }
+        ],
+        "next": "middle"
+      },
+      "middle": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Another cup?"
+            }
+          }
+        ],
+        "choices": [
+          {
+            "text": {
+              "en": "Yes"
+            },
+            "next": "after"
+          },
+          {
+            "text": {
+              "en": "No"
+            },
+            "next": "after"
+          }
+        ]
+      },
+      "after": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "The evening goes on."
+            }
+          }
+        ],
+        "end": true
+      }
+    }
+  },
+  "bad-watch": {
+    "title": {
+      "en": "Bad watch"
+    },
+    "watch": "yes",
+    "start": "start",
+    "beats": {
+      "start": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Watch: the keeper wipes the counter."
+            }
+          }
+        ],
+        "next": "middle"
+      },
+      "middle": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Another cup?"
+            }
+          }
+        ],
+        "choices": [
+          {
+            "text": {
+              "en": "Yes"
+            },
+            "next": "after"
+          },
+          {
+            "text": {
+              "en": "No"
+            },
+            "next": "after"
+          }
+        ]
+      },
+      "after": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "The evening goes on."
+            }
+          }
+        ],
+        "end": true
+      }
+    }
+  },
+  "bad-hour": {
+    "title": {
+      "en": "Bad hour"
+    },
+    "requires": {
+      "hour": [
+        20
+      ]
+    },
+    "start": "start",
+    "beats": {
+      "start": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Hour: the keeper wipes the counter."
+            }
+          }
+        ],
+        "next": "middle"
+      },
+      "middle": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Another cup?"
+            }
+          }
+        ],
+        "choices": [
+          {
+            "text": {
+              "en": "Yes"
+            },
+            "next": "after"
+          },
+          {
+            "text": {
+              "en": "No"
+            },
+            "next": "after"
+          }
+        ]
+      },
+      "after": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "The evening goes on."
+            }
+          }
+        ],
+        "end": true
+      }
+    }
+  },
+  "bad-line-furniture": {
+    "title": {
+      "en": "Bad line furniture"
+    },
+    "start": "start",
+    "beats": {
+      "start": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "A line that asks for a bed."
+            },
+            "requires": {
+              "furniture": "bed"
+            }
+          }
+        ],
+        "end": true
+      }
+    }
+  },
+  "no-beats": {
+    "title": {
+      "en": "No beats"
+    },
+    "start": "start"
+  },
+  "dup-story": {
+    "title": {
+      "en": "Duplicate (first pack)"
+    },
+    "start": "start",
+    "beats": {
+      "start": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Dup A: the keeper wipes the counter."
+            }
+          }
+        ],
+        "next": "middle"
+      },
+      "middle": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Another cup?"
+            }
+          }
+        ],
+        "choices": [
+          {
+            "text": {
+              "en": "Yes"
+            },
+            "next": "after"
+          },
+          {
+            "text": {
+              "en": "No"
+            },
+            "next": "after"
+          }
+        ]
+      },
+      "after": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "The evening goes on."
+            }
+          }
+        ],
+        "end": true
+      }
+    }
+  },
+  "Case-Twin": {
+    "title": {
+      "en": "Case twin A"
+    },
+    "start": "start",
+    "beats": {
+      "start": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Twin A: the keeper wipes the counter."
+            }
+          }
+        ],
+        "next": "middle"
+      },
+      "middle": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Another cup?"
+            }
+          }
+        ],
+        "choices": [
+          {
+            "text": {
+              "en": "Yes"
+            },
+            "next": "after"
+          },
+          {
+            "text": {
+              "en": "No"
+            },
+            "next": "after"
+          }
+        ]
+      },
+      "after": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "The evening goes on."
+            }
+          }
+        ],
+        "end": true
+      }
+    }
+  },
+  "case-twin": {
+    "title": {
+      "en": "Case twin B"
+    },
+    "start": "start",
+    "beats": {
+      "start": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Twin B: the keeper wipes the counter."
+            }
+          }
+        ],
+        "next": "middle"
+      },
+      "middle": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Another cup?"
+            }
+          }
+        ],
+        "choices": [
+          {
+            "text": {
+              "en": "Yes"
+            },
+            "next": "after"
+          },
+          {
+            "text": {
+              "en": "No"
+            },
+            "next": "after"
+          }
+        ]
+      },
+      "after": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "The evening goes on."
+            }
+          }
+        ],
+        "end": true
+      }
+    }
+  },
+  "not-an-object": "a string, not a script"
+}

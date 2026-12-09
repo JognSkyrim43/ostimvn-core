@@ -1,0 +1,33 @@
+{
+  "osvdev-fallback": {
+    "title": { "en": "Fallback test" },
+    "trigger": "test",
+    "pairing": "MF",
+    "cast": { "lydia": { "id": "Skyrim.esm|0A2C8E" } },
+    "setup": { "positions": ["player", "lydia"], "undress": false, "auto": false, "postDialogue": false },
+    "start": "a",
+    "beats": {
+      "a": {
+        "scene": "OSVDev_NotInstalledHands",
+        "fallback": ["OSVDev_AlsoNotInstalled", "OStim2PStandingHandHoldingLowMF"],
+        "next": "b",
+        "say": [ { "who": "lydia", "text": { "en": "This one is a stand-in." } } ]
+      },
+      "b": {
+        "scene": "OStim2PStandingHugMF",
+        "end": true,
+        "say": [ { "who": "lydia", "text": { "en": "And this one is real." } } ]
+      }
+    }
+  },
+  "osvdev-no-fallback": {
+    "title": { "en": "Missing scene test" },
+    "trigger": "test",
+    "pairing": "MF",
+    "cast": { "lydia": { "id": "Skyrim.esm|0A2C8E" } },
+    "start": "a",
+    "beats": {
+      "a": { "scene": "OSVDev_NotInstalledHands", "end": true, "say": [ { "who": "lydia", "text": { "en": "Never played." } } ] }
+    }
+  }
+}

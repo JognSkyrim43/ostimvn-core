@@ -1,0 +1,311 @@
+/* OStim VN. A film overlay: everything lives in two bands, top and bottom, which line up with the cinematic camera's
+   letterbox bars (top ~12% and bottom ~9% of the screen). Without the bars, the bands' soft shade gives the text contrast.
+   Sizes in vh so the page reads the same at any resolution (Magelight renders at device scale 1).
+   Only drawn elements take the pointer (content hit testing): empty space passes clicks to the game. */
+:root {
+  --u: 1vh;
+  --ink: #ece4d2;       /* parchment: text */
+  --ash: #8e8574;       /* dim text, idle controls */
+  --ember: #c4875a;     /* excitement */
+  --frost: #a9c1cf;     /* hover, focus, the active choice */
+  --night: #000;        /* the letterbox */
+  /* the fallbacks cover scripts the first fonts lack (CJK, Korean); Georgia and Bahnschrift have Cyrillic */
+  --hud: "Bahnschrift SemiCondensed", "Bahnschrift", "Arial Narrow", "Segoe UI", "Microsoft YaHei UI", "Yu Gothic UI", "Malgun Gothic", sans-serif;
+  --speech: Georgia, "Palatino Linotype", "Segoe UI", "Microsoft YaHei", "Yu Mincho", "Malgun Gothic", serif;
+  --top: calc(var(--u) * 9);       /* inside the camera's top bar */
+  --bar: calc(var(--u) * 9.5);     /* the camera's bottom bar: left free for the game's subtitles */
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+body { font-family: var(--hud); color: var(--ink); font-size: calc(var(--u) * 1.7); user-select: none; }
+[hidden] { display: none !important; }
+
+/* ---------------------------------------------------------------- controls: text keys, no boxes */
+.k {
+  font: inherit; color: var(--ash); background: none; border: 0; padding: calc(var(--u) * 0.3) calc(var(--u) * 0.5);
+  cursor: pointer; line-height: 1; border-radius: calc(var(--u) * 0.3);
+}
+.k:hover { color: var(--ink); }
+.i { width: calc(var(--u) * 2.3); height: calc(var(--u) * 2.3); fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; }
+.k.ico { padding: calc(var(--u) * 0.4); line-height: 0; }
+.k.ico[aria-expanded="true"] { color: var(--ink); }
+.k.show { display: inline-flex; align-items: center; gap: calc(var(--u) * 0.4); }
+.k.show .i { width: calc(var(--u) * 1.8); height: calc(var(--u) * 1.8); }
+.k:focus-visible { outline: 1px solid var(--frost); outline-offset: 1px; }
+.k:disabled { opacity: 0.35; cursor: default; }
+.k:disabled:hover { color: var(--ash); }
+.k[aria-pressed="true"] { color: var(--ink); text-decoration: underline; text-underline-offset: calc(var(--u) * 0.5); text-decoration-color: var(--ember); }
+.k.ico[aria-pressed="true"] { color: var(--ember); text-decoration: none; }
+
+/* ---------------------------------------------------------------- bands */
+.band { position: fixed; left: 0; right: 0; pointer-events: none; }
+.band > * { pointer-events: auto; }
+.band.top {
+  top: 0; height: var(--top); padding: 0 calc(var(--u) * 3);
+  display: flex; align-items: center; gap: calc(var(--u) * 3);
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0));
+}
+.band.bottom {
+  bottom: 0; padding: calc(var(--u) * 6) calc(var(--u) * 3) calc(var(--bar) + var(--u) * 0.8);
+  display: flex; flex-direction: column; align-items: center;
+  background: linear-gradient(0deg, rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.35) 45%, rgba(0, 0, 0, 0));
+}
+.band.top, .band.bottom { pointer-events: none; }
+
+/* ---------------------------------------------------------------- top: meters */
+.meters { display: flex; gap: calc(var(--u) * 2.2); align-items: center; min-width: 0; }
+.meter { width: calc(var(--u) * 13); }
+.meter .nm { display: flex; justify-content: space-between; gap: calc(var(--u) * 0.6); font-size: calc(var(--u) * 1.55); white-space: nowrap; }
+.meter .nm span:first-child { overflow: hidden; text-overflow: ellipsis; }
+.meter .nm .n { color: var(--ember); font-variant-numeric: tabular-nums; }
+.meter.me .nm span:first-child { color: var(--ink); }
+.meter:not(.me) .nm span:first-child { color: var(--ash); }
+.meter .bar { display: block; height: calc(var(--u) * 0.3); margin-top: calc(var(--u) * 0.5); background: rgba(236, 228, 210, 0.16); }
+.meter .bar i { display: block; height: 100%; background: var(--ember); transition: width 0.4s linear; }
+
+.scene { flex: 1 1 auto; min-width: 0; text-align: center; color: var(--ash); font-size: calc(var(--u) * 1.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------------------------------------------------------------- top: controls */
+.replay-tag {
+  margin-inline-start: calc(var(--u) * 0.8); padding: 0 calc(var(--u) * 0.5);
+  border: 1px solid currentColor; border-radius: calc(var(--u) * 0.3);
+  color: var(--ember); font-size: 0.85em;
+}
+.ctl { display: flex; align-items: center; gap: calc(var(--u) * 1.6); margin-left: auto; }
+.speed { display: flex; align-items: center; gap: calc(var(--u) * 0.2); }
+.ticks { display: flex; gap: calc(var(--u) * 0.35); align-items: center; }
+.ticks i { width: calc(var(--u) * 0.35); height: calc(var(--u) * 1.3); background: rgba(236, 228, 210, 0.2); }
+.ticks i.on { background: var(--ember); }
+.modes { display: flex; align-items: center; gap: calc(var(--u) * 0.2); }
+.k.end:hover { color: #e49a86; }
+.k.end.armed { color: #fff; background: #8f3f2e; }
+/* armed: says what the second click does (the first click only arms it, for 3 s) */
+.k.end.armed { width: auto; display: inline-flex; align-items: center; gap: calc(var(--u) * 0.5); padding-right: calc(var(--u) * 0.9); }
+.k.end.armed::after { content: "End scene?"; font-size: calc(var(--u) * 1.5); white-space: nowrap; }
+.top.locked .speed .k, .top.locked .modes .k { pointer-events: none; opacity: 0.35; }
+.test { position: absolute; right: calc(var(--u) * 3); top: calc(var(--top) - var(--u) * 0.6); font-size: calc(var(--u) * 1.35); color: var(--ember); }
+
+/* ---------------------------------------------------------------- portraits
+   Cut-outs standing on the bottom edge, behind the bands: the player on the left, the others on the right. Portrait
+   images look left (docs/schema.md); one standing on the left is mirrored so everyone faces the middle. The speaker is
+   bright, the others step back. */
+.stage { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+/* A figure: the portrait, and over it a darkened copy drawn on a canvas (js/vn.js): Magelight (Ultralight) draws no
+   CSS filter, and opacity would let the scene show through. The copy shows while someone else speaks. */
+.stage .fig {
+  position: absolute; bottom: 0; height: calc(var(--u) * var(--psize, 55) * var(--pscale, 1));
+  transform: translateX(-50%);
+}
+.stage .fig.flip { transform: translateX(-50%) scaleX(-1); }
+.stage .fig img.lit { display: block; height: 100%; width: auto; }
+.stage .fig .dim { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 1; transition: opacity 0.2s ease-out; }
+.stage .fig.speaking .dim { opacity: 0; }
+.stage .fig.watcher { opacity: 0; transition: opacity 0.2s ease-out; }
+.stage .fig.watcher.speaking { opacity: 1; }
+body.no-portraits .stage { display: none; }
+
+/* ---------------------------------------------------------------- bottom: the dialogue
+   A compact VN text box in the lower part of the screen, over the cinematic camera's bottom bar (dead space): the
+   speaker's name, two lines of text (a longer line grows the box downward, so the text never moves), ‹ › on the right.
+   Choices float as a centred list just above the box. Its background can be turned off (Settings). */
+.band.bottom { inset: 0; padding: 0; background: none; display: block; }
+.dlg {
+  position: absolute; left: 50%; transform: translateX(-50%); top: calc(var(--u) * 82);
+  width: min(calc(var(--u) * 118), 66vw); display: grid; grid-template-columns: 1fr auto; align-items: center;
+  gap: calc(var(--u) * 2); padding: calc(var(--u) * 1.1) calc(var(--u) * 1.4) calc(var(--u) * 1.2) calc(var(--u) * 2.4);
+  border-radius: calc(var(--u) * 0.7);
+}
+body.text-bg .dlg { background: rgba(8, 7, 6, 0.74); box-shadow: 0 0 calc(var(--u) * 2.5) rgba(0, 0, 0, 0.35); }
+.line { cursor: pointer; text-align: left; min-width: 0; }
+.line .who { font-size: calc(var(--u) * 1.6); color: var(--ember); height: calc(var(--u) * 2.1); line-height: calc(var(--u) * 2.1);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.line .say {
+  margin: calc(var(--u) * 0.2) 0 0; font-family: var(--speech); font-size: calc(var(--u) * 2.4 * var(--text, 1)); line-height: 1.4;
+  min-height: calc(var(--u) * 2.4 * var(--text, 1) * 1.4 * 2);   /* two lines; a longer line grows the box downward */
+  max-width: 70ch;
+  text-shadow: 0 0 calc(var(--u) * 0.4) rgba(0, 0, 0, 0.9), 0 calc(var(--u) * 0.15) calc(var(--u) * 0.3) rgba(0, 0, 0, 0.8);
+  overflow-wrap: anywhere;
+  /* a line longer than three lines is split into pages (js/vn.js); the clamp only guards against a bad measure */
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+/* the page measurer: the same text style, laid out but never seen */
+.line .say.measure { position: absolute; visibility: hidden; pointer-events: none; display: block; -webkit-line-clamp: none;
+  min-height: 0; max-width: none; margin: 0; left: 0; top: 0; }
+/* a line split into pages: "…" where it goes on and where it carries on from */
+.line .say.tbc::after { content: " …"; color: var(--ash); }
+.line .say.cont::before { content: "… "; color: var(--ash); }
+.line .say.narrator { font-style: italic; color: #d6ccb6; }
+.line .say.thought { font-style: italic; color: #cfc6b0; }
+.bottom.empty .dlg { visibility: hidden; }
+.dlg-foot { display: contents; }
+.bottom.ending .dlg-foot {
+  display: flex; flex-direction: column; align-items: flex-end; gap: calc(var(--u) * 0.6);
+  min-width: calc(var(--u) * 24);
+}
+.story-end {
+  color: var(--ember); font-size: calc(var(--u) * 1.6); padding-inline-end: calc(var(--u) * 0.7);
+  text-shadow: 0 0 calc(var(--u) * 0.4) #080706;
+}
+.bottom.ending .nav { align-self: flex-end; gap: calc(var(--u) * 0.5); }
+#vnReplay, #vnFinish {
+  height: calc(var(--u) * 4); padding-inline: calc(var(--u) * 1);
+  background: rgba(8, 7, 6, 0.7); color: var(--ink); border: 1px solid rgba(236, 228, 210, 0.25);
+}
+#vnFinish { border-color: var(--ember); }
+#vnReplay:hover, #vnFinish:hover { background: rgba(236, 228, 210, 0.15); }
+
+/* choices: a centred list just above the box */
+.choices {
+  position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--u) * 19.5);
+  display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 0.7);
+  max-height: calc(var(--u) * 58); overflow-y: auto;   /* a long list stays under the top band */
+}
+.choices .k {
+  font-size: calc(var(--u) * 2); color: var(--ink); padding: calc(var(--u) * 0.6) calc(var(--u) * 2.4); min-width: calc(var(--u) * 34);
+  border-radius: calc(var(--u) * 0.6); text-shadow: 0 0 calc(var(--u) * 0.4) rgba(0, 0, 0, 0.9);
+  max-width: min(calc(var(--u) * 90), 70vw); white-space: normal; overflow-wrap: anywhere; text-align: center;
+}
+/* always on a dark plate with a thin rim: bare text over bright scenery could not be read */
+.choices .k { background: rgba(8, 7, 6, 0.86); border: 1px solid rgba(214, 204, 182, 0.28); }
+.choices .k:hover, .choices .k:focus-visible { color: var(--frost); background: rgba(30, 26, 22, 0.95); border-color: var(--frost); }
+.choices .k:disabled { opacity: 0.4; }
+.choices .k.more { color: var(--ash); min-width: 0; background: rgba(8, 7, 6, 0.6); border-color: transparent; }
+.choices .wait { color: var(--ash); font-size: calc(var(--u) * 1.6); }
+.bottom.reading .choices { visibility: hidden; }
+/* stories the player may start (no story playing): shown while generic lines play too */
+.bottom.reading .choices.offers { visibility: visible; }
+.choices .k.play { display: inline-flex; align-items: center; justify-content: center; gap: calc(var(--u) * 0.8); }
+.choices .k.play .i { width: calc(var(--u) * 2); height: calc(var(--u) * 2); }
+/* the prompt over the choices */
+.choices .ask { font-size: calc(var(--u) * 1.6); color: #d6ccb6; text-shadow: 0 0 calc(var(--u) * 0.4) rgba(0, 0, 0, 0.9);
+  background: rgba(8, 7, 6, 0.7); padding: calc(var(--u) * 0.3) calc(var(--u) * 1.4); border-radius: calc(var(--u) * 0.6); }
+
+/* button labels under the top band's icons: on for the first scenes, then off (Settings) */
+.top.labels .ctl { gap: calc(var(--u) * 2.6); }
+.top.labels .ctl .k.ico { position: relative; }
+.top.labels .ctl .k.ico::after {
+  content: attr(data-label); position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
+  margin-top: calc(var(--u) * 0.3); font-size: calc(var(--u) * 1.25); color: var(--ash); white-space: nowrap;
+  text-shadow: 0 0 calc(var(--u) * 0.4) rgba(0, 0, 0, 0.9); pointer-events: none;
+}
+.top.labels .ctl .k.end.armed::after { position: static; transform: none; margin: 0; content: "End scene?"; font-size: calc(var(--u) * 1.5); color: #fff; }
+
+.nav { display: flex; gap: calc(var(--u) * 0.2); align-self: center; }
+.k.nav { width: calc(var(--u) * 4); height: calc(var(--u) * 4); display: grid; place-items: center; padding: 0; }
+.k.nav .i { width: calc(var(--u) * 3); height: calc(var(--u) * 3); stroke-width: 1.4; }
+.k.nav .busy { display: none; font-size: calc(var(--u) * 2.4); line-height: 1; }
+.k.nav.moving .i { display: none; }
+.k.nav.moving .busy { display: block; }
+.k.nav.next.more { color: var(--ink); }
+body.text-s { --text: 0.85; }
+body.text-l { --text: 1.2; }
+
+/* ---------------------------------------------------------------- settings (a dropdown under the gear) */
+.settings {
+  position: absolute; right: calc(var(--u) * 3); top: calc(var(--top) - var(--u) * 1); z-index: 5;
+  display: flex; flex-direction: column; gap: calc(var(--u) * 1); padding: calc(var(--u) * 1.4) calc(var(--u) * 1.8);
+  background: rgba(10, 9, 8, 0.92); border: 1px solid rgba(236, 228, 210, 0.18); border-radius: calc(var(--u) * 0.6);
+  font-size: calc(var(--u) * 1.6); min-width: calc(var(--u) * 30);
+}
+.set { display: flex; align-items: center; gap: calc(var(--u) * 1); color: var(--ink); cursor: pointer; white-space: nowrap; }
+.set input[type="checkbox"] { width: calc(var(--u) * 1.6); height: calc(var(--u) * 1.6); accent-color: var(--ember); margin: 0; }
+.set input[type="range"] { accent-color: var(--ember); width: calc(var(--u) * 14); margin-left: auto; }
+.set .seg { display: flex; gap: calc(var(--u) * 0.2); margin-left: auto; }
+.set .seg.wrap { flex-wrap: wrap; justify-content: flex-end; max-width: calc(var(--u) * 26); }
+#setLang [data-story-lang="available"] { color: #a8d9a2; }
+#setLang [data-story-lang="fallback"] { color: #f0a49e; }
+#setLang [data-story-lang="unknown"] { color: inherit; }
+#setLang [data-story-lang]:hover { background: rgba(236, 228, 210, 0.12); }
+.set-main { display: flex; flex-direction: column; gap: calc(var(--u) * 1); }
+.k.set-link { color: var(--ink); text-align: left; padding: calc(var(--u) * 0.3) 0; }
+.k.set-link:hover { color: var(--frost); }
+
+/* ---------------------------------------------------------------- hidden overlay, notes */
+body.hidden .band, body.hidden .stage { display: none; }
+.k.show { position: fixed; right: calc(var(--u) * 3); top: calc(var(--u) * 3); font-size: calc(var(--u) * 1.5); }
+.note, .toast {
+  position: fixed; left: 50%; transform: translateX(-50%); top: calc(var(--top) + var(--u) * 1);
+  font-size: calc(var(--u) * 1.5); color: var(--ink); background: rgba(0, 0, 0, 0.6); padding: calc(var(--u) * 0.5) calc(var(--u) * 1.2);
+  border-radius: calc(var(--u) * 0.4); pointer-events: none;
+}
+.toast { top: calc(var(--top) + var(--u) * 4); color: #f0c9b8; }
+
+@media (prefers-reduced-motion: reduce) { .meter .bar i { transition: none; } }
+
+/* ---------------------------------------------------------------- the story menu of a quest start (js/menu.js)
+   a SkyUI-like list: a dark panel, a small caps title between thin rules, rows that light up under the cursor */
+.story-menu {
+  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 30;
+  min-width: calc(var(--u) * 40); max-width: min(calc(var(--u) * 70), 80vw); padding: calc(var(--u) * 1.6) 0 calc(var(--u) * 1);
+  background: linear-gradient(rgba(10, 9, 8, 0.94), rgba(4, 4, 4, 0.94)); border-top: 1px solid rgba(214, 204, 182, 0.35);
+  border-bottom: 1px solid rgba(214, 204, 182, 0.35); box-shadow: 0 0 calc(var(--u) * 4) rgba(0, 0, 0, 0.8);
+}
+.story-menu[hidden] { display: none; }
+.story-menu .mn-head { font-size: calc(var(--u) * 1.6); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink); text-align: center;
+  padding: 0 calc(var(--u) * 2) calc(var(--u) * 0.6); margin: 0 calc(var(--u) * 2); border-bottom: 1px solid rgba(214, 204, 182, 0.25); }
+.story-menu .mn-who { font-size: calc(var(--u) * 1.4); color: var(--ash); text-align: center; padding-top: calc(var(--u) * 0.5); }
+.story-menu .mn-list { display: flex; flex-direction: column; padding: calc(var(--u) * 0.8) 0; max-height: calc(var(--u) * 50); overflow-y: auto; }
+.story-menu .mn-it { font: inherit; font-size: calc(var(--u) * 2); color: var(--ash); background: none; border: 0; text-align: left; cursor: pointer;
+  padding: calc(var(--u) * 0.6) calc(var(--u) * 3); outline: none; }
+.story-menu .mn-it.on, .story-menu .mn-it:hover { color: var(--ink); background: linear-gradient(90deg, transparent, rgba(169, 193, 207, 0.14) 20%, rgba(169, 193, 207, 0.14) 80%, transparent); }
+.story-menu .mn-foot { display: flex; justify-content: center; border-top: 1px solid rgba(214, 204, 182, 0.18); margin: 0 calc(var(--u) * 2); padding-top: calc(var(--u) * 0.6); }
+.story-menu .mn-cancel { font: inherit; font-size: calc(var(--u) * 1.5); color: var(--ash); background: none; border: 0; cursor: pointer; padding: calc(var(--u) * 0.3) calc(var(--u) * 1); }
+.story-menu .mn-cancel:hover { color: var(--frost); }
+/* a menu with no scene running: only the menu shows */
+body.menu-only .band, body.menu-only .stage, body.menu-only .show { visibility: hidden; }
+
+/* ---------------------------------------------------------------- the Studio's Play mode (bridge.js adds html.studio)
+   There the page fills part of a window, often a few hundred pixels high, where 1vh sizes leave the text too small to
+   read. The text keeps a readable floor, and the dialogue box is anchored to the bottom so a taller box never runs
+   off the page; the choices sit just above it. The game never has this class. */
+html.studio body {
+  font-size: max(calc(var(--u) * 1.7), 12px);
+  --st-say: max(calc(var(--u) * 2.4 * var(--text, 1)), 17px);
+  --st-who: max(calc(var(--u) * 2.1), 17px);
+  --st-dlg: calc(var(--st-who) + var(--st-say) * 2.8 + var(--u) * 2.5 + 2px);
+}
+html.studio .meter .nm, html.studio .scene { font-size: max(calc(var(--u) * 1.55), 11.5px); }
+html.studio .dlg { top: auto; bottom: calc(var(--u) * 5); width: min(calc(var(--u) * 118), max(66vw, calc(100vw - 32px))); }
+html.studio .line .who { font-size: max(calc(var(--u) * 1.6), 12.5px); height: var(--st-who); line-height: var(--st-who); }
+html.studio .line .say { font-size: var(--st-say); min-height: calc(var(--st-say) * 2.8); }
+html.studio .choices { bottom: calc(var(--u) * 5 + var(--st-dlg) + max(calc(var(--u) * 1.5), 8px)); max-height: calc(100vh - var(--u) * 5 - var(--st-dlg) - var(--top) - 24px); }
+html.studio .choices .k { font-size: max(calc(var(--u) * 2), 14px); min-width: min(calc(var(--u) * 34), 80vw); max-width: min(calc(var(--u) * 90), 90vw); }
+html.studio .choices .ask, html.studio .choices .wait { font-size: max(calc(var(--u) * 1.6), 12.5px); }
+
+/* Line review, centered clear of the dialogue and game HUD bands. */
+#reviewSetting { gap: .5rem; }
+#reviewSetting > label { margin-right: auto; }
+#reviewMarker {
+  position: absolute; right: 0; bottom: 100%; visibility: visible; padding: .35em .7em;
+  background: #201c20; color: #f5ecdf; border: 1px solid #726255;
+}
+.review-scrim {
+  position: fixed; inset: 0; z-index: 25;
+  display: grid; place-items: center;
+  pointer-events: auto;
+  background: rgba(8, 8, 11, .42);
+}
+.review-panel {
+  box-sizing: border-box; width: min(42rem, 90vw); max-height: 66vh; overflow: auto;
+  padding: 1.2rem 1.4rem; border: 1px solid #726255; border-radius: .55rem;
+  background: #201c20; color: #f5ecdf; box-shadow: 0 .8rem 2rem #0008;
+}
+.review-panel h2 { font-size: 1.2rem; margin: 0 0 .75rem; }
+.review-panel blockquote {
+  margin: .6rem 0 .85rem; padding: .45rem .7rem; border-inline-start: 2px solid #b99a72;
+  background: #fff1; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.review-group, .review-actions { display: flex; flex-wrap: wrap; gap: .35rem; }
+.review-panel .k { padding: .35rem .55rem; }
+.review-panel .k[aria-pressed="true"], #reviewSave { background: #594234; color: #fff3dc; border-color: #bd9e71; }
+.review-panel :is(button, textarea):focus-visible { outline: 2px solid #e3c494; outline-offset: 2px; }
+.review-panel textarea {
+  box-sizing: border-box; width: 100%; user-select: text; margin-top: .65rem; padding: .5rem .65rem; resize: vertical;
+  border: 1px solid #827368; border-radius: .3rem; background: #141116; color: inherit; font: inherit;
+}
+.review-actions { justify-content: flex-end; }
+#reviewStatus { margin: .2rem 0; color: #ffd5b2; }
+#reviewList { margin: 0 0 .65rem; padding: 0; list-style: none; }
+#reviewList:empty { display: none; }
+#reviewList li { display: flex; align-items: start; gap: .35rem; margin: .25rem 0; }
+#reviewList li span { flex: 1; white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }

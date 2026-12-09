@@ -1,0 +1,23 @@
+{
+  "osvdev-dom": {
+    "title": { "en": "Dominant seating test" },
+    "trigger": "test",
+    "cast": { "lydia": { "id": "Skyrim.esm|0A2C8E" } },
+    "setup": { "positions": ["player", "lydia"], "dominant": ["lydia"], "undress": false, "auto": false, "postDialogue": false },
+    "start": "hands",
+    "beats": {
+      "hands": {
+        "scene": "OARE_StandingHandHolding",
+        "fallback": "OStim2PStandingHandHoldingLowMF",
+        "say": [ { "who": "lydia", "text": { "en": "I'll lead this time, my Thane." } } ],
+        "next": "both"
+      },
+      "both": {
+        "scene": "OARE_StandingTwoHandsHolding",
+        "fallback": "OStim2PStandingHandHoldingLowMF",
+        "end": true,
+        "say": [ { "who": "lydia", "text": { "en": "There. Steady now." } } ]
+      }
+    }
+  }
+}

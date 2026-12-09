@@ -1,0 +1,110 @@
+{
+  "packs": {
+    "mock-player-female": {
+      "manifest": {
+        "name": "Player portrait A (mock mod)",
+        "characters": {
+          "player": {
+            "folder": "main-character",
+            "sex": "F"
+          }
+        }
+      },
+      "files": {
+        "main-character/default.png": "packs/ostimvn-placeholders/lydia/default.png"
+      }
+    },
+    "mock-player-male": {
+      "manifest": {
+        "name": "Player portrait B (mock mod)",
+        "characters": {
+          "player": {
+            "folder": "main-character",
+            "sex": "M"
+          }
+        }
+      },
+      "files": {
+        "main-character/default.png": "packs/ostimvn-placeholders/main-character/default.png",
+        "main-character/happy.png": "packs/ostimvn-placeholders/main-character/default.png"
+      }
+    },
+    "mock-lydia-alt": {
+      "manifest": {
+        "name": "Lydia, another look (mock mod)",
+        "author": "mock",
+        "facing": "left",
+        "characters": {
+          "Skyrim.esm|0A2C8E": {
+            "folder": "lydia",
+            "name": "Lydia",
+            "sex": "F"
+          }
+        }
+      },
+      "files": {
+        "lydia/default.png": "packs/ostimvn-placeholders/main-character/default.png"
+      }
+    },
+    "mock-whiterun": {
+      "manifest": {
+        "name": "Whiterun portraits (mock mod)",
+        "author": "mock",
+        "facing": "left",
+        "priority": 10,
+        "characters": {
+          "Skyrim.esm|0A2C8E": {
+            "folder": "lydia",
+            "name": "Lydia"
+          },
+          "Skyrim.esm|013BAB": {
+            "folder": "ysolda",
+            "name": "Ysolda"
+          },
+          "Skyrim.esm|035533": {
+            "folder": "hilde",
+            "name": "Hilde"
+          }
+        },
+        "editable": "false"
+      },
+      "files": {
+        "lydia/default.png": "packs/ostimvn-placeholders/lydia/default.png",
+        "lydia/shy.png": "packs/ostimvn-placeholders/main-character/default.png",
+        "ysolda/default.png": "packs/ostimvn-placeholders/lydia/default.png",
+        "hilde/default.png": "packs/ostimvn-placeholders/main-character/default.png"
+      }
+    },
+    "mock-fallback": {
+      "manifest": {
+        "name": "Generic portraits (mock mod)",
+        "role": "fallback",
+        "priority": 100,
+        "characters": {
+          "Skyrim.esm|0A2C8E": {
+            "folder": "lydia"
+          }
+        }
+      },
+      "files": {
+        "lydia/default.png": "packs/ostimvn-placeholders/lydia/default.png"
+      }
+    }
+  },
+  "story": {
+    "portraitStory": "A Walk with Lydia",
+    "portraitPacks": [
+      "mock-lydia-alt"
+    ]
+  },
+  "futureManifest": {
+    "name": "Future story",
+    "api": 999,
+    "portraits": ["mock-whiterun"]
+  },
+  "lydiaPortraits": [
+    {"pack": "mock-fallback", "editable": false, "priority": 100.0, "role": "fallback"},
+    {"pack": "mock-lydia-alt", "editable": false, "priority": 0.0, "sex": "F", "story": "A Walk with Lydia"},
+    {"pack": "mock-whiterun", "editable": false, "priority": 10.0}
+  ]
+}

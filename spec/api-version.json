@@ -1,0 +1,4 @@
+{
+  "$comment": "The OStim VN API version (docs/api.md section 1): a pack whose pack.json \"api\" is above it is left out. The DLL has it as dll/src/Common.h kApiVersion; the Studio tools, the mocks and the app read this file.",
+  "api": 3
+}

@@ -1,0 +1,3 @@
+# Files are stored and checked out byte for byte (no line-ending conversion): the generated files and golden
+# files are compared as bytes, also on Windows runners where git converts to CRLF by default.
+* -text

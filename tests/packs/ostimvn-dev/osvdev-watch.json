@@ -1,0 +1,237 @@
+{
+  "osvdev-watch": {
+    "title": {
+      "en": "Watch test (Lydia + Aela)"
+    },
+    "trigger": "test",
+    "watch": true,
+    "pairing": "FF",
+    "cast": {
+      "lydia": {
+        "id": "Skyrim.esm|0A2C8E"
+      },
+      "aela": {
+        "id": "Skyrim.esm|01A696"
+      }
+    },
+    "setup": {
+      "positions": [
+        "aela",
+        "lydia"
+      ],
+      "undress": false,
+      "postDialogue": false,
+      "duration": 30
+    },
+    "requires": {
+      "nearby": {
+        "lydia": 2000,
+        "aela": 2000
+      }
+    },
+    "start": "door",
+    "beats": {
+      "door": {
+        "scene": "OStim2PStandingCloseFF",
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Two voices behind the door."
+            }
+          },
+          {
+            "who": "aela",
+            "text": {
+              "en": "You talk too much, shield-maiden."
+            }
+          },
+          {
+            "who": "lydia",
+            "text": {
+              "en": "Then make me stop."
+            }
+          },
+          {
+            "who": "player",
+            "text": {
+              "en": "Should I be hearing this?"
+            }
+          }
+        ],
+        "prompt": {
+          "en": "What do you do?"
+        },
+        "choices": [
+          {
+            "text": {
+              "en": "Keep watching"
+            },
+            "next": "close"
+          },
+          {
+            "text": {
+              "en": "Slip away"
+            },
+            "next": "away"
+          },
+          {
+            "text": {
+              "en": "Knock"
+            },
+            "next": "caught",
+            "sets": {
+              "dev.watch.caught": "+1"
+            }
+          }
+        ]
+      },
+      "close": {
+        "scene": "OStim2PKneelingLyingFF",
+        "say": [
+          {
+            "who": "lydia",
+            "text": {
+              "en": "Closer."
+            }
+          },
+          {
+            "who": "aela",
+            "text": {
+              "en": "Gladly."
+            }
+          },
+          {
+            "who": "player",
+            "text": {
+              "en": "I really should go."
+            }
+          }
+        ],
+        "choices": [
+          {
+            "text": {
+              "en": "Keep watching"
+            },
+            "next": "kiss"
+          },
+          {
+            "text": {
+              "en": "Slip away"
+            },
+            "next": "away"
+          }
+        ]
+      },
+      "kiss": {
+        "scene": "OStim2PSittingFF",
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "They forget the door entirely."
+            }
+          },
+          {
+            "who": "aela",
+            "text": {
+              "en": "Mm."
+            }
+          },
+          {
+            "who": "player",
+            "text": {
+              "en": "Fine. One more minute."
+            }
+          }
+        ],
+        "choices": [
+          {
+            "text": {
+              "en": "Slip away"
+            },
+            "next": "away"
+          },
+          {
+            "text": {
+              "en": "Knock"
+            },
+            "next": "caught",
+            "sets": {
+              "dev.watch.caught": "+1"
+            }
+          },
+          {
+            "text": {
+              "en": "Wait for the end"
+            },
+            "next": "finale"
+          }
+        ]
+      },
+      "finale": {
+        "scene": "OStim2PSittingFF",
+        "end": true,
+        "climax": "now",
+        "say": [
+          {
+            "who": "lydia",
+            "text": {
+              "en": "Oh."
+            }
+          },
+          {
+            "who": "aela",
+            "text": {
+              "en": "There."
+            }
+          }
+        ],
+        "sets": {
+          "dev.watch.finished": "+1"
+        }
+      },
+      "away": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "You pull yourself away. They carry on without an audience."
+            }
+          },
+          {
+            "who": "player",
+            "text": {
+              "en": "Not my business."
+            }
+          }
+        ],
+        "end": true,
+        "leave": true,
+        "sets": {
+          "dev.watch.left": "+1"
+        }
+      },
+      "caught": {
+        "say": [
+          {
+            "who": "lydia",
+            "text": {
+              "en": "My Thane!"
+            }
+          },
+          {
+            "who": "aela",
+            "text": {
+              "en": "Oh, for the love of..."
+            }
+          }
+        ],
+        "end": true
+      }
+    },
+    "sets": {
+      "dev.watch.runs": "+1"
+    }
+  }
+}

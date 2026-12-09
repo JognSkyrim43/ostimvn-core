@@ -1,0 +1,18 @@
+# build output, test scratch and staging
+/out/
+/stage/
+/release/
+*.log
+*.user
+.vs/
+*.7z
+__pycache__/
+*.pyc
+/.claude/
+
+# machine-local paths (copy local.config.example.json) and personal strings for tools/privacy-check.js
+/local.config.json
+.privacy.local
+
+# the scene asset index: made on your PC from your installed animation packs (tools/check-scene-assets.py --generate)
+/data/OStimVN/scene-assets.json
