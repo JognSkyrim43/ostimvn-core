@@ -1,6 +1,7 @@
 # Checks on every push and pull request to main: the test suites (with the SFW check), the privacy check and the
 # native C++ tests (dll/tests: no CommonLib, nlohmann_json through FetchContent). The full DLL build (CommonLibSSE-NG
 # from the pinned submodule, the other libraries from vcpkg) runs on pull requests and by hand (Actions > ci > Run).
+# Every action runs on Node 24 (the MSVC environment is the local .github/actions/msvc-env).
 name: ci
 on:
   push:
@@ -14,12 +15,12 @@ jobs:
   checks:
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4.2.2
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0          # privacy-check reads every commit
-      - uses: actions/setup-node@v4.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
-          node-version: 22
+          node-version: 24
       - name: Test suites and SFW check
         run: node tools/run-tests.js --skip privacy
       - name: Privacy check (generic patterns; .privacy.local is never committed)
@@ -28,10 +29,8 @@ jobs:
   native-tests:
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4.2.2
-      - uses: ilammy/msvc-dev-cmd@v1.13.0
-        with:
-          arch: amd64
+      - uses: actions/checkout@v7.0.1
+      - uses: ./.github/actions/msvc-env
       - name: Configure
         run: cmake -S dll/tests -B out/build-tests -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
       - name: Build
@@ -43,14 +42,12 @@ jobs:
     if: github.event_name != 'push'
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4.2.2
+      - uses: actions/checkout@v7.0.1
       - name: CommonLibSSE-NG (pinned commit; OpenVR headers and lib only)
         shell: pwsh
         run: ./tools/get-commonlib.ps1
-      - uses: ilammy/msvc-dev-cmd@v1.13.0
-        with:
-          arch: amd64
-      - uses: lukka/run-vcpkg@v11.5
+      - uses: ./.github/actions/msvc-env
+      - uses: lukka/run-vcpkg@v11.6
         with:
           vcpkgGitCommitId: ee12231b20c95013c6638d845d04c91559a1d1ff   # = builtin-baseline in dll/vcpkg.json
           vcpkgJsonGlob: dll/vcpkg.json
@@ -65,7 +62,7 @@ jobs:
           New-Item -ItemType Directory out/dll-check | Out-Null
           Copy-Item out/build/OStimVN.dll out/dll-check
           node tools/privacy-check.js --no-tracked --dir out/dll-check
-      - uses: actions/upload-artifact@v4.6.0
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: OStimVN-dll
           path: |

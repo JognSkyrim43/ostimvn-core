@@ -1,0 +1,28 @@
+# The MSVC x64 developer environment for the next steps (what ilammy/msvc-dev-cmd did; it still runs on Node 20).
+# Runs VsDevCmd.bat, then passes every variable it changed on through GITHUB_ENV and its new PATH entries through
+# GITHUB_PATH.
+name: MSVC developer environment
+description: Load the MSVC x64 developer environment for the following steps
+runs:
+  using: composite
+  steps:
+    - name: VsDevCmd (amd64)
+      shell: pwsh
+      run: |
+        $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
+        $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+        if (-not $vs) { throw "no Visual Studio with the x64 C++ tools" }
+        $before = @{}
+        Get-ChildItem env: | ForEach-Object { $before[$_.Name] = $_.Value }
+        $after = cmd /c "`"$vs\Common7\Tools\VsDevCmd.bat`" -arch=amd64 -host_arch=amd64 -no_logo && set"
+        if ($LASTEXITCODE) { throw "VsDevCmd.bat failed" }
+        $oldPath = $env:PATH -split ';'
+        foreach ($line in $after) {
+          if ($line -notmatch '^([^=]+)=(.*)$') { continue }
+          $name = $Matches[1]; $value = $Matches[2]
+          if ($name -ieq 'PATH') {
+            $value -split ';' | Where-Object { $_ -and $oldPath -notcontains $_ } | Add-Content -Encoding utf8 $env:GITHUB_PATH
+          } elseif ($before[$name] -ne $value) {
+            "$name=$value" | Add-Content -Encoding utf8 $env:GITHUB_ENV
+          }
+        }
