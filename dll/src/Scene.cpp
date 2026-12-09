@@ -555,6 +555,31 @@ namespace OSV::Scene
 			}
 		};
 
+		// A load door activated by the player while the player's story scene runs (D-L1). The player's controls are off in
+		// a scene, so this is another mod, a script or a test tool. OStim keeps a player thread across a cell change and
+		// runs its actor tasks (lock, unlock: TranslateTo / StopTranslation) on the partner left in the old cell: after the
+		// load the game's main thread hung for good, or crashed in StopTranslation when the thread was stopped during the
+		// load. OStim stops a thread only from its own loop, which pauses with the load screen, so the stop can't finish
+		// before the load: the door is refused instead, with a reason, and the scene goes on.
+		struct DoorActivate
+		{
+			static inline REL::Relocation<bool(RE::TESObjectDOOR*, RE::TESObjectREFR*, RE::TESObjectREFR*,
+				std::uint8_t, RE::TESBoundObject*, std::int32_t)> original;
+
+			static bool Thunk(RE::TESObjectDOOR* a_door, RE::TESObjectREFR* a_target, RE::TESObjectREFR* a_activator,
+				std::uint8_t a_activation, RE::TESBoundObject* a_object, std::int32_t a_count)
+			{
+				if (a_target && a_activator && a_activator->IsPlayerRef() && g_active.load() && !g_watch && !Stopping() &&
+					a_target->extraList.GetTeleportLinkedDoor()) {
+					logger::warn("scene (thread {}): the player activated load door {:08X} during the scene: refused (end the scene first)",
+						g_threadId.load(), a_target->GetFormID());
+					Notify("You can't leave in the middle of the scene. End it first.");
+					return false;
+				}
+				return original(a_door, a_target, a_activator, a_activation, a_object, a_count);
+			}
+		};
+
 		void OnThreadEvent(TA::ThreadEvent a_type, std::uint32_t a_id, void*)
 		{
 			// OStim's callback mutex is held here: queue the work, call nothing back into OStim
@@ -632,6 +657,8 @@ namespace OSV::Scene
 		g_thread->RegisterEventCallback(&OnThreadEvent, nullptr);
 		static WatchSink watchSink;
 		if (const auto src = SKSE::GetModCallbackEventSource()) src->AddEventSink(&watchSink);
+		REL::Relocation<std::uintptr_t> doorVtable{ RE::TESObjectDOOR::VTABLE[0] };
+		DoorActivate::original = doorVtable.write_vfunc(0x37, DoorActivate::Thunk);   // TESObjectDOOR::Activate
 		logger::info("OStim thread events registered");
 		// OStim's plugin interface: its own check whether actors in an order fulfil a scene (Scripts' start order)
 		namespace PI = OStimAPI::Plugin;
