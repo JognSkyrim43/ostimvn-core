@@ -645,10 +645,12 @@ follow OStim's own moves (the scene graph is in `GET /api/scenes`).
 
 ## 10. Licence for story mods
 
-OStim VN is GPL-3.0-or-later, with an additional permission (GPL section 7, in `LICENSE`): script packs, portrait
+OStim VN is GPL-3.0-or-later, with an additional permission (GPL section 7, in `LICENSE-EXCEPTIONS.md`): script packs, portrait
 packs, Papyrus scripts that call `OStimVN.psc` or receive its ModEvents, plugins that start scenes through it, and
 programs that use its local web API may use any licence. The permission does not cover modified versions of OStim VN.
 Never ship `Scripts/OStimVN.pex` or `OStimVN.psc` in your own mod: it would overwrite the API.
+
+Your stories are yours, and OStim VN puts no licence on them. If you want one, a permissive Creative Commons licence works well: CC0 (public domain) or CC BY 4.0 (people may reuse your story if they credit you).
 
 ## 12. Watch stories: an NPC-only scene the player watches (API 3)
 

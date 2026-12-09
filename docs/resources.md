@@ -251,7 +251,7 @@ The story terms (story, version, beat, cast, pairing, slot, seat, ...) are in th
 | `ostimvn-studio/tools/` | `check-scripts.js`, `osv-studio.js` and `studio-mcp/` (the Studio tools), `script-text.js`, `ui-serve.ps1`, `ui-shot.ps1`, `anim-export.ps1` and `osv-anim/`, `portraits/`, `build.ps1`, `stage.ps1`, `install.ps1`, `prism-override.ps1`, `make-placeholders.ps1`; machine config `config.ps1` / `lib/config.js`; release `release.ps1`, `pex-scrub.js`, `privacy-check.js` |
 | `spec/` | the contracts the DLL and the Studio share: `script.schema.json`, `quests.schema.json`, `pack.schema.json` (`spec/README.md`) |
 | `.github/` | CI (`workflows/ci.yml`: the checks and the native tests on pushes and pull requests, the DLL build on pull requests and by hand; `nexus.yml`, run by hand: a published GitHub release to Nexus, or the mod page text), issue templates |
-| root | `VERSION` (the one version), `LICENSE`, `THIRD-PARTY-NOTICES.md`, `AGENTS.md`, `CONTRIBUTING.md`, `local.config.example.json` |
+| root | `VERSION` (the one version), `LICENSE`, `LICENSE-EXCEPTIONS.md`, `THIRD-PARTY-NOTICES.md`, `AGENTS.md`, `CONTRIBUTING.md`, `local.config.example.json` |
 
 ## The DLL's web server (`127.0.0.1:8790`, this computer only)
 

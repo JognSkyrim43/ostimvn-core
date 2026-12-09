@@ -105,6 +105,7 @@ if ($Release) {
 	$docs = Join-Path $Out "OStimVN\docs"
 	New-Item -ItemType Directory -Force $docs | Out-Null
 	Copy-Item $cfg.licenseFile (Join-Path $docs "LICENSE.txt")
+	Copy-Item $cfg.exceptionsFile (Join-Path $docs "LICENSE-EXCEPTIONS.md")
 	Copy-Item (Join-Path $root "THIRD-PARTY-NOTICES.md") (Join-Path $docs "THIRD-PARTY-NOTICES.txt")
 	$readme = (Get-Content -Raw (Join-Path $root "data\README.txt")).Replace("{version}", $version)
 	[IO.File]::WriteAllText((Join-Path $docs "README.txt"), $readme.Replace("`r`n", "`n").Replace("`n", "`r`n"), (New-Object Text.UTF8Encoding $false))

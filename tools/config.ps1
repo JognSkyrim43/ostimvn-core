@@ -28,11 +28,12 @@ function Get-OsvConfig {
 		return $p
 	}
 	$c = [ordered]@{ root = $root }
-	# VERSION and LICENSE at the repo root (else the folder above)
+	# VERSION, LICENSE and LICENSE-EXCEPTIONS.md at the repo root (else the folder above)
 	foreach ($n in @("VERSION", "LICENSE")) {
 		$own = Join-Path $root $n
 		$c[$n.ToLower() + "File"] = if (Test-Path $own) { $own } else { Join-Path (Split-Path -Parent $root) $n }
 	}
+	$c.exceptionsFile = if (Test-Path (Join-Path $root "LICENSE-EXCEPTIONS.md")) { Join-Path $root "LICENSE-EXCEPTIONS.md" } else { Join-Path (Split-Path -Parent $root) "LICENSE-EXCEPTIONS.md" }
 	$c.mo2 = pick "OSV_MO2" "mo2"
 	$c.profile = pick "OSV_PROFILE" "profile"
 	$c.gameRoot = pick "OSV_GAME_ROOT" "gameRoot"

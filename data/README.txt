@@ -9,5 +9,5 @@ Install with a mod manager (MO2 or Vortex): install the archive as one mod and e
 Log: Documents\My Games\Skyrim Special Edition\SKSE\OStimVN.log
 
 Licence: GNU GPL version 3 or later, with an additional permission for story packs and scripts that only use
-OStim VN's documented interfaces (LICENSE.txt). Third-party notices: THIRD-PARTY-NOTICES.txt.
+OStim VN's documented interfaces (LICENSE-EXCEPTIONS.md; the GPL text is in LICENSE.txt). Third-party notices: THIRD-PARTY-NOTICES.txt.
 Source code: the GitHub repository of OStim VN, tag v{version}.

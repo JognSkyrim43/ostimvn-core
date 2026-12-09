@@ -60,4 +60,4 @@ Build and tests: [docs/development.md](docs/development.md). `node tools/run-tes
 
 ## Licence
 
-GPL-3.0-or-later ([LICENSE](LICENSE)). Third-party notices: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+GPL-3.0-or-later ([LICENSE](LICENSE)), with an additional permission and CC0 exceptions in [LICENSE-EXCEPTIONS.md](LICENSE-EXCEPTIONS.md). Third-party notices: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

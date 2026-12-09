@@ -70,7 +70,7 @@ Goes in the main archive at `OStimVN/docs/THIRD-PARTY-NOTICES.txt` and in the re
 
 The Studio archive adds `THIRD-PARTY-LICENSES-studio.txt` (the Rust crates' licence texts, `tools/studio-app-licenses.js`).
 
-## 4. Additional permission text (draft, for LICENSE and docs/api.md)
+## 4. Additional permission text (draft; now in LICENSE-EXCEPTIONS.md and docs/api.md)
 
 > Additional permission under GNU GPL version 3 section 7
 >
