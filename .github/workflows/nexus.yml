@@ -1,0 +1,44 @@
+# Update the Nexus mod page description from docs/release/nexus-description.bbcode.
+# The upload/release job (Nexus file upload from a GitHub release) is left out on purpose: it waits for a release
+# flow in this repo, which does not exist yet. Add it back then.
+name: nexus
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag for {{TAG}} in the text (for example, v0.13.0). Empty = v + VERSION.
+        type: string
+        default: ''
+      dry_run:
+        description: Read only. Print the diff against the live description without changing Nexus
+        type: boolean
+        default: true
+concurrency:
+  group: nexus
+permissions:
+  contents: read
+jobs:
+  page:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Update the Nexus mod page description
+        env:
+          NEXUS_API_KEY: ${{ secrets.NEXUS_API_KEY }}
+          NEXUS_GAME_DOMAIN: ${{ vars.NEXUS_GAME_DOMAIN }}
+          NEXUS_MOD_ID: ${{ vars.NEXUS_MOD_ID }}
+          NEXUS_RELEASE_TAG: ${{ inputs.tag }}
+          NEXUS_DRY_RUN: ${{ inputs.dry_run }}
+        run: node tools/nexus-page.js
+      - name: Keep the live description as a backup
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: nexus-page-backup
+          path: out/nexus-page
+          if-no-files-found: ignore
