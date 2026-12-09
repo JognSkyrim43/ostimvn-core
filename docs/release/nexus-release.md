@@ -1,22 +1,30 @@
 # Publish OStim VN to Nexus Mods
 
-## Publish an existing GitHub release
+## Make a release
 
-1. Open **Actions → nexus → Run workflow** on `main` and enter a published tag such as `v0.10.1`.
-2. Leave **dry_run** enabled. The workflow downloads the selected archives, checks them against
-   `SHA256SUMS.txt`, and reads the version's changelog from the tag. With the API key configured, it verifies
-   all three Nexus file groups, reports their latest active versions, and prints the calls for any selected
-   version that is missing. The dry run only reads from Nexus.
-3. To publish, run **nexus** again with the same tag and **dry_run** disabled. Use **player**, **studio**, and
-   **jenassa** to choose the archives. The workflow only reads from GitHub.
+The archive is built on your own PC: the player file needs `data/OStimVN/scene-assets.json`, made from your installed
+animation packs, and the DLL built with your CommonLib.
 
-The manual **release** workflow builds a new version and creates its GitHub draft. Enable **nexus** to run
-the same Nexus steps after the draft is ready. **nexus_dry_run** defaults to enabled. Use **nexus** for tags
-that already have a published GitHub release.
+1. Bump `VERSION` and give `CHANGELOG.md` a `## <version>` section.
+2. `python tools/check-scene-assets.py --generate data/OStimVN/scene-assets.json`, `tools\build.ps1`, then
+   `tools\release.ps1 -Out <folder>`: `OStimVN-<version>.7z` and `SHA256SUMS.txt`.
+3. Make the GitHub release `v<version>` with those two files as assets
+   (`gh release create v<version> <folder>/OStimVN-<version>.7z <folder>/SHA256SUMS.txt`).
 
-Each upload archives the previous Nexus file version. The player upload also updates the mod version and
-adds the full changelog section. Reruns skip versions already in the file group, including archived
-versions. If the player upload succeeded and adding the changelog failed, add the entry in Nexus.
+The Studio is released the same way from ostimvn-studio (its `tools\release.ps1` and its own nexus workflow, which
+uploads into the Studio file group). The Jenassa example (`-Jenassa` there) is never a GitHub asset.
+
+## Publish a GitHub release to Nexus
+
+1. Open **Actions → nexus → Run workflow** on `main` and enter the published tag, such as `v0.13.0`.
+2. Leave **dry_run** on. The workflow downloads the player archive, checks it against `SHA256SUMS.txt`, and reads
+   the version's changelog from the tag. It checks the player file group, reports its latest version, and prints
+   the calls it would make. The dry run only reads from Nexus.
+3. To publish, run it again with the same tag and **dry_run** off.
+
+The upload archives the previous Nexus file version, updates the mod version and adds the changelog section. A
+rerun skips a version the file group already has, archived ones included. If the upload succeeded and adding the
+changelog failed, add the entry in Nexus.
 
 ## Update the mod page text
 
@@ -46,19 +54,18 @@ the same version adds more entries.
 ## One-time setup
 
 Create one file group for each archive in Nexus Manage Files. Use Main for OStim VN, Miscellaneous for
-OStim VN Studio, and Optional for Jenassa - Coin and Company. Use the stable file group IDs shown in the
+OStim VN Studio, and Optional for Jenassa - Coin and Company (uploaded by hand). Use the stable file group IDs shown in the
 Files tab's **Advanced** option or under **Manage Files**. The v3 API lists them in `data.mod_files[].id`.
 
 Use a personal [Nexus API key](https://www.nexusmods.com/settings/api-keys) for an account that can manage the
-mod. From this repository, set the secret and variables.
+mod. Set the secret and variables in this repository (and `NEXUS_API_KEY`, `NEXUS_GAME_DOMAIN`, `NEXUS_MOD_ID` and
+`NEXUS_STUDIO_FILE_ID` in ostimvn-studio).
 
 ```sh
 gh secret set NEXUS_API_KEY
 gh variable set NEXUS_GAME_DOMAIN --body skyrimspecialedition
 gh variable set NEXUS_MOD_ID --body 201738
 gh variable set NEXUS_PLAYER_FILE_ID --body "<OStim VN file group ID>"
-gh variable set NEXUS_STUDIO_FILE_ID --body "<OStim VN Studio file group ID>"
-gh variable set NEXUS_JENASSA_FILE_ID --body "<Jenassa file group ID>"
 ```
 
 Without a key, a dry run prints a provisional plan with group membership and versions unverified.

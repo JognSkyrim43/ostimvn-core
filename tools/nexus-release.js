@@ -6,11 +6,9 @@ const { createHash, randomUUID } = require("node:crypto");
 const { appendFileSync, createReadStream, readFileSync, readdirSync, writeFileSync } = require("node:fs");
 
 const apiBase = "https://api.nexusmods.com/v3";
+// this repo's one Nexus file: the player archive (the Studio uploads its own from ostimvn-studio)
 const files = [
   { key: "player", stem: "OStimVN", category: "main", variable: "NEXUS_PLAYER_FILE_ID" },
-  { key: "studio", stem: "OStimVN-Studio", category: "miscellaneous", variable: "NEXUS_STUDIO_FILE_ID" },
-  { key: "jenassa", stem: "OStimVN-Jenassa", category: "optional", variable: "NEXUS_JENASSA_FILE_ID",
-    description: "A short quest in the Drunken Huntsman, female player. Talk to Jenassa, come back after dark. Needs OStim VN." },
 ];
 const activeCategories = new Set(["main", "update", "optional", "miscellaneous"]);
 

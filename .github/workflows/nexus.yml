@@ -1,16 +1,22 @@
-# Update the Nexus mod page description from docs/release/nexus-description.bbcode.
-# The upload/release job (Nexus file upload from a GitHub release) is left out on purpose: it waits for a release
-# flow in this repo, which does not exist yet. Add it back then.
+# Nexus Mods, run by hand (Actions > nexus > Run workflow). Two jobs:
+#   files: uploads the player archive (OStimVN-<version>.7z) of a published GitHub release into the Nexus player file
+#          group, as a new version (the previous one is archived), with the mod version and the CHANGELOG.md section.
+#   page:  with update_page, updates only the mod page description from docs/release/nexus-description.bbcode.
+# dry_run (the default) only reads from Nexus and prints the plan or the diff. docs/release/nexus-release.md.
 name: nexus
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag for {{TAG}} in the text (for example, v0.13.0). Empty = v + VERSION.
+        description: Published GitHub release tag (for example, v0.13.0). With update_page it fills {{TAG}} (empty = v + VERSION).
         type: string
         default: ''
+      update_page:
+        description: Update only the mod page description (no uploads)
+        type: boolean
+        default: false
       dry_run:
-        description: Read only. Print the diff against the live description without changing Nexus
+        description: Read only. Print the upload plan, or with update_page the diff, without changing Nexus
         type: boolean
         default: true
 concurrency:
@@ -18,13 +24,39 @@ concurrency:
 permissions:
   contents: read
 jobs:
-  page:
+  files:
+    if: ${{ !inputs.update_page }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - name: Require a release tag
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          if [[ -z "$RELEASE_TAG" ]]; then
+            echo "Enter a published release tag such as v0.13.0"
+            exit 1
+          fi
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - name: Publish the GitHub release's player archive to Nexus Mods
+        uses: ./.github/actions/nexus-release
+        with:
+          tag: ${{ inputs.tag }}
+          dry_run: ${{ inputs.dry_run }}
+          api_key: ${{ secrets.NEXUS_API_KEY }}
+          game_domain: ${{ vars.NEXUS_GAME_DOMAIN }}
+          mod_id: ${{ vars.NEXUS_MOD_ID }}
+          player_file_id: ${{ vars.NEXUS_PLAYER_FILE_ID }}
+
+  page:
+    if: ${{ inputs.update_page }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
       - name: Update the Nexus mod page description
@@ -37,7 +69,7 @@ jobs:
         run: node tools/nexus-page.js
       - name: Keep the live description as a backup
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: nexus-page-backup
           path: out/nexus-page

@@ -1,0 +1,55 @@
+name: Publish the player file to Nexus
+description: Upload the player archive of a published GitHub release into the Nexus player file group
+inputs:
+  tag:
+    description: Published GitHub release tag
+    required: true
+  dry_run:
+    description: Read Nexus file versions and print the upload plan
+    default: 'true'
+  api_key:
+    description: Nexus Mods API key
+  game_domain:
+    description: Nexus game domain
+  mod_id:
+    description: Nexus mod number from the mod page URL
+  player_file_id:
+    description: Nexus player file group ID
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7.2.0
+      with:
+        node-version: 24
+    - name: Download and verify the release archive
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        NEXUS_RELEASE_TAG: ${{ inputs.tag }}
+      run: node tools/nexus-release.js --download
+    - name: Prepare the Nexus upload
+      id: nexus
+      shell: bash
+      env:
+        NEXUS_RELEASE_TAG: ${{ inputs.tag }}
+        NEXUS_DRY_RUN: ${{ inputs.dry_run }}
+        NEXUS_API_KEY: ${{ inputs.api_key }}
+        NEXUS_GAME_DOMAIN: ${{ inputs.game_domain }}
+        NEXUS_MOD_ID: ${{ inputs.mod_id }}
+        NEXUS_PLAYER_FILE_ID: ${{ inputs.player_file_id }}
+      run: node tools/nexus-release.js
+    - name: Upload the player archive to Nexus Mods
+      if: inputs.dry_run == 'false' && steps.nexus.outputs.player_archive != ''
+      uses: Nexus-Mods/upload-action@98532f7670c27cbecc78fae03fa3e278147827e2 # v1.0.0-beta.11
+      with:
+        api_key: ${{ inputs.api_key }}
+        file_id: ${{ inputs.player_file_id }}
+        filename: ${{ steps.nexus.outputs.player_archive }}
+        version: ${{ steps.nexus.outputs.version }}
+        display_name: OStim VN
+        description: ${{ steps.nexus.outputs.description }}
+        category: main
+        archive_existing_version: 'true'
+        update_mod_version: 'true'
+        mod_id: ${{ steps.nexus.outputs.mod_id }}
+        changelog: ${{ steps.nexus.outputs.changelog }}
