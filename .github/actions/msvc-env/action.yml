@@ -21,8 +21,14 @@ runs:
           if ($line -notmatch '^([^=]+)=(.*)$') { continue }
           $name = $Matches[1]; $value = $Matches[2]
           if ($name -ieq 'PATH') {
-            $value -split ';' | Where-Object { $_ -and $oldPath -notcontains $_ } | Add-Content -Encoding utf8 $env:GITHUB_PATH
+            # GITHUB_PATH puts each line in front of the ones before it: write them last first to keep VsDevCmd's order
+            $new = @($value -split ';' | Where-Object { $_ -and $oldPath -notcontains $_ })
+            [array]::Reverse($new)
+            $new | Add-Content -Encoding utf8 $env:GITHUB_PATH
           } elseif ($before[$name] -ne $value) {
             "$name=$value" | Add-Content -Encoding utf8 $env:GITHUB_ENV
           }
         }
+        # CMake takes the first C++ compiler on PATH; the runner also has clang and MinGW: use cl
+        "CC=cl" | Add-Content -Encoding utf8 $env:GITHUB_ENV
+        "CXX=cl" | Add-Content -Encoding utf8 $env:GITHUB_ENV
