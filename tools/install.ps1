@@ -1,5 +1,5 @@
 # Copy the staged mod into the MO2 instance as its own mod folder (default <mo2>\mods\<installMod>, from the machine
-# config: env vars or local.config.json, see tools\config.ps1). The folder is ours: its SKSE, Magelight, OStimVN, Scripts, MCM and Source folders and OStimVN.esp
+# config: env vars or local.config.json, see tools\config.ps1). The folder is ours: its SKSE, Magelight, OStimVN, Scripts, MCM, Source and Interface folders and OStimVN.esp
 # are replaced. Enabling it in the profile is a separate step
 # (modlist.txt, MO2 closed, backup first; see the workspace CLAUDE.md).
 # usage: tools\install.ps1 [-Stage <folder>] [-ModDir <folder>]
@@ -17,7 +17,7 @@ if (-not (Test-Path (Join-Path $Stage "SKSE\Plugins\OStimVN.dll"))) { throw "not
 if (Get-Process SkyrimSE -ErrorAction SilentlyContinue) { throw "Skyrim is running: OStimVN.dll is in use" }
 
 New-Item -ItemType Directory -Force $ModDir | Out-Null
-foreach ($sub in "SKSE", "Magelight", "OStimVN", "Scripts", "MCM", "Source") {
+foreach ($sub in "SKSE", "Magelight", "OStimVN", "Scripts", "MCM", "Source", "Interface") {
 	$dst = Join-Path $ModDir $sub
 	if (Test-Path $dst) { Remove-Item -Recurse -Force $dst }
 	if (Test-Path (Join-Path $Stage $sub)) { Copy-Item -Recurse (Join-Path $Stage $sub) $dst }
