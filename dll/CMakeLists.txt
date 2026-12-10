@@ -163,6 +163,7 @@ add_commonlibsse_plugin(${PROJECT_NAME}
 		src/CoSave.cpp
 		src/ModEvents.cpp
 		src/QuestLoad.cpp
+		src/QuestMarkers.cpp
 		src/QuestStarts.cpp
 		src/QuestState.cpp
 		src/Transform.cpp

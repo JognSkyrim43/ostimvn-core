@@ -443,7 +443,6 @@ namespace OSV::View
 	{
 		REL::Relocation<std::uintptr_t> call{ RELOCATION_ID(67315, 68617), REL::VariantOffset(0x7B, 0x7B, 0x81) };
 		if (*reinterpret_cast<const std::uint8_t*>(call.address()) == 0xE8) {
-			SKSE::AllocTrampoline(14);
 			InputHook::orig = SKSE::GetTrampoline().write_call<5>(call.address(), InputHook::Thunk);
 			g_hooked = true;
 			logger::info("input: cursor key hook in (key {} = {})", GetSettings().cursorKey.load(), KeyName(GetSettings().cursorKey.load()));

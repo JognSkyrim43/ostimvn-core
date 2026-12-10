@@ -8,6 +8,7 @@
 // The rest of OSV::Scene: SceneActors.cpp (clothes, actor ops, slot sex), SceneNavigate.cpp (jumps, prop fallbacks,
 // replay), SceneStart.cpp (start requests, Play, Chain) and SceneWatch.cpp (watch stories); SceneInternal.h.
 #include "SceneInternal.h"
+#include "QuestMarkers.h"
 #include "Summon.h"
 
 namespace OSV::Scene
@@ -293,6 +294,7 @@ namespace OSV::Scene
 		void Decide(std::uint32_t a_id, bool a_metaOk, const std::vector<std::string>& a_meta, std::string a_watchScene)
 		{
 			const bool watch = !a_watchScene.empty();
+			QuestMarkers::SetCast({});
 			Bystanders::Release();   // a replacement thread supersedes any previous story
 			g_threadId = a_id;
 			g_active = true;
@@ -507,6 +509,7 @@ namespace OSV::Scene
 			++g_startSeq;   // a start whose metadata hasn't come back yet is over
 			if (g_threadId.load() != a_id || !g_active.exchange(false)) return;
 			Bystanders::Release();
+			QuestMarkers::SetCast({});
 			RestoreHeadGearAfterEnd();   // what OStim VN took off the head itself goes back on after OStim's own redress
 			ChainClear();
 			const auto closingEpoch = g_epoch.load();
@@ -972,6 +975,8 @@ namespace OSV::Scene
 		if (g_storyLifetime.Begin(a_epoch, a_script, [] { return Climax::StoryPlaying(g_climaxThread, true); })) {
 			g_playingRun = g_scriptRun;
 			g_playingCast = ActorHandles(Actors());
+			// Keep the cast through the closing animation, a chain, or a replay in the same thread.
+			if (!g_watch) QuestMarkers::SetCast(g_playingCast);
 			Quests::ReleaseStoryEscort(g_playingCast);
 			Bystanders::Tick(a_script);
 			Scripts::SendRunStart(a_script, g_playingRun);
@@ -985,6 +990,7 @@ namespace OSV::Scene
 			if (g_watch && !g_watchReading) g_watchFinale = nullptr;
 			FinishStory(a_script, a_epoch, a_beat, a_completed, a_failed);
 		} else return;
+		if (a_failed && !a_completed && !g_owned) QuestMarkers::SetCast({});   // this thread stays open without the story
 		if (EndThreadAfterFailure(a_failed, a_completed, g_owned)) {
 			// the story cannot play here: end the thread we started (OnEnd closes the menu and releases everyone)
 			std::string err;
@@ -995,6 +1001,7 @@ namespace OSV::Scene
 
 	void OnPreLoad()
 	{
+		QuestMarkers::SetCast({});
 		RevertWatchPoses();
 		Camera::WatchEnd("load");
 		Camera::RestoreHandedOffSettings();

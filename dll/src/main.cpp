@@ -9,6 +9,7 @@
 #include "Scene.h"
 #include "Scripts.h"
 #include "Quests.h"
+#include "QuestMarkers.h"
 #include "Transform.h"
 #include "Summon.h"
 #include "Papyrus.h"
@@ -66,7 +67,9 @@ namespace
 				OSV::Quests::Register();
 				OSV::Transform::Register();
 				OSV::View::Init();
+				SKSE::AllocTrampoline(28);   // one call stub each for input and quest markers
 				OSV::View::RegisterInput();   // the cursor key (OStimVN.ini CursorKey / the MCM)
+				OSV::QuestMarkers::Install();
 				OSV::Scene::Init();
 				OSV::Camera::Init();
 				OSV::Test::Register();
