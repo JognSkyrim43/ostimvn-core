@@ -367,6 +367,26 @@ test("the actor tabs show a cast role's name in the language in use; the player 
   assert.equal(VN.tabName(colette, 1), "Colette Marence");
 });
 
+test("the actor tabs keep the story's cast names after the story's last line, until the thread ends or a scene starts", () => {
+  const { ctx, actors } = overlay();
+  const events = {};
+  Object.assign(ctx.Bridge, { on(type, handler) { events[type] = handler; }, async call() { return {}; } });
+  Object.assign(ctx.Panel, { render() {}, started() {}, end() {}, progress() {} });
+  Object.assign(actors[1], { name: "Lydia" });
+  ctx.OSV_SCRIPTS = { story: { title: "T", cast: { lydia: { id: "lydia", name: "Lidiya" } }, start: "a", beats: { a: { say: [{ who: "narrator", text: "x" }], end: true } } } };
+  for (const file of ["director.js", "app.js"]) vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../overlay/js", file), "utf8"), ctx);
+  const scene = { active: true, sceneEpoch: 1, sceneId: "S1", script: "story", actors };
+  events.start(scene);
+  assert.equal(ctx.VN.tabName(actors[1], 1), "Lidiya");
+  ctx.Director.stop();   // the story's last line was read; the thread (and the panel's end line) goes on
+  assert.equal(ctx.VN.tabName(actors[1], 1), "Lidiya");
+  events.start({ ...scene, script: "" });   // a non-story scene
+  assert.equal(ctx.VN.tabName(actors[1], 1), "Lydia");
+  events.start(scene);
+  events.end({});
+  assert.equal(ctx.VN.tabName(actors[1], 1), "Lydia");
+});
+
 test("Director Back restores both portrait fields across beats and scene moves", () => {
   const { ctx, actors, image, next, back } = overlay();
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../overlay/js/director.js"), "utf8"), ctx);

@@ -552,7 +552,7 @@
     D.active = false; D.moving = false; sawWant = false; roles = {}; D.script = null; D.beatId = ""; pending = null;
     visibleChoices = []; flagWrites = new Set();
     clearHistory(); exc = null; portraitStart = undefined; climaxes = {}; seq = null;
-    if (was && window.VN && VN.setRoles) VN.setRoles({});
+    // the cast names (VN.setRoles) stay: the panel's end-of-scene line still shows them. app.js clears them when the thread ends or a scene starts.
     if (was && window.Panel) Panel.progress(false, "");
     if (was) (VN.refreshStage || VN.refresh)();
     if (was && window.Panel && Panel.st) Panel.render(Panel.st);
