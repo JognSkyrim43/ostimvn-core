@@ -733,7 +733,7 @@ Rules
   |---|---|
   | `"end": true` | The scene stops. The story counts as completed. This is "caught / interrupted": put the flags in `sets`. |
   | `"end": true, "leave": true` | The watcher walks away. The NPCs carry on on their own: climax allowed, OStim's auto mode back on. |
-  | `"then": { "story": "id", "join": true }` | The player joins: OStim's `MigrateThread` moves the NPCs' thread to include the player (a fade, the same furniture) and `story` plays, an ordinary story whose pairing is the watch pairing plus the player. The roles must be the same. If the player does not fit the next scene, the join fails with a corner message and the NPCs carry on. |
+  | `"then": { "story": "id", "join": true }` | The player joins: OStim's `MigrateThread` moves the NPCs' thread to include the player (a fade, the same furniture) and `story` plays, an ordinary story whose pairing is the watch pairing plus the player. Required named NPC roles in the joined story bind by actor ID to actors already in the watch scene. Role names may differ between the stories. If the player does not fit the next scene, the join fails with a corner message and the NPCs carry on. |
   The player's panel button reads "Leave" in a watch story; its armed second click leaves the same way as `leave`.
 - **Other endings.** Walking beyond `WatchDistance` (default 3000 units) or leaving the cell after the story starts ends the run
   with status 0. A cell exit during startup shows the same lost-sight message and reports a failed start (status -1).
