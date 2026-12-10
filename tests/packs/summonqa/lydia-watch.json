@@ -3,7 +3,7 @@
     "title": "By the atronach's light",
     "watch": true,
     "trigger": "quest",
-    "pairing": [{ "type": "atronachflame", "sex": "M" }, { "sex": "F" }],
+    "pairing": [{ "type": "atronachflame" }, { "sex": "F" }],
     "cast": { "lydia": { "id": "Skyrim.esm|0A2C8E" }, "flame": { "id": "Skyrim.esm|0204C0" } },
     "setup": {
       "furniture": false,
@@ -67,7 +67,7 @@
   "summonqa-lydia-join": {
     "title": "A clearer view",
     "trigger": "quest",
-    "pairing": [{ "type": "atronachflame", "sex": "M" }, { "sex": "F" }, { "sex": "F" }],
+    "pairing": [{ "type": "atronachflame" }, { "sex": "F" }, { "sex": "F" }],
     "cast": {
       "lydia": { "id": "Skyrim.esm|0A2C8E" },
       "flame": { "id": "Skyrim.esm|0204C0" },

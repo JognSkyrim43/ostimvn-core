@@ -578,6 +578,10 @@ Papyrus; `OStimVN.dll` (`dll/src/QuestLoad.cpp`, `QuestStarts.cpp`, `QuestState.
   story without a player slot. A new summon is nonaggressive and joins the player's faction so it can stand with
   the player and followers.
 
+  Use a creature slot such as `{ "type": "atronachflame" }` in the pairing. The DLL and Studio accept any sex
+  for that creature slot. A plugin can override a creature's sex, so prefer scenes whose creature slots also
+  accept any sex. Scenes with a specific `intendedSex` still follow OStim's settings.
+
   You can pass an array of one to four summons with distinct `as` keys. `at` defaults to `"player"` and can name a
   quest actor or an earlier summon in the array. The DLL tries the navmesh about 176 units in front, then alongside
   the anchor. It gives the new references up to four seconds to load their 3D and AI before setting their faction
@@ -617,6 +621,7 @@ Complete (install and play):
 | `jenassa-showcase` | a quest with journal entries and a marker, Skyrim dialogue that starts the story, choices, flags, emotions, a bench chapter with a standing fallback, a portrait pack you make yourself (`ostimvn-studio/tools/portraits/recipes`) (hand-made plugin) |
 | `farkas-blood-of-the-wolf` | **Requires OCreatures.** A quest made in the Studio: talk starts in human form, a Transform effect (Farkas turns into a werewolf at a story's end and back after the next), a Cast a spell start whose story version follows his form, gates on the base game (Proving Honor, his beast blood) |
 | `ember-flame-atronach` | **Requires OCreatures.** Made in the Studio: Cast a spell starts (Warm your hands on Ember, Greet an atronach on any flame atronach by race), a menu start ("Which story do you want to play?"), creature versions per player sex, a solo fallback, flags |
+| `lydia-summon-watch` | **Requires API 4 and OCreatures.** Talk to Lydia while she is following. She summons a flame atronach and the player watches. Keep watching to dismiss it at the end, or leave and let the NPC scene finish. |
 | `lydia-chapters` | made in the Studio: three chapters gated on stage, follower, hour and a flag; a chapter that needs a bed; `manual` stories the Play button offers with no plugin |
 | `lydia-aela-campfire` | made in the Studio: a talk start that plays a three-person story; the rest of the cast joins when near (`requires.nearby`); an animation-pack scene with a fallback |
 | `amorous-adventures-extension` | **Requires Amorous Adventures.** Extend a mod (`ostimvn-studio/docs/extend-a-mod.md`): a story for Aela that starts after that mod's own romance with her, made in the Studio without editing that mod |

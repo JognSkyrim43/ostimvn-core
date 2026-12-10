@@ -214,7 +214,7 @@
               "type": "object", "additionalProperties": false,
               "properties": {
                 "type": { "type": "string", "pattern": "^[a-z0-9_ -]{1,64}$", "description": "OStim's actor type for the slot, lower case (\"npc\" for people, the default; creature packs add types such as \"troll\")" },
-                "sex": { "enum": ["M", "F", "*"], "description": "M, F or * (any). Default * for creatures; required for a person (npc) slot" }
+                "sex": { "enum": ["M", "F", "*"], "description": "M, F or * (any). Required for a person (npc) slot. Creature sex depends on the load order. Leave it out to accept any sex unless the scene needs a specific sex." }
               },
               "anyOf": [{ "required": ["sex"] }, { "required": ["type"], "properties": { "type": { "not": { "const": "npc" } } } }]
             } }

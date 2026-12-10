@@ -3,8 +3,7 @@
     "title": "Summon Flame",
     "pairing": [
       {
-        "type": "atronachflame",
-        "sex": "M"
+        "type": "atronachflame"
       },
       {
         "sex": "F"
@@ -41,8 +40,7 @@
     "title": "Summon Troll",
     "pairing": [
       {
-        "type": "troll",
-        "sex": "M"
+        "type": "troll"
       },
       {
         "sex": "F"
@@ -77,8 +75,7 @@
     "title": "Summon Werewolf",
     "pairing": [
       {
-        "type": "werewolf",
-        "sex": "M"
+        "type": "werewolf"
       },
       {
         "sex": "F"

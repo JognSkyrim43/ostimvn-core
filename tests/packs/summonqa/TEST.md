@@ -5,6 +5,10 @@ Use a disposable female-player save with a living Lydia, OCreatures' `OCrAtronac
 `OCreatures - Billyy (fork)` and `SLALAnimObjBillyy.esp`. Use a build with API 4 and an OStim
 version that supports watch migration.
 
+The story pairings leave creature sex open. The flame idle and the test-only Join scene also leave
+it open. The Troll and Werewolf idles specify a male creature in OCreatures itself, so those scene
+slots still follow OStim's Intended Sex Only setting.
+
 Put this pack's JSON files under `OStimVN/scripts/summonqa/` in a test mod. Copy
 `spec/fixtures/OSVDev_Summon.esp` to the mod root and `spec/fixtures/OSVDev_Summon.seq` into its
 `SEQ/` folder. Copy `spec/fixtures/SummonQAJoinIdle.json` to `SKSE/Plugins/OStim/scenes/SummonQA/`
