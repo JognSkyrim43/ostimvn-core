@@ -2,6 +2,7 @@
 #include "Common.h"
 #include "GameFormRef.h"
 #include "SummonSpec.h"
+#include <cstring>
 #include <ranges>
 
 namespace OSV::Summon
@@ -27,15 +28,17 @@ namespace OSV::Summon
 		{
 			std::thread([a_delay, task = std::move(a_task), generation = LoadGeneration()]() {
 				std::this_thread::sleep_for(a_delay);
-				SKSE::GetTaskInterface()->AddTask([task, generation]() {
-					if (LoadGeneration() == generation) task();
-				});
+				if (const auto tasks = SKSE::GetTaskInterface())
+					tasks->AddTask([task, generation]() {
+						if (LoadGeneration() == generation) task();
+					});
 			}).detach();
 		}
 
 		// Project the desired XY onto a walkable triangle near the anchor's floor.
 		std::optional<RE::NiPoint3> OnNavmesh(RE::TESObjectCELL* a_cell, RE::NiPoint3 a_pos)
 		{
+			if (!a_cell) return std::nullopt;
 			const auto meshes = a_cell->GetRuntimeData().navMeshes;
 			if (!meshes) return std::nullopt;
 			std::optional<RE::NiPoint3> best;
@@ -81,7 +84,7 @@ namespace OSV::Summon
 
 		bool PlayFx(RE::Actor* a_actor, bool a_arriving)
 		{
-			if (!a_actor->Is3DLoaded()) return false;
+			if (!a_actor || a_actor->IsDisabled() || !a_actor->Is3DLoaded() || !RE::ProcessLists::GetSingleton()) return false;
 			bool played = false;
 			// Skyrim.esm: SummonTargetFX and AtronachUnsummonDeathFXS (visual only).
 			if (a_arriving) {
@@ -102,7 +105,10 @@ namespace OSV::Summon
 		{
 			const auto actor = RE::TESForm::LookupByID<RE::Actor>(a_id);
 			if (!actor) return false;
-			actor->Disable();
+			// A timeout can leave a reference without 3D or an AI process. Just mark that
+			// reference for deletion; there is no loaded actor to disable.
+			if (!actor->IsDisabled() && actor->Is3DLoaded() && actor->GetActorRuntimeData().currentProcess)
+				actor->Disable();
 			actor->SetDelete(true);
 			return true;
 		}
@@ -138,19 +144,51 @@ namespace OSV::Summon
 			a_work.done({}, a_why);
 		}
 
-		void WaitFor3D(const std::shared_ptr<Work>& a_work)
+		RE::ActorValueOwner* ReadyValueOwner(RE::Actor* a_actor)
 		{
+			if (!a_actor->Is3DLoaded() || !a_actor->GetParentCell() || !a_actor->GetActorBase() ||
+				!a_actor->GetHighProcess() || !a_actor->GetMiddleHighProcess()) return nullptr;
+
+			// ActorValueOwner is a secondary base whose offset moved in AE. Calling these
+			// virtuals on Actor* directly uses the C++ layout, not the game's runtime layout.
+			const auto values = a_actor->AsActorValueOwner();
+			if (!values) return nullptr;
+			std::uintptr_t vtable = 0;
+			std::memcpy(&vtable, values, sizeof(vtable));
+			return vtable ? values : nullptr;
+		}
+
+		void WaitForActors(const std::shared_ptr<Work>& a_work)
+		{
+			struct Ready
+			{
+				RE::Actor* actor;
+				RE::ActorValueOwner* values;
+			};
+			std::vector<Ready> ready;
 			for (const auto id : a_work->refs) {
 				const auto actor = RE::TESForm::LookupByID<RE::Actor>(id);
 				if (!actor || actor->IsDead() || actor->IsDisabled())
 					return Fail(*a_work, fmt::format("placed actor {:08X} is unavailable", id));
-				if (!actor->Is3DLoaded()) {
+				const auto values = ReadyValueOwner(actor);
+				if (!values) {
 					if (Clock::now() >= a_work->deadline)
-						return Fail(*a_work, fmt::format("placed actor {:08X} did not load 3D within 4 seconds", id));
-					return Later(100ms, [a_work]() { WaitFor3D(a_work); });
+						return Fail(*a_work, fmt::format("placed actor {:08X} did not initialise its 3D and AI within 4 seconds", id));
+					return Later(100ms, [a_work]() { WaitForActors(a_work); });
 				}
+				ready.push_back({ actor, values });
 			}
-			for (const auto id : a_work->refs) {
+
+			const auto faction = RE::TESForm::LookupByID<RE::TESFaction>(0x00000DB1);  // Skyrim.esm PlayerFaction
+			if (!faction) return Fail(*a_work, "PlayerFaction is unavailable");
+			for (const auto& [actor, values] : ready) {
+				if (!actor->IsInFaction(faction)) actor->AddToFaction(faction, 0);
+				const auto aggression = values->GetActorValue(RE::ActorValue::kAggression);
+				if (aggression != 0.0f)
+					values->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kTemporary, RE::ActorValue::kAggression, -aggression);
+				if (actor->GetActorRuntimeData().combatController) actor->StopCombat();
+
+				const auto id = actor->GetFormID();
 				bool fx;
 				{
 					std::scoped_lock lock(g_lock);
@@ -158,8 +196,8 @@ namespace OSV::Summon
 					ref.state = State::ready;
 					fx = ref.fx;
 				}
-				if (fx)
-					if (const auto actor = RE::TESForm::LookupByID<RE::Actor>(id)) PlayFx(actor, true);
+				if (fx) PlayFx(actor, true);
+				logger::info("summon: actor {:08X} ready for cast lookup", id);
 			}
 			a_work->done(std::move(a_work->refs), {});
 		}
@@ -172,32 +210,27 @@ namespace OSV::Summon
 		work->done = std::move(a_done);
 		std::vector<Effect> effects;
 		if (const auto why = Parse(a_value, effects); !why.empty()) return Fail(*work, why);
+		const auto data = RE::TESDataHandler::GetSingleton();
+		if (!data || !SKSE::GetTaskInterface()) return Fail(*work, "actor placement is unavailable");
 		std::map<std::string, RE::ActorHandle> placed;
 		for (const auto& e : effects) {
 			const auto base = LookupFormRef<RE::TESNPC>(e.base);
 			if (!base) return Fail(*work, "summon.base '" + e.base + "' is missing or is not an NPC_ actor base");
 			const auto earlier = placed.find(e.at);
+			const auto earlierActor = earlier != placed.end() ? earlier->second.get() : RE::NiPointer<RE::Actor>{};
 			const auto anchor = e.at == "player" ? RE::PlayerCharacter::GetSingleton() :
-				earlier != placed.end() ? earlier->second.get().get() : Quests::ActorOf(a_pack, e.at);
+				earlier != placed.end() ? earlierActor.get() : Quests::ActorOf(a_pack, e.at);
 			if (!anchor || !anchor->GetParentCell() || anchor->IsDead() || anchor->IsDisabled() ||
 				(earlier == placed.end() && !anchor->Is3DLoaded()))
 				return Fail(*work, "summon.at '" + e.at + "' is unavailable");
-			const auto object = RE::TESDataHandler::GetSingleton()->CreateReferenceAtLocation(base,
+			const auto object = data->CreateReferenceAtLocation(base,
 				Position(anchor, work->refs.size()), anchor->GetAngle(), anchor->GetParentCell(), anchor->GetWorldspace(),
 				nullptr, nullptr, {}, false, true).get();
 			const auto actor = object ? object->As<RE::Actor>() : nullptr;
 			if (!actor) {
-				if (object) { object->Disable(); object->SetDelete(true); }
+				if (object) object->SetDelete(true);
 				return Fail(*work, "could not place '" + e.base + "'");
 			}
-			// Use the player's faction so the party treats the summon as an ally. Suppress the
-			// creature's usual aggression on this new reference before the next AI update.
-			if (const auto faction = RE::TESForm::LookupByID<RE::TESFaction>(0x00000DB1);
-				faction && !actor->IsInFaction(faction)) actor->AddToFaction(faction, 0);
-			using Modifier = RE::ACTOR_VALUE_MODIFIER;
-			const auto aggression = actor->GetActorValue(RE::ActorValue::kAggression);
-			actor->ModActorValue(Modifier::kTemporary, RE::ActorValue::kAggression, -aggression);
-			actor->StopCombat();
 			const auto id = actor->GetFormID();
 			{
 				std::scoped_lock lock(g_lock);
@@ -207,7 +240,7 @@ namespace OSV::Summon
 			placed.emplace(e.key, actor->GetHandle());
 			logger::info("summon: start '{}': placed {} as '{}' ({:08X})", a_start, e.base, e.key, id);
 		}
-		WaitFor3D(work);
+		Later(100ms, [work]() { WaitForActors(work); });
 	}
 
 	RE::Actor* Named(const std::string& a_pack, const std::string& a_key, const Refs& a_preferred)
@@ -246,6 +279,7 @@ namespace OSV::Summon
 	{
 		std::scoped_lock lock(g_lock);
 		for (const auto actor : a_cast) {
+			if (!actor) continue;
 			const auto it = g_refs.find(actor->GetFormID());
 			if (it == g_refs.end() || it->second.state != State::parked) continue;
 			it->second.state = State::claimed;
@@ -354,10 +388,11 @@ namespace OSV::Summon
 		if (refs.empty()) return;
 		const auto generation = LoadGeneration();
 		// Let OStim finish restoring and releasing the destination save's actors first.
-		SKSE::GetTaskInterface()->AddTask([refs = std::move(refs), generation]() {
-			if (generation != LoadGeneration()) return;
-			for (const auto id : refs)
-				if (DeleteRef(id)) logger::info("summon: removed unfinished reference {:08X} from the loaded save", id);
-		});
+		if (const auto tasks = SKSE::GetTaskInterface())
+			tasks->AddTask([refs = std::move(refs), generation]() {
+				if (generation != LoadGeneration()) return;
+				for (const auto id : refs)
+					if (DeleteRef(id)) logger::info("summon: removed unfinished reference {:08X} from the loaded save", id);
+			});
 	}
 }

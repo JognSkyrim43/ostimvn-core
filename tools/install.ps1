@@ -17,12 +17,14 @@ if (-not $ModDir) {
 	$ModDir = Join-Path $cfg.mods $cfg.installMod
 }
 if (-not (Test-Path (Join-Path $Stage "SKSE\Plugins\OStimVN.dll"))) { throw "nothing staged in $Stage (run tools\stage.ps1)" }
-. (Join-Path $PSScriptRoot "lib\stage-stamp.ps1")
-$stampFile = Join-Path $Stage ".stage-stamp"
-$staged = if (Test-Path $stampFile) { [IO.File]::ReadAllText($stampFile).Trim() } else { "" }
-$now = Get-OsvStageStamp $cfg.root (Join-Path $cfg.buildOut "OStimVN.dll")
-if (-not $Force -and $staged -ne $now -and $staged -ne "$now release") {
-	throw "the stage is stale (overlay, data, packs, Papyrus or the DLL changed since it was staged, or it has no stamp): run tools\stage.ps1 first, or pass -Force"
+if (-not $Force) {
+	. (Join-Path $PSScriptRoot "lib\stage-stamp.ps1")
+	$stampFile = Join-Path $Stage ".stage-stamp"
+	$staged = if (Test-Path $stampFile) { [IO.File]::ReadAllText($stampFile).Trim() } else { "" }
+	$now = Get-OsvStageStamp $cfg.root (Join-Path $cfg.buildOut "OStimVN.dll")
+	if ($staged -ne $now -and $staged -ne "$now release") {
+		throw "the stage is stale (overlay, data, packs, Papyrus or the DLL changed since it was staged, or it has no stamp): run tools\stage.ps1 first, or pass -Force"
+	}
 }
 if (Get-Process SkyrimSE -ErrorAction SilentlyContinue) { throw "Skyrim is running: OStimVN.dll is in use" }
 

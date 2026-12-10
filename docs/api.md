@@ -580,7 +580,8 @@ Papyrus; `OStimVN.dll` (`dll/src/QuestLoad.cpp`, `QuestStarts.cpp`, `QuestState.
 
   You can pass an array of one to four summons with distinct `as` keys. `at` defaults to `"player"` and can name a
   quest actor or an earlier summon in the array. The DLL tries the navmesh about 176 units in front, then alongside
-  the anchor. It gives the new references up to four seconds to load 3D before checking the cast. `fx` defaults
+  the anchor. It gives the new references up to four seconds to load their 3D and AI before setting their faction
+  and aggression and checking the cast. `fx` defaults
   to `"conjure"` for vanilla summon art and sound and a banish effect at dismissal. `"none"` skips both effects.
 
   `dismiss` defaults to `"end"`. The actor is disabled and deleted after the story releases its cast, including
