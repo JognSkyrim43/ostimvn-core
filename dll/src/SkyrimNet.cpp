@@ -138,9 +138,16 @@ namespace OSV::SkyrimNet
 
 		// names: {player}, {partner}, {partner2}, {partners}, {<role>}
 		const auto playerName = [&]() { auto n = Name(pc); return n.empty() ? std::string("the player") : n; }();
+		// an NPC's name: its role's display name (cast.<role>.name) when the story gives one, else the game name
+		const auto npcName = [&](RE::Actor* a_actor) {
+			for (const auto& [role, actor] : a_end.roles)
+				if (a_actor && actor == a_actor && actor != pc)
+					if (auto n = Memory::CastName(script, role); !n.empty()) return n;
+			return Name(a_actor);
+		};
 		std::vector<std::string> npcNames;
 		for (const auto a : npcs) {
-			auto n = Name(a);
+			auto n = npcName(a);
 			npcNames.push_back(n.empty() ? std::string("someone") : n);
 		}
 		std::string text;
@@ -163,7 +170,7 @@ namespace OSV::SkyrimNet
 					return n >= 1 && n <= npcNames.size() ? npcNames[n - 1] : std::string("them");
 				}
 				if (const auto it = a_end.roles.find(a_key); it != a_end.roles.end()) {
-					if (auto n = Name(it->second); !n.empty()) return n;
+					if (auto n = it->second == pc ? Name(it->second) : npcName(it->second); !n.empty()) return n;
 					return std::string("someone");
 				}
 				return std::nullopt;

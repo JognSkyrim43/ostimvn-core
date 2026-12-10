@@ -509,6 +509,10 @@ namespace OSV::Scene
 			Quests::AbortBoundRun(closingEpoch);
 			++g_epoch;
 			Camera::SceneEnd();
+			if (!g_watch) {
+				const auto endedEpoch = g_epoch.load();
+				Camera::AfterPlayerSceneEnd([endedEpoch]() { return g_epoch.load() == endedEpoch && !g_active.load(); });
+			}
 			logger::info("scene end (thread {})", a_id);
 			g_test.clear();
 			SelectStory({});

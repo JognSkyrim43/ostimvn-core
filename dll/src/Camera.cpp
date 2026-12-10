@@ -559,6 +559,25 @@ namespace OSV::Camera
 		g_last = now;
 	}
 
+	void AfterPlayerSceneEnd(std::function<bool()> a_isStillIdle)
+	{
+		// after OStim's own end (its free camera toggle is a queued task) and its migration delay (500 ms by default)
+		constexpr int kSettleMs = 1500;
+		const auto seq = g_playerSceneSeq;
+		After(kSettleMs, [seq, isStillIdle = std::move(a_isStillIdle)]() {
+			if (seq != g_playerSceneSeq || g_wmode != WMode::None || !isStillIdle()) return;
+			const auto cam = RE::PlayerCamera::GetSingleton();
+			if (!cam || !cam->IsInFreeCameraMode()) return;
+			cam->ToggleFreeCameraMode(false);
+			// the free camera's input context, when whoever turned it on pushed it (OStim does; the tfc command too)
+			if (const auto map = RE::ControlMap::GetSingleton()) {
+				const auto& stack = map->GetRuntimeData().contextPriorityStack;
+				if (!stack.empty() && stack.back() == kFreeCameraContext) map->PopInputContext(kFreeCameraContext);
+			}
+			logger::info("camera: the player's scene ended and a free camera was still on {} ms later; back to the player's camera", kSettleMs);
+		});
+	}
+
 	void SceneEnd()
 	{
 		++g_playerSceneSeq;
