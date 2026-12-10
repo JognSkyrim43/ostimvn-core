@@ -23,7 +23,7 @@ namespace OSV
 		bool CanStartRun(const std::string& a_run, const std::string& a_script);
 		void FailRun(const std::string& a_run, const std::string& a_known = {});
 		void AbortBoundRun(std::uint64_t a_epoch);
-		void EndRun(std::uint64_t a_epoch, const std::string& a_run, const std::string& a_script, const std::string& a_beat, bool a_completed);
+		void EndRun(std::uint64_t a_epoch, const std::string& a_run, const std::string& a_script, const std::string& a_beat, bool a_completed, bool a_joining = false);
 		void OnMenu(std::uint64_t a_token, const std::string& a_story);    // the page's story menu: the player picked a story ("" = closed). Game thread
 		void CancelMenu(const char* a_why);                                 // UI mode ended under an open story menu: close it, nothing plays. Game thread
 		bool QueueTestRefusal(std::string a_text);                          // dev console only, through the regular refusal queue

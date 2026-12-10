@@ -103,6 +103,10 @@ highest `level` wins) and, where the slot says so, the **sex** (`intendedSex`). 
 | `type` | OStim's actor type for that slot, lower case. Default `"npc"` |
 | `sex` | `"M"`, `"F"` or `"*"` (any). Default `"*"` for creatures, required for `npc` slots in a list |
 
+Creature sex depends on the load order. Leave `sex` out of creature slots unless the scene needs it. The DLL
+and Studio treat an omitted creature sex as any sex. A scene's own `intendedSex` still applies according to
+OStim's settings. Choose a scene without a creature sex requirement when the story should work across load orders.
+
 - **Runtime:** an actor's type is computed the way OStim does it (the actor-properties files under
   `Data/SKSE/Plugins/OStim/actor properties/`, perk conditions, highest level; people without a match: `npc` if they
   have the ActorTypeNPC keyword). Version choice, the `"sexes"` reason (renamed in docs to "the actors don't fit any

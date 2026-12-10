@@ -175,6 +175,7 @@ namespace OSV::Quests
 		// a quest actor of one character, loaded near the player: its placed reference, else the actor of its base NPC
 		RE::Actor* ActorOf(const std::string& a_pack, const std::string& a_key)
 		{
+			if (const auto summoned = Summon::Named(a_pack, a_key)) return summoned;
 			const auto d = Snapshot();
 			const auto npcDef = d->npcs.Find(a_pack + ":" + a_key);
 			if (!npcDef) return nullptr;
@@ -316,7 +317,7 @@ namespace OSV::Quests
 			const auto end = a_s.endings.find(a_s.endingIds.Resolve(a_endBeat));
 			if (!a_endBeat.empty() && end != a_s.endings.end() && end->is_object()) {
 				for (const auto& [k, v] : end->items()) {
-					if (v.is_object() && e.contains(k) && e[k].is_object()) e[k].update(v);
+					if (k != "summon" && v.is_object() && e.contains(k) && e[k].is_object()) e[k].update(v);
 					else e[k] = v;
 				}
 				logger::info("quests: start '{}': the story ended on '{}': its ending adds {}", a_s.id, a_endBeat, end->dump());
@@ -361,6 +362,8 @@ namespace OSV::Quests
 			if (e.contains("turnBack"))
 				for (const auto& k : e["turnBack"].is_array() ? e["turnBack"] : json::array({ e["turnBack"] }))
 					if (k.is_string()) Transform::TurnBack(ActorOf(a_s.pack, k.get<std::string>()), "a Turn back effect");
+			if (e.contains("summon"))
+				Summon::Spawn(e["summon"], a_s.pack, a_s.id, [](Summon::Refs refs, std::string) { Summon::Park(refs); });
 			return a_endBeat.empty() ? json::object() : RunResult::Flags(e);
 		}
 	}

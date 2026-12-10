@@ -33,6 +33,7 @@ My Lydia Story/                                 the MO2 mod
   `/api/info` (`"api"`) return the version. On your mod page, write "Requires OStim VN 0.9.0+ (API 1)", or for a pack
   with quests or `then`, "Requires OStim VN 0.10.0+ (API 2)". API 3 adds watch stories (`"watch": true`, `leave`, `then.join`,
   `setup.duration`, `StartWatch`; section 12): a pack with one sets `"api": 3` ("Requires OStim VN 0.12.0+ (API 3)").
+  A pack that uses the Summon quest effect sets `"api": 4`.
 
 ## 2. Cast: lines tied to characters
 
@@ -562,6 +563,42 @@ Papyrus; `OStimVN.dll` (`dll/src/QuestLoad.cpp`, `QuestStarts.cpp`, `QuestState.
   co-save (record `TRNS`): a save made mid-story turns them back on load. OStim reads the actor type live, so a
   turned actor counts as `werewolf` and the werewolf version of the next story plays. An end with 0 or -1 changes nothing. A start without a story applies `onEnd` right after the
   reply.
+- **Summon** (API 4). Put this on a quest start to place an actor before its story checks, or in `onEnd` or an
+  `endings` entry to place one after completion.
+
+  ```json
+  "summon": { "base": "Skyrim.esm|0204C0", "as": "flame", "at": "player", "fx": "conjure", "dismiss": "end" }
+  ```
+
+  `base` is the actor's NPC_ base form. Use the same `as` key for the story's cast role. Its `id` can name the same
+  actor base, or it can be omitted and the story's pairing can specify the actor type. A story can include the
+  trigger's speaker as a separate role if its scene fits the full cast. Spell starts use their normal quest power
+  and conditions. Event starts can summon directly around the player. Talk starts with a summon start where the
+  actors are when it fires, without a Follow me prompt. A Talk start can include the speaker and summons in a watch
+  story without a player slot. A new summon is nonaggressive and joins the player's faction so it can stand with
+  the player and followers.
+
+  Use a creature slot such as `{ "type": "atronachflame" }` in the pairing. The DLL and Studio accept any sex
+  for that creature slot. A plugin can override a creature's sex, so prefer scenes whose creature slots also
+  accept any sex. Scenes with a specific `intendedSex` still follow OStim's settings.
+
+  You can pass an array of one to four summons with distinct `as` keys. `at` defaults to `"player"` and can name a
+  quest actor or an earlier summon in the array. The DLL tries the navmesh about 176 units in front, then alongside
+  the anchor. It gives the new references up to four seconds to load their 3D and AI before setting their faction
+  and aggression and checking the cast. `fx` defaults
+  to `"conjure"` for vanilla summon art and sound and a banish effect at dismissal. `"none"` skips both effects.
+
+  `dismiss` defaults to `"end"`. The actor is disabled and deleted after the story releases its cast, including
+  early exits. When the watcher leaves or walks out of range, cleanup waits for the NPC thread to finish.
+  A successful Join carries the summon into the joined story and dismisses it after that scene releases the actor.
+  For `onEnd` or a storyless start, `"end"` keeps the actor available for the next quest story that takes that
+  reference, or until the next load. `"never"` keeps the friendly actor once the story completes or the storyless
+  effect finishes. In another session you can find a kept actor by base.
+  An invalid base, failed placement or 3D timeout cleans up the batch. Before a story, this cancels the start.
+  If a candidate story
+  has no compatible scene, the start checks its next story, including any available fallback. Check
+  `OStimVN.log` for the reason. The SKSE co-save records temporary and unfinished references in `SUMN` and deletes
+  them on a successful load.
 - **Objectives.** On `TESQuestStageEvent`, `TESQuestStartStopEvent` and each game load, a quest's objectives follow
   its stage: displayed from their stage on, completed once a later stage is reached or the quest completes. A quest
   that runs without having reached its start-up stage (an existing save that didn't have the plugin) is set to it.
@@ -584,6 +621,7 @@ Complete (install and play):
 | `jenassa-showcase` | a quest with journal entries and a marker, Skyrim dialogue that starts the story, choices, flags, emotions, a bench chapter with a standing fallback, a portrait pack you make yourself (`ostimvn-studio/tools/portraits/recipes`) (hand-made plugin) |
 | `farkas-blood-of-the-wolf` | **Requires OCreatures.** A quest made in the Studio: talk starts in human form, a Transform effect (Farkas turns into a werewolf at a story's end and back after the next), a Cast a spell start whose story version follows his form, gates on the base game (Proving Honor, his beast blood) |
 | `ember-flame-atronach` | **Requires OCreatures.** Made in the Studio: Cast a spell starts (Warm your hands on Ember, Greet an atronach on any flame atronach by race), a menu start ("Which story do you want to play?"), creature versions per player sex, a solo fallback, flags |
+| `lydia-summon-watch` | **Requires API 4 and OCreatures.** Talk to Lydia while she is following. She summons a flame atronach and the player watches. Keep watching to dismiss it at the end, or leave and let the NPC scene finish. |
 | `lydia-chapters` | made in the Studio: three chapters gated on stage, follower, hour and a flag; a chapter that needs a bed; `manual` stories the Play button offers with no plugin |
 | `lydia-aela-campfire` | made in the Studio: a talk start that plays a three-person story; the rest of the cast joins when near (`requires.nearby`); an animation-pack scene with a fallback |
 | `amorous-adventures-extension` | **Requires Amorous Adventures.** Extend a mod (`ostimvn-studio/docs/extend-a-mod.md`): a story for Aela that starts after that mod's own romance with her, made in the Studio without editing that mod |

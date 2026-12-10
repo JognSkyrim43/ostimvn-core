@@ -2,6 +2,7 @@
 // hour, flags, who is nearby, where the player is, a condition), and its required furniture. This file reads that
 // state from the game (FactsFor); Requires.cpp judges it, without the game (the offline harness runs it too).
 #include "ScriptsInternal.h"
+#include "Summon.h"
 
 namespace OSV::Scripts
 {
@@ -47,7 +48,8 @@ namespace OSV::Scripts
 			if (FoldId(a_id) == "player") return pc;
 			for (auto& h : pl->highActorHandles) {
 				const auto a = h.get().get();
-				if (a && !a->IsDead() && SameIdNoCase(Characters::IdOf(a), a_id) && a->GetPosition().GetDistance(pc->GetPosition()) <= a_radius) return a;
+				if (a && !a->IsDead() && !a->IsDisabled() && SameIdNoCase(Characters::IdOf(a), a_id) &&
+					a->GetPosition().GetDistance(pc->GetPosition()) <= a_radius && Summon::Available(a->GetFormID())) return a;
 			}
 			return nullptr;
 		}

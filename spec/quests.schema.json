@@ -20,6 +20,22 @@
     "cmps": { "oneOf": [{ "$ref": "#/$defs/cmp" }, { "type": "array", "items": { "$ref": "#/$defs/cmp" }, "minItems": 1 }] },
     "set": { "oneOf": [{ "type": "integer" }, { "type": "string", "pattern": "^[+-]\\d+$" }], "description": "a number sets the flag, \"+1\" / \"-1\" add" },
     "resultFlags": { "type": "object", "propertyNames": { "minLength": 1, "not": { "pattern": "[A-Z]" } }, "additionalProperties": { "type": "integer", "minimum": -2147483648, "maximum": 2147483647 }, "description": "Run values delivered only on story completion in OSV_ScriptResult. Use names without ASCII uppercase letters." },
+    "summonActor": {
+      "type": "object",
+      "required": ["base", "as"],
+      "additionalProperties": false,
+      "properties": {
+        "base": { "$ref": "#/$defs/form", "description": "an NPC_ actor base in an enabled plugin" },
+        "as": { "$ref": "#/$defs/key", "not": { "const": "player" }, "description": "cast role and quest actor key for this reference" },
+        "at": { "$ref": "#/$defs/key", "default": "player", "description": "player, a quest actor key or an earlier summon in the same list" },
+        "fx": { "enum": ["conjure", "none"], "default": "conjure" },
+        "dismiss": { "enum": ["end", "never"], "default": "end" }
+      }
+    },
+    "summon": {
+      "oneOf": [{ "$ref": "#/$defs/summonActor" }, { "type": "array", "minItems": 1, "maxItems": 4, "items": { "$ref": "#/$defs/summonActor" } }],
+      "description": "API 4. Place one or more actors, each with a distinct as key."
+    },
     "objective": {
       "type": "object",
       "required": ["text"],
@@ -70,6 +86,7 @@
         "follow": { "type": "boolean", "default": true, "description": "Allow the Follow me choice for a Talk to start with a story. Set false for a fixed place." },
         "refuse": { "type": "string", "description": "what the actor says when the story can't play now" },
         "holdCast": { "type": "boolean", "default": false, "description": "hold the story's NPCs in place from the moment the start is chosen until OStim starts the scene (or the start fails): a vanilla package can't walk them away during the start" },
+        "summon": { "$ref": "#/$defs/summon", "description": "Place actors before checking the start's stories." },
         "cooldown": { "oneOf": [{ "const": "once" }, { "type": "number", "exclusiveMinimum": 0 }], "description": "after the story reaches its end: \"once\" (never again) or game hours until the start shows again (24: once a day). A float global per start in the plugin, compared with GameDaysPassed" },
         "when": {
           "type": "object",
@@ -133,13 +150,14 @@
               }
             },
             "turnBack": { "oneOf": [{ "$ref": "#/$defs/key" }, { "type": "array", "items": { "$ref": "#/$defs/key" } }], "description": "Then <npc> turns back" },
+            "summon": { "$ref": "#/$defs/summon", "description": "Place actors after completion, for a later story." },
             "affection": { "type": "object", "propertyNames": { "$ref": "#/$defs/key" }, "additionalProperties": { "$ref": "#/$defs/set" }, "description": "{ \"<actor>\": \"+1\" }: raise, lower (\"-1\") or set an actor's affection (0 to 100); the player gets a notice (\"Lydia liked that.\")" }
           }
         },
         "endings": {
           "type": "object",
           "description": "{ \"<end beat id>\": { the same fields as onEnd } }: more end effects when the story ends on that beat (they add to onEnd and win over it). E.g. \"original\": { \"quests\": { \"Their.esp|504852\": 50 } } hands over to the extended mod's own scene",
-          "additionalProperties": { "type": "object", "properties": { "resultFlags": { "$ref": "#/$defs/resultFlags" } } }
+          "additionalProperties": { "type": "object", "properties": { "resultFlags": { "$ref": "#/$defs/resultFlags" }, "summon": { "$ref": "#/$defs/summon" } } }
         },
         "fids": {
           "type": "object",

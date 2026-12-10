@@ -1,0 +1,12 @@
+{
+  "name": "Lydia and the atronach with the player",
+  "modpack": "Summon QA",
+  "length": 2,
+  "tags": ["idle", "intro", "creature", "atronachflame"],
+  "speeds": [{ "animation": "B_FlameA_B_FMDil2_S1" }],
+  "actors": [
+    { "type": "atronachflame", "animationIndex": 0, "noStrip": true },
+    { "intendedSex": "female", "animationIndex": 1, "noStrip": true },
+    { "intendedSex": "female", "animationIndex": 1, "offset": { "x": 128 }, "noStrip": true }
+  ]
+}

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- API 4 adds the `summon` quest effect. A start or story ending can place an actor by base form, with optional conjuration effects. Starts can use the placed actor in their cast. Temporary summons are dismissed after the story and cleaned up when loading an unfinished run.
+- Summons wait for 3D and AI before configuring the actor, and use the actor-value interface for the running Skyrim version.
+- Stage freshness checks support DLL build folders outside the checkout. Installing with `-Force` skips the stamp check.
+
 ## 0.13.0
 
 - Split into two repos: the mod is here, the Studio moved to

@@ -1,0 +1,98 @@
+{
+  "summonqa-lydia-watch": {
+    "title": "By the atronach's light",
+    "watch": true,
+    "trigger": "quest",
+    "pairing": [{ "type": "atronachflame" }, { "sex": "F" }],
+    "cast": { "lydia": { "id": "Skyrim.esm|0A2C8E" }, "flame": { "id": "Skyrim.esm|0204C0" } },
+    "setup": {
+      "furniture": false,
+      "undress": false,
+      "postDialogue": false,
+      "auto": false,
+      "positions": ["flame", "lydia"],
+      "duration": 1
+    },
+    "start": "light",
+    "beats": {
+      "light": {
+        "scene": "OCrAtronachFlameIdleFX",
+        "say": [
+          {
+            "who": "narrator",
+            "text": "From the trail, you watch Lydia shield her eyes from the glow.",
+            "id": "cffb84a9-4536-493d-ad68-95a37f03f01b"
+          }
+        ],
+        "choices": [
+          { "text": "Keep watching", "next": "end" },
+          { "text": "Step in", "next": "join" },
+          { "text": "Leave", "next": "leave" }
+        ]
+      },
+      "end": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": "Lydia takes one last look down the trail.",
+            "id": "89826919-13be-4baf-aea1-923da148d197"
+          }
+        ],
+        "end": true
+      },
+      "join": {
+        "say": [
+          {
+            "who": "lydia",
+            "text": "Come and see for yourself.",
+            "id": "8b4cdce6-6de9-4441-9115-47a04f7b9baa"
+          }
+        ],
+        "end": true,
+        "then": { "story": "summonqa-lydia-join", "join": true }
+      },
+      "leave": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": "You leave Lydia to finish looking.",
+            "id": "af031388-1450-4a09-a711-0a5977c0faf8"
+          }
+        ],
+        "end": true,
+        "leave": true
+      }
+    }
+  },
+  "summonqa-lydia-join": {
+    "title": "A clearer view",
+    "trigger": "quest",
+    "pairing": [{ "type": "atronachflame" }, { "sex": "F" }, { "sex": "F" }],
+    "cast": {
+      "lydia": { "id": "Skyrim.esm|0A2C8E" },
+      "flame": { "id": "Skyrim.esm|0204C0" },
+      "player": { "id": "player" }
+    },
+    "setup": {
+      "furniture": false,
+      "undress": false,
+      "postDialogue": false,
+      "auto": false,
+      "positions": ["flame", "lydia", "player"]
+    },
+    "start": "look",
+    "beats": {
+      "look": {
+        "scene": "SummonQAJoinIdle",
+        "say": [
+          {
+            "who": "lydia",
+            "text": "There's the path. Shall we go?",
+            "id": "14824550-a22a-42d5-ae89-ce90998d348c"
+          }
+        ],
+        "end": true
+      }
+    }
+  }
+}

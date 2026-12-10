@@ -29,6 +29,7 @@ namespace OSV
 		std::string RequiredFurniture(const std::string& a_id);
 		std::vector<std::string> Triggers(const json& a_script);   // default ["manual"]
 		bool        Bind(const json& a_script, const std::vector<RE::Actor*>& a_actors, std::map<std::string, RE::Actor*>& a_out);
+		std::vector<std::string> CastOrder(const std::string& a_id);
 
 		// Pairing versions (docs/versions.md): a story is its main script plus the scripts whose `versionOf` names it.
 		std::string Story(const std::string& a_id);                  // the main script's id of a version (a_id itself otherwise)

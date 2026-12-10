@@ -1,6 +1,7 @@
 // The flags and last choices saved with the game (SKSE co-save), with the run counter, Transform.cpp's record and
 // SceneWatch.cpp's watch poses.
 #include "ScriptsInternal.h"
+#include "Summon.h"
 
 namespace OSV::Scripts
 {
@@ -13,6 +14,7 @@ namespace OSV::Scripts
 		constexpr std::uint32_t kFlags = 'FLAG';
 		constexpr std::uint32_t kChoices = 'CHOI';
 		constexpr std::uint32_t kTransforms = 'TRNS';   // Transform.cpp: actors in another form
+		constexpr std::uint32_t kSummons = 'SUMN';
 		constexpr std::uint32_t kRunSequence = 'RUNS';
 		constexpr std::uint32_t kWatchPoses = 'WTCH';
 		constexpr std::uint32_t kVersion = 1;
@@ -20,6 +22,7 @@ namespace OSV::Scripts
 		void Save(SKSE::SerializationInterface* a_intfc)
 		{
 			Transform::Save(a_intfc, kTransforms, kVersion);
+			Summon::Save(a_intfc, kSummons);
 			Scene::SaveWatchPoses(a_intfc, kWatchPoses);
 			std::scoped_lock l(g_lock);
 			const auto lastRun = g_runSequence.Last();
@@ -62,6 +65,7 @@ namespace OSV::Scripts
 			};
 			std::uint32_t type = 0, version = 0, length = 0;
 			Transform::Revert();
+			Summon::Revert();
 			Scene::RevertWatchPoses();
 			while (a_intfc->GetNextRecordInfo(type, version, length)) {
 				if (type == kWatchPoses) {
@@ -77,6 +81,10 @@ namespace OSV::Scripts
 				}
 				if (type == kTransforms) {
 					Transform::Load(a_intfc);
+					continue;
+				}
+				if (type == kSummons) {
+					Summon::Load(a_intfc, version, length);
 					continue;
 				}
 				if (type != kFlags && type != kChoices) continue;   // a newer record this build doesn't know
@@ -106,6 +114,7 @@ namespace OSV::Scripts
 		void Revert(SKSE::SerializationInterface*)
 		{
 			Transform::Revert();
+			Summon::Revert();
 			Scene::RevertWatchPoses();
 			std::scoped_lock l(g_lock);
 			g_flags.clear();
