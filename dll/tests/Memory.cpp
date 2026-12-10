@@ -92,7 +92,25 @@ int main()
 		"Hadvar and Gerdur spent an intimate evening together at Hod and Gerdur's House.", "auto line, one NPC");
 	Expect(AutoLine("Hadvar", { "Gerdur", "Hod", "Frodnar" }, true, "night", "", "By the fire") ==
 		"Hadvar watched Gerdur, Hod and Frodnar share an intimate night (By the fire).", "auto line, watch story, no place");
+	Expect(AutoLine("Prisoner", { "Mirabelle Ervine", "Faralda" }, false, "evening", "Hall of the Elements", "") ==
+		"Prisoner, Mirabelle Ervine and Faralda spent an intimate evening together at Hall of the Elements.",
+		"auto line, three people: one list with the player first, not 'A and B and C'");
 	Expect(AutoLine("Hadvar", {}, false, "night", "x", "y").empty(), "no NPC, no line");
+
+	// a cast role's display name: English first like the memory, else the main language; none, empty or blank: ""
+	const auto cast = json::parse(R"({
+		"language": "ru",
+		"cast": {
+			"colette": { "id": "x", "name": { "ru": "Колетта", "en": "Colette" } },
+			"tolfdir": { "id": "y", "name": { "ru": "Толфдир" } },
+			"blank": { "id": "z", "name": "  " },
+			"plain": { "id": "w" }
+		}
+	})");
+	Expect(CastName(cast, "colette") == "Colette", "display name: English first");
+	Expect(CastName(cast, "tolfdir") == "Толфдир", "display name: the main language when no English");
+	Expect(CastName(cast, "blank").empty() && CastName(cast, "plain").empty() && CastName(cast, "nobody").empty(),
+		"no usable display name: the game name is kept");
 	Expect(std::string(TimeOfDay(23.5f)) == "night" && std::string(TimeOfDay(4.9f)) == "night" && std::string(TimeOfDay(18.f)) == "evening",
 		"time of day wraps past midnight");
 

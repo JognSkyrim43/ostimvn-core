@@ -51,6 +51,7 @@ My Lydia Story/                                 the MO2 mod
   is what the speaker tab and `{lydia}` show for that role. Without it they show the actor's name from the game
   (Lydia's own record name, in the game's language). Use it when the story calls a character something else
   ("Colette" for "Colette Marence") or when a translation needs its own spelling. Packs without it stay valid at API 3.
+  The SkyrimNet memory uses it too (English first, like the memory text), for `{lydia}`, `{partner}` and the auto summary.
 - A script whose cast doesn't fit the scene's actors doesn't play (`CheckScript` says `"cast"`).
 - The fields, the binding order and the id format: `ostimvn-studio/docs/reference.md` section 8.
 

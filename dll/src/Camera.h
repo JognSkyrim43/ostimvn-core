@@ -24,5 +24,9 @@ namespace OSV
 		void Init();                           // kDataLoaded: the ostim_furniturechanged sink
 		void Tick(std::uint32_t a_thread);     // each poll tick of the player's scene (game thread): read the camera
 		void SceneEnd();                       // the scene ended or a game loads
+		// the player's own story scene ended (not a watch): when a free camera is still on a moment later (OStim's end
+		// turns its own off; a camera mod's can stay, aimed at a wall while the page's last line lingers), turn it off
+		// so the player's normal camera is back. a_isStillIdle: no new scene meanwhile.
+		void AfterPlayerSceneEnd(std::function<bool()> a_isStillIdle);
 	}
 }

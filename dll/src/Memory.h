@@ -168,15 +168,34 @@ namespace OSV::Memory
 		return "night";
 	}
 
+	// A cast role's display name (cast.<role>.name, a text like a line's), English first like the memory itself; ""
+	// when the role has none, and the actor's game name is used.
+	inline std::string CastName(const json& a_script, const std::string& a_role)
+	{
+		if (!a_script.is_object()) return {};
+		const auto cast = a_script.find("cast");
+		if (cast == a_script.end() || !cast->is_object()) return {};
+		const auto role = cast->find(a_role);
+		if (role == cast->end() || !role->is_object()) return {};
+		const auto name = role->find("name");
+		if (name == role->end()) return {};
+		auto t = PickText(*name, a_script.value("language", std::string("en")));
+		const auto b = t.find_first_not_of(" \t");
+		return b == std::string::npos ? std::string() : t.substr(b, t.find_last_not_of(" \t") - b + 1);
+	}
+
 	// The line sent when a completed story has no memory of its own (the MCM's "auto summary"):
 	//   "Hadvar and Gerdur spent an intimate evening together at Riverwood (A walk by the river)."
+	//   "Hadvar, Gerdur and Hod spent an intimate evening together ..." (the player is the first name of the list)
 	//   watch story: "Hadvar watched Gerdur and Hod share an intimate evening at Riverwood (By the fire)."
 	inline std::string AutoLine(const std::string& a_player, const std::vector<std::string>& a_npcs, bool a_watch,
 		const char* a_timeOfDay, const std::string& a_place, const std::string& a_title)
 	{
 		if (a_npcs.empty()) return {};
+		std::vector<std::string> all{ a_player };
+		all.insert(all.end(), a_npcs.begin(), a_npcs.end());
 		std::string out = a_watch ? a_player + " watched " + JoinNames(a_npcs) + " share an intimate " + a_timeOfDay
-		                          : a_player + " and " + JoinNames(a_npcs) + " spent an intimate " + a_timeOfDay + " together";
+		                          : JoinNames(all) + " spent an intimate " + a_timeOfDay + " together";
 		if (!a_place.empty()) out += " at " + a_place;
 		if (!a_title.empty()) out += " (" + a_title + ")";
 		return out + ".";
