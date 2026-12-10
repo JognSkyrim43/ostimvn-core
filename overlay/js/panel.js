@@ -49,10 +49,13 @@
     el.slower.disabled = P.locked || sp <= 0;
     el.faster.disabled = P.locked || sp >= max;
 
-    el.actors.innerHTML = (st.actors || []).map((a) =>
-      `<div class="meter${a.player ? " me" : ""}"><div class="nm"><span>${esc(a.name || (a.player ? "You" : "Partner"))}</span>` +
+    let partnerNo = 0;   // a partner tab shows the cast role's name (cast.<role>.name) when the story gives one; the player keeps the game name
+    el.actors.innerHTML = (st.actors || []).map((a) => {
+      const shown = a.player ? a.name : (window.VN && VN.tabName ? VN.tabName(a, ++partnerNo) : a.name);
+      return `<div class="meter${a.player ? " me" : ""}"><div class="nm"><span>${esc(shown || (a.player ? "You" : "Partner"))}</span>` +
       `${a.climaxes ? `<span class="n">${a.climaxes | 0}</span>` : ""}</div>` +
-      `<span class="bar"><i style="width:${Math.max(0, Math.min(100, a.excitement | 0))}%"></i></span></div>`).join("");
+      `<span class="bar"><i style="width:${Math.max(0, Math.min(100, a.excitement | 0))}%"></i></span></div>`;
+    }).join("");
 
     renderChoices();
     note(st);
