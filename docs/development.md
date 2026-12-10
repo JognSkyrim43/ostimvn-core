@@ -93,6 +93,7 @@ dll\build.cmd                       # -> <buildOut>\OStimVN.dll (default out\bui
 powershell -File tools\build.ps1    # the same; output in out\build.log, ends with BUILD OK / BUILD FAILED (exit 0 / 1)
 powershell -File tools\stage.ps1    # -> stage\ (mod folder layout)
 powershell -File tools\install.ps1  # -> <MO2 instance>\mods\<installMod> (default "OStim VN")
+# install refuses a stale stage (sources or DLL changed since stage.ps1): re-run stage.ps1, or pass -Force
 python tools\check-scene-assets.py --generate data\OStimVN\scene-assets.json   # the scene asset index (git-ignored; reads your MO2 profile with houseCARL); release.ps1 needs it
 powershell -File tools\release.ps1  # -> release\ (the player archive, the Studio app and tools archives, the Jenassa example archive, SHA256SUMS.txt)
 ```

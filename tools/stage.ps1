@@ -20,6 +20,7 @@ param(
 )
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "config.ps1"); $cfg = Get-OsvConfig
+. (Join-Path $PSScriptRoot "lib\stage-stamp.ps1")
 if (-not $BuildDir) { $BuildDir = $cfg.buildOut }
 $root = $cfg.root
 $version = (Get-Content -Raw $cfg.versionFile).Trim()
@@ -118,4 +119,6 @@ $dirty = if (cmd /c "git -C `"$root`" status --porcelain 2>nul") { "+dirty" } el
 $build = [ordered]@{ version = $version; git = "$sha$dirty" }
 if (-not $Release) { $build.staged = (Get-Date -Format "yyyy-MM-dd HH:mm") }   # a release stays byte-identical per commit
 $build | ConvertTo-Json | Set-Content -Encoding utf8 (Join-Path $view "build.json")
+# tools\install.ps1 refuses a stage whose inputs have changed since (overlay, data, packs, papyrus, the DLL)
+[IO.File]::WriteAllText((Join-Path $Out ".stage-stamp"), ((Get-OsvStageStamp $root $dll) + $(if ($Release) { " release" } else { "" })))
 Write-Host "STAGED $Out (version $version, git $sha$dirty$(if ($Release) { ', release' }))"

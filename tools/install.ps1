@@ -2,10 +2,13 @@
 # config: env vars or local.config.json, see tools\config.ps1). The folder is ours: its SKSE, Magelight, OStimVN, Scripts, MCM, Source and Interface folders and OStimVN.esp
 # are replaced. Enabling it in the profile is a separate step
 # (modlist.txt, MO2 closed, backup first; see the workspace CLAUDE.md).
-# usage: tools\install.ps1 [-Stage <folder>] [-ModDir <folder>]
+# Refuses a stale stage (overlay, data, packs, Papyrus or the DLL changed since tools\stage.ps1 ran), because it would
+# install old files and still say INSTALLED. -Force skips that check.
+# usage: tools\install.ps1 [-Stage <folder>] [-ModDir <folder>] [-Force]
 param(
 	[string]$Stage = (Join-Path $PSScriptRoot "..\stage"),
-	[string]$ModDir = ""
+	[string]$ModDir = "",
+	[switch]$Force
 )
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "config.ps1"); $cfg = Get-OsvConfig
@@ -14,6 +17,13 @@ if (-not $ModDir) {
 	$ModDir = Join-Path $cfg.mods $cfg.installMod
 }
 if (-not (Test-Path (Join-Path $Stage "SKSE\Plugins\OStimVN.dll"))) { throw "nothing staged in $Stage (run tools\stage.ps1)" }
+. (Join-Path $PSScriptRoot "lib\stage-stamp.ps1")
+$stampFile = Join-Path $Stage ".stage-stamp"
+$staged = if (Test-Path $stampFile) { [IO.File]::ReadAllText($stampFile).Trim() } else { "" }
+$now = Get-OsvStageStamp $cfg.root (Join-Path $cfg.buildOut "OStimVN.dll")
+if (-not $Force -and $staged -ne $now -and $staged -ne "$now release") {
+	throw "the stage is stale (overlay, data, packs, Papyrus or the DLL changed since it was staged, or it has no stamp): run tools\stage.ps1 first, or pass -Force"
+}
 if (Get-Process SkyrimSE -ErrorAction SilentlyContinue) { throw "Skyrim is running: OStimVN.dll is in use" }
 
 New-Item -ItemType Directory -Force $ModDir | Out-Null
