@@ -2,7 +2,7 @@
    Any text in a script pack and data/lines.js (a line's `text`, a choice's `text`, a script's `title`) is either a
    plain string or a map of language code -> text: { en: "Come here.", ru: "Иди сюда." }. A pack has one main language
    (pack.json "language", default English; the DLL puts it on each of the pack's scripts as `language`): a plain string
-   is in it, and every text has it. data/lines.js is English.
+   is in it, and every text has it. data/lines.js has English and Russian.
    Which language shows: the player's pick in Settings, or "auto": the game's language (the DLL reports Skyrim's
    sLanguage), else the browser's, else English. A text without that language falls back to its pack's main language,
    then English, then the first language it has; each miss is logged once, so a translator can find the gaps in

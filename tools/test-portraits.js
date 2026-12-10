@@ -354,6 +354,19 @@ test("a cast role's name shows in the speaker tab and {role} in the language in 
   assert.equal(elements.vnName.textContent, "Colette Marence");
 });
 
+test("the actor tabs show a cast role's name in the language in use; the player and roles without a name keep the game's name", () => {
+  const { ctx, VN } = overlay();
+  ctx.I18n.text = (t) => (t && typeof t === "object" ? (t.ru != null ? t.ru : t.en) : t);
+  const [hero, colette, aela] = [{ player: true, name: "Prisoner" }, { id: "colette", name: "Colette Marence" }, { id: "aela", name: "Aela the Huntress" }];
+  VN.setCast({ actors: [hero, colette, aela] });
+  assert.equal(VN.tabName(colette, 1), "Colette Marence");   // no script playing
+  VN.setRoles({ colette: "partner", aela: "partner2" }, { colette: { name: { en: "Colette", ru: "Колетта" } } });
+  assert.equal(VN.tabName(colette, 1), "Колетта");
+  assert.equal(VN.tabName(aela, 2), "Aela the Huntress");
+  VN.setRoles({});   // the script ended
+  assert.equal(VN.tabName(colette, 1), "Colette Marence");
+});
+
 test("Director Back restores both portrait fields across beats and scene moves", () => {
   const { ctx, actors, image, next, back } = overlay();
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../overlay/js/director.js"), "utf8"), ctx);

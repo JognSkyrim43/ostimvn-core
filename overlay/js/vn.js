@@ -50,6 +50,12 @@
       if (n != null && key !== "player") names[key] = n;
     }
     render();
+    if (window.Panel && Panel.st) Panel.render(Panel.st);   // the actor tabs show the same names
+  };
+  /** the actor tab's name for the n-th non-player actor (1, 2...): the cast name in the language in use, else the game's name */
+  VN.tabName = function (a, n) {
+    const own = names[n > 1 ? "partner" + n : "partner"];
+    return (own != null && I18n.text(own).trim()) || (a && a.name) || "";
   };
   /** partner number n (1, 2...): its display name, else the actor's name from the game */
   function partnerName(n) {
