@@ -175,11 +175,17 @@ namespace OSV::Scripts::detail
 			if (a_sc.contains("sets") && !a_sc["sets"].is_object()) return "sets is not an object";
 			if (a_sc.contains("watch") && !a_sc["watch"].is_boolean()) return "watch is not true / false";
 			if (a_sc.contains("cast")) {
-				if (!a_sc["cast"].is_object()) return "cast is not an object { role: { id, optional } }";
+				if (!a_sc["cast"].is_object()) return "cast is not an object { role: { id, optional, name } }";
 				for (const auto& [r, c] : a_sc["cast"].items()) {
 					if (!c.is_object()) return "cast." + r + " is not an object";
 					if (c.contains("id") && !c["id"].is_string()) return "cast." + r + ".id is not a string";
 					if (c.contains("optional") && !c["optional"].is_boolean()) return "cast." + r + ".optional is not true / false";
+					// the speaker tab's name (a text like a line's: a string in the pack's language or { language: text })
+					if (c.contains("name")) {
+						const auto& n = c["name"];
+						if (!(n.is_string() || (n.is_object() && !n.empty() && std::ranges::all_of(n, [](const json& t) { return t.is_string(); }))))
+							return "cast." + r + ".name is not a text (a string or { \"en\": ..., \"ru\": ... })";
+					}
 				}
 			}
 			if (a_sc.contains("requires")) if (auto why = BadRequirements(a_sc["requires"]); !why.empty()) return why;

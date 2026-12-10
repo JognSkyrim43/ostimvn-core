@@ -60,7 +60,7 @@ The overlay shows no story for that moment, then the next one's title. Details: 
 
 ### Languages
 
-Only the dialogue is translated (lines, choices, script titles). The page's own controls stay English.
+Only the dialogue is translated (lines, choices, script titles, cast role names). The page's own controls stay English.
 A script pack has one main language (`pack.json` `"language"`, default English; the DLL puts it on each script as
 `language`). Any `text` (a line, a choice) and a script's `title` is either a string in the main language or a map of
 language codes with the main language in it (`ostimvn-studio/docs/reference.md` section 12):
@@ -80,6 +80,8 @@ language codes with the main language in it (`ostimvn-studio/docs/reference.md` 
   The overlay saves additional language codes supplied by story packs. Choose a language in the MCM to replace an
   overlay-only choice with one of the MCM languages.
 - `{partners}` joins names with that language's "and" (`overlay/js/i18n.js`, `WORDS`).
+- **Names:** a cast role's `name` (a text) is the speaker tab and the `{role}` / `{partner}` name of the actor bound
+  to that role, in the language in use with the usual fallback. A role without a `name` shows the actor's game name.
 - `osvdev-basic` is in English, Russian, German, French, Spanish, Polish and Chinese, and serves as the example. The
   translations are machine-quality: a native speaker should review them.
 

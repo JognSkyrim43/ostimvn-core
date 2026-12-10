@@ -129,7 +129,7 @@
     if (!D.script) { if (D.name) log("unknown script '" + D.name + "'", "error"); D.name = ""; return false; }
     D.lastScript = D.name;
     roles = bindCast(D.script.cast, st && st.actors, st && st.script === D.name ? st.roles : null);   // the DLL's binding is the bound script's
-    if (window.VN && VN.setRoles) VN.setRoles(roles);
+    if (window.VN && VN.setRoles) VN.setRoles(roles, D.script.cast);
     replaying = !!(st && st.replaying);
     D.active = true; D.auto = !!opts.auto; D.visited = 0;
     if (VN.refreshStage) VN.refreshStage();

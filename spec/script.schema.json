@@ -242,7 +242,7 @@
           "propertyNames": { "pattern": "^[a-z][a-z0-9_-]*$" },
           "additionalProperties": {
             "type": "object",
-            "properties": { "id": { "$ref": "#/$defs/characterId" }, "optional": { "type": "boolean" } },
+            "properties": { "id": { "$ref": "#/$defs/characterId" }, "optional": { "type": "boolean" }, "name": { "$ref": "#/$defs/text", "description": "the name the speaker tab shows for this role, translated like other texts; without it (or without text in any language) the tab shows the game's name of the actor" } },
             "additionalProperties": false
           }
         },
