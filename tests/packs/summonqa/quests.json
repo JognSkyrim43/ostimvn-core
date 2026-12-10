@@ -1,0 +1,130 @@
+{
+  "plugin": "OSVDev_Summon.esp",
+  "npcs": {
+    "lydia": {
+      "id": "Skyrim.esm|0A2C8E",
+      "name": "Lydia",
+      "ref": "Skyrim.esm|0A2C94",
+      "female": true,
+      "unique": true
+    }
+  },
+  "quests": {
+    "summon": {
+      "title": "Summon QA",
+      "type": "side",
+      "startsWithGame": true,
+      "stages": [
+        {
+          "stage": 10,
+          "journal": "",
+          "objectives": []
+        }
+      ],
+      "starts": [
+        {
+          "id": "flame",
+          "npc": "lydia",
+          "spell": "VN Summon Flame",
+          "story": "summonqa-flame",
+          "when": {},
+          "onEnd": {},
+          "summon": {
+            "base": "Skyrim.esm|0204C0",
+            "as": "flame"
+          },
+          "fids": {
+            "effect": "000802",
+            "spell": "000803"
+          }
+        },
+        {
+          "id": "troll",
+          "npc": "lydia",
+          "spell": "VN Summon Troll",
+          "story": "summonqa-troll",
+          "when": {},
+          "onEnd": {},
+          "summon": {
+            "base": "Skyrim.esm|023ABA",
+            "as": "troll",
+            "fx": "none"
+          },
+          "fids": {
+            "effect": "000804",
+            "spell": "000805"
+          }
+        },
+        {
+          "id": "wolf",
+          "npc": "lydia",
+          "spell": "VN Summon Werewolf",
+          "story": "summonqa-wolf",
+          "when": {},
+          "onEnd": {},
+          "summon": {
+            "base": "Skyrim.esm|023ABC",
+            "as": "wolf",
+            "at": "lydia"
+          },
+          "fids": {
+            "effect": "000806",
+            "spell": "000807"
+          }
+        },
+        {
+          "id": "end-summon",
+          "npc": "lydia",
+          "spell": "VN Summon Afterward",
+          "story": "summonqa-flame",
+          "when": {},
+          "onEnd": {
+            "summon": {
+              "base": "Skyrim.esm|0204C0",
+              "as": "ember",
+              "fx": "none",
+              "dismiss": "never"
+            }
+          },
+          "summon": {
+            "base": "Skyrim.esm|0204C0",
+            "as": "flame"
+          },
+          "fids": {
+            "effect": "000808",
+            "spell": "000809"
+          }
+        },
+        {
+          "id": "lydia-watch",
+          "npc": "lydia",
+          "say": "[VN] Could we light the trail?",
+          "reply": "Let's see what we can find.",
+          "story": "summonqa-lydia-watch",
+          "follow": false,
+          "when": {
+            "follower": true
+          },
+          "onEnd": {},
+          "summon": {
+            "base": "Skyrim.esm|0204C0",
+            "as": "flame",
+            "at": "lydia",
+            "dismiss": "end"
+          },
+          "fids": {
+            "topic": "00080A",
+            "info": "00080B",
+            "branch": "00080C"
+          }
+        }
+      ],
+      "fids": {
+        "quest": "000800",
+        "view": "000801"
+      },
+      "aliases": {}
+    }
+  },
+  "nextFormId": "00080D"
+}

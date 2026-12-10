@@ -105,3 +105,23 @@ inline maps. That is easier for translators who don't own the script, but harder
 **Q:** a line that changes the scene mid-beat (e.g. a speed change on one line), or keep "one beat = one scene"?
 **Q:** loops and returning to an earlier beat are allowed by the format (it is a graph); should Back then follow the
 path taken (today) or the graph?
+## Quest summon validation
+
+`quests.schema.json` defines `start.summon`, `onEnd.summon`, and `endings.<beat>.summon` for API 4. Validate each
+summon separately and point errors at its field, including the array index when present.
+
+| Check | Checker message |
+|---|---|
+| The resolved form is missing from the target load order | `Summon base {base} is missing. Enable its plugin or choose another actor base.` |
+| The form's record signature is anything other than NPC_ | `Summon base {base} must be an NPC_ actor base. Choose the base record for this actor.` |
+| The key is `player` or appears twice in one array | `Summon actor key {as} is reserved or already used in this list. Choose a unique actor key.` |
+| The anchor is neither `player`, a quest actor, nor a summon available earlier | `Summon anchor {at} is unavailable here. Choose the player, a quest actor, or an earlier summon.` |
+| A named cast role matching `as` names a different base | `Cast role {as} names {id}, but this effect summons {base}. Make the bases match or leave the role unnamed.` |
+| A story intended to use the summon has no compatible version or playable fallback | `No scene fits {as} ({type}) and the rest of this cast. Choose a compatible scene or add a fallback.` |
+
+For a start, simulate its successful summon batch in the same cast checks as ordinary starts. Prefer the
+summoned reference for its role or matching base. Use installed actor-type data and the full pairing, including
+sex and actor count, when checking animation availability. The trigger actor only participates when the story needs
+that actor. A story with a compatible fallback, including a supported solo fallback, can pass without a creature scene.
+For an end effect, validate any later story validated against that summon. A standalone summon used for world effects
+has no scene requirement. If a beat-specific end defines `summon`, it replaces the common `onEnd.summon` entirely.

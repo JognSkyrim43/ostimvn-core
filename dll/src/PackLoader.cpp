@@ -68,6 +68,14 @@ namespace OSV::Scripts
 		}
 	}
 
+	std::vector<std::string> CastOrder(const std::string& a_id)
+	{
+		const auto st = State();
+		const auto id = st->ids.Resolve(a_id);
+		const auto sc = st->all.find(id);
+		return sc == st->all.end() ? std::vector<std::string>{} : detail::CastIds(*st, id, *sc);
+	}
+
 	namespace
 	{
 		std::string AnimationPack(const std::string& a_scene, const json& a_requirements)

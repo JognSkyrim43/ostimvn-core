@@ -47,6 +47,7 @@ osv_test(scene-end osv-scene-end-test SceneEnd.cpp)
 osv_test(quest-event-queue osv-quest-event-queue-test QuestEventQueue.cpp)
 osv_test(form-ref osv-form-ref-test FormRef.cpp)
 osv_test(memory osv-memory-test Memory.cpp JSON UTF8)
+osv_test(summon-spec osv-summon-spec-test SummonSpec.cpp JSON)
 
 # The offline core harness (CoreCli.cpp): the DLL's own pack loading and `requires` gates (src/PackLoad.cpp,
 # src/Requires.cpp) on the fixtures in spec/fixtures/harness/, compared with the golden files there. The Studio's

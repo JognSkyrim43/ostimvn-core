@@ -138,7 +138,7 @@ ok("a quest records a selected version before cast, builder or opening preparati
   selected >= 0 && selected < remembered && remembered < startScript.indexOf("OrderActors(") &&
   remembered < startScript.indexOf("OThreadBuilder.Create(") && remembered < startScript.indexOf("StartSceneOf(") &&
   /SelectRunScript\(a_run\.c_str\(\), Scripts::CanonicalId\(a_version\.c_str\(\)\)\)/.test(read("dll/src/Papyrus.cpp")));
-const checks = quests.slice(quests.indexOf("*step = [t, step, launch, a_generation]"), quests.indexOf("const auto story = st.stories[t->next++]"));
+const checks = quests.slice(quests.indexOf("void TryNextStory("), quests.indexOf("if (t.versions.empty())"));
 // C++ regex -> harness: startflow queued-start-old-generation
 ok("queued dialogue and effect starts carry their original save generation",
   /Guard\(\*generation, \[start, h, generation = \*generation\]/.test(quests) &&
@@ -154,8 +154,8 @@ ok("INFO end queues the remaining effects without applying relative flags twice"
   /kTopicEnd[\s\S]*if \(flagsAtTopicBegin\) start\.onEnd\.erase\("flags"\)[\s\S]*AddTask\(g_events\.Guard\(\*generation,[\s\S]*OnStart\(start, h\.get\(\)\.get\(\), generation\)/.test(topic));
 // C++ regex -> harness: startflow preflight-old-generation
 ok("preflight validates that generation before opening a menu or allocating a run",
-  /g_events\.Accept\(a_generation\)[\s\S]*ShowMenu\([^;]*a_generation\)[\s\S]*PlayOrOfferFollow\([^;]*a_generation, launch\)/.test(checks) &&
-  /g_events\.Accept\(g_menu->generation\)/.test(quests) && /PlayOrOfferFollow\([^;]*m\.generation, launch\)/.test(quests));
+  /g_events\.Accept\(t\.generation\)[\s\S]*ShowMenu\([^;]*t\.generation[\s\S]*PlayOption\([^;]*t\.generation/.test(checks) &&
+  /g_events\.Accept\(g_menu->generation\)/.test(quests) && /PlayOption\([^;]*m\.generation, launch/.test(quests));
 const meetingCast = quests.slice(quests.indexOf(" MeetingActors(const Meeting&"), quests.indexOf("void BeginFollowing("));
 const locationChoice = quests.slice(quests.indexOf("void ShowWhere()"), quests.indexOf("void PlayOrOfferFollow("));
 const placeChoice = quests.slice(quests.indexOf("void TryPlace()"), quests.indexOf("void CheckFollowing()"));

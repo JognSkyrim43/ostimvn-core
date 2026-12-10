@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- API 4 adds the `summon` quest effect. A start or story ending can place an actor by base form, with optional conjuration effects. Starts can use the placed actor in their cast. Temporary summons are dismissed after the story and cleaned up when loading an unfinished run.
+
 ## 0.13.0
 
 - Split into two repos: the mod is here, the Studio moved to

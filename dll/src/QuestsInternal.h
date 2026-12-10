@@ -45,6 +45,7 @@
 #include "Scripts.h"
 #include "Quests.h"
 #include "Transform.h"
+#include "Summon.h"
 #include "Characters.h"
 #include "IdIndex.h"
 #include "OverlayLanguage.h"
@@ -103,6 +104,7 @@ namespace OSV::Quests
 			RE::FormID  spell = 0;            // the SPEL whose effect it is (its conditions are checked when it lands)
 			json        flags = json::object();   // when.flags: { key: comparison }
 			json        when = json::object();    // the whole when (OSVCall setup reads the gate from it)
+			std::optional<json> summon;
 			json        onEnd = json::object();
 			json        endings = json::object();   // { "<end beat>": onEnd fields }: added when the story ends there
 			IdIndex     endingIds;

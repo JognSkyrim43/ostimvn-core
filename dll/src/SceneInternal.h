@@ -186,7 +186,7 @@ namespace OSV::Scene
 		};
 		std::string MissingPropPlugin(const std::string& a_scene);
 		void Decide(std::uint32_t a_id, bool a_metaOk, const std::vector<std::string>& a_meta, std::string a_watchScene = {});
-		void FinishStory(const std::string& a_script, std::uint64_t a_epoch, const std::string& a_beat, bool a_completed, bool a_failed = false);
+		void FinishStory(const std::string& a_script, std::uint64_t a_epoch, const std::string& a_beat, bool a_completed, bool a_failed = false, bool a_joining = false);
 		void ClearWatch();
 		void Notify(const std::string& a_text);
 		void TeardownWatch(const char* a_why, bool a_completed, bool a_release, bool a_linger = true);

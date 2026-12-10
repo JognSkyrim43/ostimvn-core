@@ -1,0 +1,20 @@
+{
+  "name": "Summon QA",
+  "api": 4,
+  "requires": [
+    {
+      "name": "OCreatures",
+      "detect": {
+        "scene": "OCr"
+      },
+      "for": "Creature idle scenes"
+    },
+    {
+      "name": "OCreatures - Billyy (fork)",
+      "detect": {
+        "plugin": "SLALAnimObjBillyy.esp"
+      },
+      "for": "Creature idle scene assets"
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 // OSV::Scene: watch stories (docs/api.md section 12): an NPC-only thread the player watches, leaves or joins, and
 // the actors' poses saved with the game.
 #include "SceneInternal.h"
+#include "Summon.h"
 
 namespace OSV::Scene
 {
@@ -131,6 +132,7 @@ namespace OSV::Scene
 			if (!g_join.on || g_join.run != a_run) return;
 			const auto epoch = g_join.epoch;
 			g_join = {};
+			Summon::FinishJoined(a_run, false);
 			ClearPendingScript(a_run);
 			logger::warn("join: {}", a_reason);
 			if (g_epoch.load() != epoch) return;
@@ -325,7 +327,8 @@ namespace OSV::Scene
 			logger::info("join: thread {} migrates with the player ({} actors) -> {}", thread, a_ids.size(), a_pick.id);
 			// the old watch thread ends on its own: its events are ignored from here; the page shows the story that ended
 			const auto closingEpoch = g_epoch.load();
-			if (const auto script = g_storyLifetime.EndFromThread(closingEpoch); !script.empty()) FinishStory(script, closingEpoch, a_beat, true);
+			if (const auto script = g_storyLifetime.EndFromThread(closingEpoch); !script.empty())
+				FinishStory(script, closingEpoch, a_beat, true, false, true);
 			ClearWatch();
 			std::thread([run]() {
 				std::this_thread::sleep_for(std::chrono::seconds(15));
@@ -495,7 +498,7 @@ namespace OSV::Scene
 			if (g_startSeq != seq) return;
 			for (const auto& pose : poses) {
 				const auto actor = RE::TESForm::LookupByID<RE::Actor>(pose.actor);
-				if (!actor || actor->IsPlayerRef() || actor->IsDead() || CellId(actor) != pose.cell || InAnyThread(actor) ||
+				if (!actor || actor->IsPlayerRef() || actor->IsDead() || actor->IsDisabled() || CellId(actor) != pose.cell || InAnyThread(actor) ||
 					actor->GetPosition().GetDistance(pose.inScene) > 32.0f) continue;
 				actor->SetPosition(pose.before, true);
 				actor->SetAngle(pose.angle);

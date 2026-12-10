@@ -166,6 +166,7 @@ add_commonlibsse_plugin(${PROJECT_NAME}
 		src/QuestStarts.cpp
 		src/QuestState.cpp
 		src/Transform.cpp
+		src/Summon.cpp
 		src/Scenes.cpp
 		src/Papyrus.cpp
 		src/Mcm.cpp

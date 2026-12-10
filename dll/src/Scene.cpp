@@ -8,6 +8,7 @@
 // The rest of OSV::Scene: SceneActors.cpp (clothes, actor ops, slot sex), SceneNavigate.cpp (jumps, prop fallbacks,
 // replay), SceneStart.cpp (start requests, Play, Chain) and SceneWatch.cpp (watch stories); SceneInternal.h.
 #include "SceneInternal.h"
+#include "Summon.h"
 
 namespace OSV::Scene
 {
@@ -364,6 +365,7 @@ namespace OSV::Scene
 			// worldspace) or without 3D means the start crossed a door or a load: the scene would play in a void. Stop it.
 			if (apiStart && !watch) {
 				if (const auto away = CastAway(actors); !away.empty()) {
+					if (joinStart) Summon::FinishJoined(request, false);
 					logger::warn("scene start (thread {}): {} is not with the player (cell, worldspace or 3D); the scene is stopped", a_id, away);
 					ReportFailedStart(script, request, questRun);
 					SelectStory({});
@@ -423,6 +425,10 @@ namespace OSV::Scene
 			}
 			if (!g_script.empty() && !questRun.empty() && Quests::BindRun(questRun, epoch, g_script, ActorHandles(actors)))
 				g_scriptRun = questRun;
+			if (joinStart) {
+				if (g_script.empty()) Summon::FinishJoined(request, false);
+				else Summon::BindJoined(request, g_scriptRun);
+			}
 			if (g_script.empty() && g_thread && !retiredRequest && !watch && !joinStart) {
 				const auto pick = Scripts::AutoFor(sceneNow, actors);
 				SelectStory(pick.id);
@@ -471,7 +477,7 @@ namespace OSV::Scene
 			}
 		}
 
-		void FinishStory(const std::string& a_script, std::uint64_t a_epoch, const std::string& a_beat, bool a_completed, bool a_failed)
+		void FinishStory(const std::string& a_script, std::uint64_t a_epoch, const std::string& a_beat, bool a_completed, bool a_failed, bool a_joining)
 		{
 			Bystanders::Release();
 			const auto run = std::exchange(g_playingRun, {});
@@ -488,7 +494,8 @@ namespace OSV::Scene
 			Quests::ReleaseStoryEscort(cast);
 			if (g_scriptRun == run) g_scriptRun.clear();
 			Scripts::SendRunEnd(a_script, run, a_completed ? 1.0f : 0.0f);
-			Quests::EndRun(a_epoch, run, a_script, a_beat, a_completed);
+			Quests::EndRun(a_epoch, run, a_script, a_beat, a_completed, a_joining);
+			if (!a_joining) Summon::FinishJoined(run, a_completed);
 		}
 	}
 
@@ -507,6 +514,7 @@ namespace OSV::Scene
 				FinishStory(script, closingEpoch, {}, false);
 			// A quest can own this scene even if the page never started its story.
 			Quests::AbortBoundRun(closingEpoch);
+			Summon::FinishJoined(g_scriptRun, false);
 			++g_epoch;
 			Camera::SceneEnd();
 			if (!g_watch) {

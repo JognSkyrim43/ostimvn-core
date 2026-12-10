@@ -1,0 +1,112 @@
+{
+  "summonqa-flame": {
+    "title": "Summon Flame",
+    "pairing": [
+      {
+        "type": "atronachflame",
+        "sex": "M"
+      },
+      {
+        "sex": "F"
+      }
+    ],
+    "trigger": "quest",
+    "start": "start",
+    "beats": {
+      "start": {
+        "scene": "OCrAtronachFlameIdleFX",
+        "say": [
+          {
+            "who": "narrator",
+            "text": "A warm glow spreads across the stones.",
+            "id": "798d8355-5268-4039-96f8-082fe1c167f6"
+          }
+        ],
+        "end": true
+      }
+    },
+    "cast": {
+      "flame": {
+        "id": "Skyrim.esm|0204C0"
+      }
+    },
+    "setup": {
+      "furniture": false,
+      "undress": false,
+      "auto": false,
+      "postDialogue": false
+    }
+  },
+  "summonqa-troll": {
+    "title": "Summon Troll",
+    "pairing": [
+      {
+        "type": "troll",
+        "sex": "M"
+      },
+      {
+        "sex": "F"
+      }
+    ],
+    "trigger": "quest",
+    "start": "start",
+    "beats": {
+      "start": {
+        "scene": "OCrTrollIdleFC",
+        "say": [
+          {
+            "who": "narrator",
+            "text": "The troll sniffs the air and lowers its shoulders.",
+            "id": "09ce2f9d-511a-45a8-802f-455bca6cce3d"
+          }
+        ],
+        "end": true
+      }
+    },
+    "cast": {
+      "troll": {}
+    },
+    "setup": {
+      "furniture": false,
+      "undress": false,
+      "auto": false,
+      "postDialogue": false
+    }
+  },
+  "summonqa-wolf": {
+    "title": "Summon Werewolf",
+    "pairing": [
+      {
+        "type": "werewolf",
+        "sex": "M"
+      },
+      {
+        "sex": "F"
+      }
+    ],
+    "trigger": "quest",
+    "start": "start",
+    "beats": {
+      "start": {
+        "scene": "OCrWerewolfIdleFC",
+        "say": [
+          {
+            "who": "narrator",
+            "text": "The werewolf stops at the edge of the lantern light.",
+            "id": "a8734f14-6e3b-4d49-ac6e-31df6bca7086"
+          }
+        ],
+        "end": true
+      }
+    },
+    "cast": {
+      "wolf": {}
+    },
+    "setup": {
+      "furniture": false,
+      "undress": false,
+      "auto": false,
+      "postDialogue": false
+    }
+  }
+}

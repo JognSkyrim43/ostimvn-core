@@ -215,7 +215,7 @@
     "W scripts: pack b-later: pack.json \"language\" \"english\" is not a two-letter code; English is used",
     "W scripts: pack b-later: pack.json \"api\" \"3\" is not a whole number >= 1; ignored",
     "W scripts: 'dup-story' in pack b-later replaces the one in pack a-base",
-    "W scripts: pack c-newer needs API 99, this OStim VN has API 3: the pack is left out (update OStim VN)",
+    "W scripts: pack c-newer needs API 99, this OStim VN has API 4: the pack is left out (update OStim VN)",
     "W scripts: pack d-broken: pack.json does not load (parse error in pack.json); the pack loads anyway",
     "E scripts: <root>/d-broken/b-bad.json does not load: parse error in <root>/d-broken/b-bad.json",
     "E scripts: 'bad-pairing' (pack a-base): pairing \"XY\" is not 1 to 8 M, F and * letters (\"MF\", \"FF\", \"F*\"): the script is off",
@@ -229,7 +229,7 @@
     "E scripts: 'bad-watch' (pack a-base): watch is not true / false: the script is off",
     "E scripts: 'no-beats' (pack a-base): beats is not an object { beat id: beat }: the script is off",
     "W scripts: story 'tavern-chat': 'tavern-chat-mf' and 'tavern-chat-fm' have the same pairing FM (in any order); the first one always wins",
-    "I scripts: 22 scripts (14 stories, 4 versions) from 4 files in 4 packs (API 3, 1 left out: need a newer API)"
+    "I scripts: 22 scripts (14 stories, 4 versions) from 4 files in 4 packs (API 4, 1 left out: need a newer API)"
   ],
   "newerApi": [
     "c-newer"

@@ -225,6 +225,7 @@ namespace OSV::Quests
 							if (!sd.cooldown) logger::warn("quests: pack {}: start '{}' has a cooldown but its global is not in {} (export the plugin again)", pack, sd.id, plugin);
 						}
 					}
+					if (st.contains("summon")) sd.summon = st["summon"];
 					sd.onEnd = st.value("onEnd", json::object());
 					if (st.contains("endings") && st["endings"].is_object()) {
 						sd.endings = st["endings"];
