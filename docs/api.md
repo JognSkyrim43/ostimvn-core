@@ -38,7 +38,7 @@ My Lydia Story/                                 the MO2 mod
 
 ```json
 "cast": {
-  "lydia": { "id": "Skyrim.esm|0A2C8E" },
+  "lydia": { "id": "Skyrim.esm|0A2C8E", "name": { "en": "Lydia", "ru": "Лидия" } },
   "aela":  { "id": "Skyrim.esm|01A696", "optional": true },
   "guest": { }
 }
@@ -47,6 +47,10 @@ My Lydia Story/                                 the MO2 mod
 - A role with an `id` is that character (the id the Characters page shows). A role without one is any other actor.
 - `who: "lydia"` and `{lydia}` in text resolve by role, wherever OStim put her. `player`, `partner`, `partner2`… and
   `narrator` keep working.
+- A role's `name` (optional, a text: a string in the pack's main language or a language map, translated like lines)
+  is what the speaker tab and `{lydia}` show for that role. Without it they show the actor's name from the game
+  (Lydia's own record name, in the game's language). Use it when the story calls a character something else
+  ("Colette" for "Colette Marence") or when a translation needs its own spelling. Packs without it stay valid at API 3.
 - A script whose cast doesn't fit the scene's actors doesn't play (`CheckScript` says `"cast"`).
 - The fields, the binding order and the id format: `ostimvn-studio/docs/reference.md` section 8.
 

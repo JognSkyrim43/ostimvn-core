@@ -17,6 +17,11 @@
       "middle",
       "after"
     ],
+    "bad-cast-name": [
+      "start",
+      "middle",
+      "after"
+    ],
     "bad-hour": [
       "start",
       "middle",
@@ -60,6 +65,11 @@
       "middle",
       "after"
     ],
+    "named-cast": [
+      "start",
+      "middle",
+      "after"
+    ],
     "no-beats": [],
     "other-main": [
       "start",
@@ -96,6 +106,11 @@
       "middle",
       "after"
     ],
+    "unnamed-cast": [
+      "start",
+      "middle",
+      "after"
+    ],
     "version-of-version": [
       "start",
       "middle",
@@ -104,6 +119,9 @@
   },
   "castOrder": {
     "Case-Twin": [],
+    "bad-cast-name": [
+      "keeper"
+    ],
     "bad-hour": [],
     "bad-line-furniture": [],
     "bad-pairing": [],
@@ -113,6 +131,10 @@
     "cross-pack": [],
     "dup-story": [],
     "missing-main": [],
+    "named-cast": [
+      "keeper",
+      "guest"
+    ],
     "no-beats": [],
     "other-main": [],
     "self-version": [],
@@ -135,11 +157,17 @@
     "tavern-chat-mm": [
       "bard"
     ],
+    "unnamed-cast": [
+      "keeper"
+    ],
     "version-of-version": []
   },
   "groups": {
     "Case-Twin": [
       "Case-Twin"
+    ],
+    "bad-cast-name": [
+      "bad-cast-name"
     ],
     "bad-hour": [
       "bad-hour"
@@ -162,6 +190,9 @@
     "dup-story": [
       "dup-story"
     ],
+    "named-cast": [
+      "named-cast"
+    ],
     "no-beats": [
       "no-beats"
     ],
@@ -174,6 +205,9 @@
       "tavern-chat-mm",
       "tavern-chat-mf",
       "tavern-chat-fm"
+    ],
+    "unnamed-cast": [
+      "unnamed-cast"
     ]
   },
   "log": [
@@ -189,12 +223,13 @@
     "E scripts: 'missing-main' (pack a-base): versionOf 'no-such-story' names no script: the version is off",
     "E scripts: 'self-version' (pack a-base): versionOf 'self-version' names itself: the version is off",
     "E scripts: 'version-of-version' (pack a-base): versionOf 'tavern-chat-ff' names a version, not a main script: the version is off",
+    "E scripts: 'bad-cast-name' (pack e-cast-names): cast.keeper.name is not a text (a string or { \"en\": ..., \"ru\": ... }): the script is off",
     "E scripts: 'bad-hour' (pack a-base): requires.hour is not [from, to]: the script is off",
     "E scripts: 'bad-line-furniture' (pack a-base): beat start: say: requires.furniture only applies to story starts: the script is off",
     "E scripts: 'bad-watch' (pack a-base): watch is not true / false: the script is off",
     "E scripts: 'no-beats' (pack a-base): beats is not an object { beat id: beat }: the script is off",
     "W scripts: story 'tavern-chat': 'tavern-chat-mf' and 'tavern-chat-fm' have the same pairing FM (in any order); the first one always wins",
-    "I scripts: 19 scripts (11 stories, 4 versions) from 3 files in 3 packs (API 3, 1 left out: need a newer API)"
+    "I scripts: 22 scripts (14 stories, 4 versions) from 4 files in 4 packs (API 3, 1 left out: need a newer API)"
   ],
   "newerApi": [
     "c-newer"
@@ -203,6 +238,7 @@
     "future-story"
   ],
   "off": {
+    "bad-cast-name": "invalid",
     "bad-hour": "invalid",
     "bad-line-furniture": "invalid",
     "bad-pairing": "invalid",
@@ -277,6 +313,71 @@
       "title": {
         "en": "Case twin A"
       }
+    },
+    "bad-cast-name": {
+      "beats": {
+        "after": {
+          "end": true,
+          "say": [
+            {
+              "text": {
+                "en": "The evening goes on."
+              },
+              "who": "narrator"
+            }
+          ]
+        },
+        "middle": {
+          "choices": [
+            {
+              "next": "after",
+              "text": {
+                "en": "Yes"
+              }
+            },
+            {
+              "next": "after",
+              "text": {
+                "en": "No"
+              }
+            }
+          ],
+          "say": [
+            {
+              "text": {
+                "en": "Another cup?"
+              },
+              "who": "keeper"
+            }
+          ]
+        },
+        "start": {
+          "next": "middle",
+          "say": [
+            {
+              "text": {
+                "en": "Main: the keeper wipes the counter."
+              },
+              "who": "narrator"
+            }
+          ]
+        }
+      },
+      "cast": {
+        "keeper": {
+          "id": "Skyrim.esm|0A2C8E",
+          "name": 5
+        }
+      },
+      "language": "en",
+      "pack": "e-cast-names",
+      "portraitPacks": [],
+      "portraitStory": "Harness Cast Names",
+      "start": "start",
+      "title": {
+        "en": "Cast names"
+      },
+      "trigger": "manual"
     },
     "bad-hour": {
       "beats": {
@@ -789,6 +890,78 @@
       "portraitStory": "Harness Base",
       "start": "start",
       "versionOf": "no-such-story"
+    },
+    "named-cast": {
+      "beats": {
+        "after": {
+          "end": true,
+          "say": [
+            {
+              "text": {
+                "en": "The evening goes on."
+              },
+              "who": "narrator"
+            }
+          ]
+        },
+        "middle": {
+          "choices": [
+            {
+              "next": "after",
+              "text": {
+                "en": "Yes"
+              }
+            },
+            {
+              "next": "after",
+              "text": {
+                "en": "No"
+              }
+            }
+          ],
+          "say": [
+            {
+              "text": {
+                "en": "Another cup?"
+              },
+              "who": "keeper"
+            }
+          ]
+        },
+        "start": {
+          "next": "middle",
+          "say": [
+            {
+              "text": {
+                "en": "Main: the keeper wipes the counter."
+              },
+              "who": "narrator"
+            }
+          ]
+        }
+      },
+      "cast": {
+        "guest": {
+          "name": "Guest",
+          "optional": true
+        },
+        "keeper": {
+          "id": "Skyrim.esm|0A2C8E",
+          "name": {
+            "en": "Keeper",
+            "ru": "Хозяйка"
+          }
+        }
+      },
+      "language": "en",
+      "pack": "e-cast-names",
+      "portraitPacks": [],
+      "portraitStory": "Harness Cast Names",
+      "start": "start",
+      "title": {
+        "en": "Cast names"
+      },
+      "trigger": "manual"
     },
     "no-beats": {
       "language": "de",
@@ -1395,6 +1568,70 @@
       "trigger": "manual",
       "versionOf": "tavern-chat",
       "watch": false
+    },
+    "unnamed-cast": {
+      "beats": {
+        "after": {
+          "end": true,
+          "say": [
+            {
+              "text": {
+                "en": "The evening goes on."
+              },
+              "who": "narrator"
+            }
+          ]
+        },
+        "middle": {
+          "choices": [
+            {
+              "next": "after",
+              "text": {
+                "en": "Yes"
+              }
+            },
+            {
+              "next": "after",
+              "text": {
+                "en": "No"
+              }
+            }
+          ],
+          "say": [
+            {
+              "text": {
+                "en": "Another cup?"
+              },
+              "who": "keeper"
+            }
+          ]
+        },
+        "start": {
+          "next": "middle",
+          "say": [
+            {
+              "text": {
+                "en": "Main: the keeper wipes the counter."
+              },
+              "who": "narrator"
+            }
+          ]
+        }
+      },
+      "cast": {
+        "keeper": {
+          "id": "Skyrim.esm|0A2C8E"
+        }
+      },
+      "language": "en",
+      "pack": "e-cast-names",
+      "portraitPacks": [],
+      "portraitStory": "Harness Cast Names",
+      "start": "start",
+      "title": {
+        "en": "Cast names"
+      },
+      "trigger": "manual"
     },
     "version-of-version": {
       "beats": {

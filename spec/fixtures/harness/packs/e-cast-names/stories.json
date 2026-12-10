@@ -1,0 +1,191 @@
+{
+  "named-cast": {
+    "title": {
+      "en": "Cast names"
+    },
+    "trigger": "manual",
+    "cast": {
+      "keeper": {
+        "id": "Skyrim.esm|0A2C8E",
+        "name": {
+          "en": "Keeper",
+          "ru": "Хозяйка"
+        }
+      },
+      "guest": {
+        "optional": true,
+        "name": "Guest"
+      }
+    },
+    "start": "start",
+    "beats": {
+      "start": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Main: the keeper wipes the counter."
+            }
+          }
+        ],
+        "next": "middle"
+      },
+      "middle": {
+        "say": [
+          {
+            "who": "keeper",
+            "text": {
+              "en": "Another cup?"
+            }
+          }
+        ],
+        "choices": [
+          {
+            "text": {
+              "en": "Yes"
+            },
+            "next": "after"
+          },
+          {
+            "text": {
+              "en": "No"
+            },
+            "next": "after"
+          }
+        ]
+      },
+      "after": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "The evening goes on."
+            }
+          }
+        ],
+        "end": true
+      }
+    }
+  },
+  "unnamed-cast": {
+    "title": {
+      "en": "Cast names"
+    },
+    "trigger": "manual",
+    "cast": {
+      "keeper": {
+        "id": "Skyrim.esm|0A2C8E"
+      }
+    },
+    "start": "start",
+    "beats": {
+      "start": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Main: the keeper wipes the counter."
+            }
+          }
+        ],
+        "next": "middle"
+      },
+      "middle": {
+        "say": [
+          {
+            "who": "keeper",
+            "text": {
+              "en": "Another cup?"
+            }
+          }
+        ],
+        "choices": [
+          {
+            "text": {
+              "en": "Yes"
+            },
+            "next": "after"
+          },
+          {
+            "text": {
+              "en": "No"
+            },
+            "next": "after"
+          }
+        ]
+      },
+      "after": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "The evening goes on."
+            }
+          }
+        ],
+        "end": true
+      }
+    }
+  },
+  "bad-cast-name": {
+    "title": {
+      "en": "Cast names"
+    },
+    "trigger": "manual",
+    "cast": {
+      "keeper": {
+        "id": "Skyrim.esm|0A2C8E",
+        "name": 5
+      }
+    },
+    "start": "start",
+    "beats": {
+      "start": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Main: the keeper wipes the counter."
+            }
+          }
+        ],
+        "next": "middle"
+      },
+      "middle": {
+        "say": [
+          {
+            "who": "keeper",
+            "text": {
+              "en": "Another cup?"
+            }
+          }
+        ],
+        "choices": [
+          {
+            "text": {
+              "en": "Yes"
+            },
+            "next": "after"
+          },
+          {
+            "text": {
+              "en": "No"
+            },
+            "next": "after"
+          }
+        ]
+      },
+      "after": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "The evening goes on."
+            }
+          }
+        ],
+        "end": true
+      }
+    }
+  }
+}

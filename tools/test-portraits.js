@@ -335,6 +335,25 @@ test("dialogue applies portrait emotions to live actors and keeps them until ano
   assert.equal(image("partner2"), undefined);
 });
 
+test("a cast role's name shows in the speaker tab and {role} in the language in use; without one, the game's name", () => {
+  const { ctx, VN, elements } = overlay();
+  ctx.I18n.text = (t) => (t && typeof t === "object" ? (t.ru != null ? t.ru : t.en) : t);   // Russian in use, English the main language
+  VN.setCast({ actors: [{ player: true, formId: 20, name: "Hero" }, { id: "colette", formId: 100, name: "Colette Marence" }, { id: "aela", formId: 101, name: "Aela the Huntress" }] });
+  VN.setRoles({ colette: "partner", aela: "partner2" }, { colette: { name: { en: "Colette", ru: "Колетта" } }, aela: { id: "Skyrim.esm|01A696" } });
+  VN.load([{ who: "colette", text: "{colette}, {aela}, {partners}." }, { who: "aela", text: "{partner}." }]);
+  assert.equal(elements.vnName.textContent, "Колетта");
+  assert.equal(elements.vnText.textContent, "Колетта, Aela the Huntress, Колетта, Aela the Huntress.");
+  VN.show(1);
+  assert.equal(elements.vnName.textContent, "Aela the Huntress");
+  assert.equal(elements.vnText.textContent, "Колетта.");
+  // a name with no text in any language, or no cast passed (an old caller): the game's name
+  VN.setRoles({ colette: "partner" }, { colette: { name: { en: " " } } });
+  VN.show(0);
+  assert.equal(elements.vnName.textContent, "Colette Marence");
+  VN.setRoles({ colette: "partner" });
+  assert.equal(elements.vnName.textContent, "Colette Marence");
+});
+
 test("Director Back restores both portrait fields across beats and scene moves", () => {
   const { ctx, actors, image, next, back } = overlay();
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../overlay/js/director.js"), "utf8"), ctx);

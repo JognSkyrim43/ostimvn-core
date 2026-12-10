@@ -37,13 +37,29 @@
   // `who` and {placeholders} may name a role ("lydia"); it resolves to the actor bound to it. A role mapped to null is
   // an optional role nobody plays in this scene: its lines are left out and {role} reads "them".
   let roles = {};
+  // a cast role's display name (cast.<role>.name, a text): slot key -> text. The speaker tab and {role} / {partner}
+  // show it instead of the actor's game name; a role without one (or a text empty in every language) keeps the game name
+  let names = {};
   const slot = (who) => (who && roles[who]) || who;
   const absent = (who) => !!who && Object.prototype.hasOwnProperty.call(roles, who) && !roles[who];
-  VN.setRoles = function (m) { roles = m || {}; render(); };
+  VN.setRoles = function (m, cast) {
+    roles = m || {};
+    names = {};
+    for (const [r, key] of Object.entries(roles)) {
+      const n = key && cast && cast[r] && cast[r].name;
+      if (n != null && key !== "player") names[key] = n;
+    }
+    render();
+  };
+  /** partner number n (1, 2...): its display name, else the actor's name from the game */
+  function partnerName(n) {
+    const own = names[n > 1 ? "partner" + n : "partner"];
+    return (own != null && I18n.text(own).trim()) || VN.cast.partners[n - 1] || "";
+  }
   function speaker(who) {
     if (who === "player") return VN.watch ? I18n.word("You") : VN.cast.player || I18n.word("You");   // a watcher's thought is "You"
     const m = /^partner(\d*)$/.exec(who || "");
-    if (m) return VN.cast.partners[(m[1] ? +m[1] : 1) - 1] || "";
+    if (m) return partnerName(m[1] ? +m[1] : 1);
     return "";
   }
   /** a text (string or language map) in the language in use, with the actors' names filled in */
@@ -51,8 +67,8 @@
     return I18n.text(text)
       .replace(/\{([A-Za-z][\w-]*)\}/g, (m, r) => (!(r in roles) ? m : roles[r] ? "{" + roles[r] + "}" : I18n.word("them")))
       .replace(/\{player\}/g, VN.cast.player || I18n.word("you"))
-      .replace(/\{partners\}/g, list(VN.cast.partners) || I18n.word("them"))
-      .replace(/\{partner(\d*)\}/g, (_, i) => VN.cast.partners[(i ? +i : 1) - 1] || I18n.word("them"));
+      .replace(/\{partners\}/g, list(VN.cast.partners.map((_, i) => partnerName(i + 1))) || I18n.word("them"))
+      .replace(/\{partner(\d*)\}/g, (_, i) => partnerName(i ? +i : 1) || I18n.word("them"));
   }
   VN.fill = fill;
 
