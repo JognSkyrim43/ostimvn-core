@@ -51,6 +51,7 @@
     window.ReviewNotes?.sceneStarted();
     climaxes = {}; last = null; Director.lastScript = "";
     Director.stop();
+    VN.setRoles({});   // a new scene never inherits the last story's cast names
     VN.reset();
     Panel.end();
     Panel.started();
@@ -76,6 +77,7 @@
     if (scripted && Director.st && Director.st.watch && (!d || d.completed !== false)) Director.completeFromThread();
     Director.stop();
     if (!scripted) VN.trigger("end");
+    VN.setRoles({});   // the thread is over: the tabs fall back to the game's names
     Panel.end();
   });
   // a game is loading: drop the story without telling the quests (the DLL hides the view)
@@ -83,6 +85,7 @@
     last = null; starts++;
     if (window.Test && Test.running) Test.cancel("a game is loading");
     Director.stop(true);
+    VN.setRoles({});
     Panel.end();
   });
   // the Characters page's Save (POST /api/apply): reload the portraits now
