@@ -31,6 +31,17 @@ namespace OSV::Characters
 
 		std::string Hex6(RE::FormID a_id) { return fmt::format("{:06X}", a_id); }
 
+		// The runtime FormID encodes the defining file. The form's file array can contain overrides.
+		std::pair<const RE::TESFile*, RE::FormID> Origin(RE::FormID a_id)
+		{
+			const auto index = static_cast<std::uint8_t>(a_id >> 24);
+			const auto data = RE::TESDataHandler::GetSingleton();
+			if (!data || index == 0xFF) return { nullptr, a_id };
+			if (index == 0xFE)
+				return { data->LookupLoadedLightModByIndex((a_id >> 12) & 0xFFF), a_id & 0xFFF };
+			return { data->LookupLoadedModByIndex(index), a_id & 0xFFFFFF };
+		}
+
 		/** the NPC record an actor stands for: leveled and templated actors use their root NPC */
 		RE::TESNPC* BaseOf(RE::Actor* a_actor)
 		{
@@ -45,9 +56,9 @@ namespace OSV::Characters
 		{
 			if (!a_npc) return {};
 			if (a_npc->GetFormID() == 0x7) return "player";
-			const auto file = a_npc->GetFile(0);
+			const auto [file, local] = Origin(a_npc->GetFormID());
 			if (!file) return "dynamic|" + fmt::format("{:08X}", a_npc->GetFormID());
-			return std::string(file->GetFilename()) + "|" + Hex6(a_npc->GetLocalFormID());
+			return std::string(file->GetFilename()) + "|" + Hex6(local);
 		}
 
 		/** the one placed reference of each unique NPC that has exactly one (base form id -> reference form id). The
@@ -79,10 +90,10 @@ namespace OSV::Characters
 		json Describe(RE::TESNPC* a_npc)
 		{
 			const auto race = a_npc->GetRace();
-			const auto file = a_npc->GetFile(0);
+			const auto [file, local] = Origin(a_npc->GetFormID());
 			json out = { { "id", IdOfNPC(a_npc) }, { "name", std::string(a_npc->GetName()) },
 				{ "plugin", file ? std::string(file->GetFilename()) : std::string() },
-				{ "formId", Hex6(a_npc->GetLocalFormID()) }, { "race", race ? std::string(race->GetName()) : std::string() },
+				{ "formId", Hex6(local & 0xFFFFFF) }, { "race", race ? std::string(race->GetName()) : std::string() },
 				{ "female", a_npc->IsFemale() }, { "unique", a_npc->IsUnique() } };
 			// a creature: its race lacks Skyrim.esm's ActorTypeNPC keyword (the Studio's quests then default to a prompt,
 			// not dialogue). A person who changes form (a werewolf) is not one here: the author sets that form's type
@@ -90,9 +101,10 @@ namespace OSV::Characters
 			if (race && npcKw && !race->HasKeyword(npcKw)) out["creature"] = true;
 			if (a_npc->IsUnique()) {
 				const auto& refs = UniqueRefs();
-				if (const auto it = refs.find(a_npc->GetFormID()); it != refs.end())
-					if (const auto ref = RE::TESForm::LookupByID(it->second))
-						if (const auto rf = ref->GetFile(0)) out["ref"] = std::string(rf->GetFilename()) + "|" + Hex6(ref->GetLocalFormID());
+				if (const auto it = refs.find(a_npc->GetFormID()); it != refs.end()) {
+					const auto [owner, ref] = Origin(it->second);
+					if (owner) out["ref"] = std::string(owner->GetFilename()) + "|" + Hex6(ref);
+				}
 			}
 			return out;
 		}
