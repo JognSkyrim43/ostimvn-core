@@ -58,6 +58,8 @@ design record of pairing versions; the current behaviour is in `api.md` and `ref
 | **pairing** | Who a script is for: one letter per person (`M`, `F`, `*`), or a list of slots for creatures. Any order | `"MF"` |
 | **slot** | One actor position in an OStim scene. A scene's slots have an order, an actor type and maybe a sex. OStim keeps each actor in their slot for the whole scene | slot 1: male |
 | **seat** | To put the pairing in the slot order of the story's first scene. The DLL does this when packs load | `"FM"` seated as `"MF"` |
+| **seat thread** | A seated watch (`setup.seat`, API 5): the player's own 1-actor scene in a chair near a watch story's NPCs. Not the same as **seat** above | `OStimChair1PSittingM` |
+| **focus** | In a seated watch: what the camera shows, the NPCs (`main`) or the player in the seat (`seat`) | `"focus": "seat"` |
 | **dominant** | The actors in `setup.dominant`. They sit in the first scene's dominant slots (tagged `dominant`, else slot 1); the others are submissive | `["player"]` |
 | **scene** | An OStim scene id: one animation state | `OStim2PStandingHugMF` |
 | **fallback** | A base OStim scene used when a beat's scene is not installed | `OStim2PStandingHandHoldingLowMF` |

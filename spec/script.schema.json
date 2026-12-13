@@ -144,6 +144,13 @@
         { "type": "object", "minProperties": 1, "additionalProperties": { "$ref": "#/$defs/clothesWhat" } }
       ]
     },
+    "seatScene": {
+      "description": "a seat scene (a 1-actor OStim scene): an id, or one per player sex",
+      "oneOf": [
+        { "type": "string", "minLength": 1 },
+        { "type": "object", "properties": { "M": { "type": "string" }, "F": { "type": "string" } }, "minProperties": 1, "additionalProperties": false }
+      ]
+    },
     "beat": {
       "type": "object",
       "required": ["say"],
@@ -189,6 +196,18 @@
         "mute": { "$ref": "#/$defs/mute" },
         "onClimax": { "$ref": "#/$defs/onClimax", "description": "while this beat shows (before the story's onClimax)" },
         "leave": { "type": "boolean", "description": "an end beat of a watch story: the watcher walks away and the NPCs carry on (docs/api.md section 12)" },
+        "seat": {
+          "description": "a seated watch (API 5): the player's seat thread. A string is short for { scene }. The scene carries forward; speed, climax, undress and dress happen once (docs/api.md section 12, Seat and focus)",
+          "oneOf": [
+            { "$ref": "#/$defs/seatScene" },
+            {
+              "type": "object",
+              "properties": { "scene": { "$ref": "#/$defs/seatScene" }, "speed": { "type": "integer", "minimum": 0 }, "climax": { "const": "now" }, "undress": { "oneOf": [{ "type": "boolean" }, { "$ref": "#/$defs/clothesWhat" }] }, "dress": { "oneOf": [{ "type": "boolean" }, { "$ref": "#/$defs/clothesWhat" }] } },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "focus": { "enum": ["main", "seat"], "description": "a seated watch (API 5): what the camera shows, the NPCs (main) or the player's seat. Carries forward; default main" },
         "noBack": { "type": "boolean", "default": false, "description": "true: when this beat shows, it becomes the earliest beat Back can reach" },
         "sequence": { "$ref": "#/$defs/name", "description": "an OStim sequence id: it plays when the beat shows; when it ends the story goes on (next or end). Not with scene or choices" },
         "memory": { "$ref": "#/$defs/text", "description": "an end beat: what SkyrimNet NPCs remember when the story ends here; replaces the story's memory (docs/reference.md, Memory for SkyrimNet)" }
@@ -250,6 +269,20 @@
           "type": "object",
           "properties": {
             "duration": { "type": "number", "minimum": 1, "maximum": 600, "description": "watch stories: minutes the NPC thread may run (default 120)" },
+            "seat": {
+              "type": "object",
+              "description": "watch stories (API 5): seat the player in a chair or on a bench near the cast, in a one-actor scene of their own (docs/api.md section 12, Seat and focus)",
+              "properties": {
+                "who": { "const": "player" },
+                "furniture": { "enum": ["chair", "bench", "none"], "default": "chair", "description": "chair tries a bench next; none: the player stands" },
+                "ref": { "type": "string", "description": "a specific furniture reference" },
+                "radius": { "type": "number", "exclusiveMinimum": 0, "default": 1500 },
+                "scene": { "$ref": "#/$defs/seatScene" },
+                "undress": { "oneOf": [{ "type": "boolean" }, { "$ref": "#/$defs/clothesWhat" }] },
+                "required": { "type": "boolean", "default": false, "description": "true: no free seat ends the story; false: the player stands and watches" }
+              },
+              "additionalProperties": false
+            },
             "positions": { "type": "array", "items": { "type": "string" } },
             "dominant": { "type": "array", "items": { "type": "string" } },
             "furniture": {

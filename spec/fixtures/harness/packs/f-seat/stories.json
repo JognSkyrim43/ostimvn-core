@@ -1,0 +1,300 @@
+{
+  "seat-ok": {
+    "title": {
+      "en": "Seated"
+    },
+    "watch": true,
+    "pairing": "FF",
+    "cast": {
+      "lydia": {
+        "id": "Skyrim.esm|0A2C8E"
+      },
+      "aela": {
+        "id": "Skyrim.esm|01A696"
+      }
+    },
+    "setup": {
+      "positions": [
+        "aela",
+        "lydia"
+      ],
+      "seat": {
+        "who": "player",
+        "furniture": "chair",
+        "radius": 1500,
+        "required": false,
+        "scene": {
+          "M": "hx_SitM",
+          "F": "hx_SitF"
+        }
+      }
+    },
+    "start": "start",
+    "beats": {
+      "start": {
+        "scene": "hx_Two",
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Across the room."
+            }
+          }
+        ],
+        "next": "after"
+      },
+      "after": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "The end."
+            }
+          }
+        ],
+        "end": true,
+        "leave": true,
+        "seat": {
+          "scene": "hx_SitF",
+          "speed": 1,
+          "climax": "now"
+        },
+        "focus": "seat"
+      }
+    }
+  },
+  "seat-string": {
+    "title": {
+      "en": "Seat as a string"
+    },
+    "watch": true,
+    "pairing": "FF",
+    "cast": {
+      "lydia": {
+        "id": "Skyrim.esm|0A2C8E"
+      },
+      "aela": {
+        "id": "Skyrim.esm|01A696"
+      }
+    },
+    "setup": {
+      "positions": [
+        "aela",
+        "lydia"
+      ],
+      "seat": {
+        "who": "player",
+        "furniture": "chair",
+        "radius": 1500,
+        "required": false,
+        "scene": {
+          "M": "hx_SitM",
+          "F": "hx_SitF"
+        }
+      }
+    },
+    "start": "start",
+    "beats": {
+      "start": {
+        "scene": "hx_Two",
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Across the room."
+            }
+          }
+        ],
+        "next": "after"
+      },
+      "after": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "The end."
+            }
+          }
+        ],
+        "end": true,
+        "leave": true,
+        "seat": "hx_SitM",
+        "focus": "main"
+      }
+    }
+  },
+  "seat-bad-focus": {
+    "title": {
+      "en": "Bad focus"
+    },
+    "watch": true,
+    "pairing": "FF",
+    "cast": {
+      "lydia": {
+        "id": "Skyrim.esm|0A2C8E"
+      },
+      "aela": {
+        "id": "Skyrim.esm|01A696"
+      }
+    },
+    "setup": {
+      "positions": [
+        "aela",
+        "lydia"
+      ],
+      "seat": {
+        "who": "player",
+        "furniture": "chair",
+        "radius": 1500,
+        "required": false,
+        "scene": {
+          "M": "hx_SitM",
+          "F": "hx_SitF"
+        }
+      }
+    },
+    "start": "start",
+    "beats": {
+      "start": {
+        "scene": "hx_Two",
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Across the room."
+            }
+          }
+        ],
+        "next": "after"
+      },
+      "after": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "The end."
+            }
+          }
+        ],
+        "end": true,
+        "leave": true,
+        "focus": "both"
+      }
+    }
+  },
+  "seat-bad-scene": {
+    "title": {
+      "en": "Bad seat scene"
+    },
+    "watch": true,
+    "pairing": "FF",
+    "cast": {
+      "lydia": {
+        "id": "Skyrim.esm|0A2C8E"
+      },
+      "aela": {
+        "id": "Skyrim.esm|01A696"
+      }
+    },
+    "setup": {
+      "positions": [
+        "aela",
+        "lydia"
+      ],
+      "seat": {
+        "who": "player",
+        "furniture": "chair",
+        "radius": 1500,
+        "required": false,
+        "scene": {
+          "M": 1
+        }
+      }
+    },
+    "start": "start",
+    "beats": {
+      "start": {
+        "scene": "hx_Two",
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Across the room."
+            }
+          }
+        ],
+        "next": "after"
+      },
+      "after": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "The end."
+            }
+          }
+        ],
+        "end": true,
+        "leave": true
+      }
+    }
+  },
+  "seat-bad-furniture": {
+    "title": {
+      "en": "Bad seat furniture"
+    },
+    "watch": true,
+    "pairing": "FF",
+    "cast": {
+      "lydia": {
+        "id": "Skyrim.esm|0A2C8E"
+      },
+      "aela": {
+        "id": "Skyrim.esm|01A696"
+      }
+    },
+    "setup": {
+      "positions": [
+        "aela",
+        "lydia"
+      ],
+      "seat": {
+        "who": "player",
+        "furniture": "sofa",
+        "radius": 1500,
+        "required": false,
+        "scene": {
+          "M": "hx_SitM",
+          "F": "hx_SitF"
+        }
+      }
+    },
+    "start": "start",
+    "beats": {
+      "start": {
+        "scene": "hx_Two",
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Across the room."
+            }
+          }
+        ],
+        "next": "after"
+      },
+      "after": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "The end."
+            }
+          }
+        ],
+        "end": true,
+        "leave": true
+      }
+    }
+  }
+}

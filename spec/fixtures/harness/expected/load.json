@@ -76,6 +76,30 @@
       "middle",
       "after"
     ],
+    "seat-bad-focus": [
+      "start",
+      "after"
+    ],
+    "seat-bad-furniture": [
+      "start",
+      "after"
+    ],
+    "seat-bad-scene": [
+      "start",
+      "after"
+    ],
+    "seat-ok": [
+      "start",
+      "after"
+    ],
+    "seat-old-api": [
+      "start",
+      "after"
+    ],
+    "seat-string": [
+      "start",
+      "after"
+    ],
     "self-version": [
       "start",
       "middle",
@@ -137,6 +161,30 @@
     ],
     "no-beats": [],
     "other-main": [],
+    "seat-bad-focus": [
+      "lydia",
+      "aela"
+    ],
+    "seat-bad-furniture": [
+      "lydia",
+      "aela"
+    ],
+    "seat-bad-scene": [
+      "lydia",
+      "aela"
+    ],
+    "seat-ok": [
+      "lydia",
+      "aela"
+    ],
+    "seat-old-api": [
+      "lydia",
+      "aela"
+    ],
+    "seat-string": [
+      "lydia",
+      "aela"
+    ],
     "self-version": [],
     "tavern-chat": [
       "keeper",
@@ -199,6 +247,24 @@
     "other-main": [
       "other-main"
     ],
+    "seat-bad-focus": [
+      "seat-bad-focus"
+    ],
+    "seat-bad-furniture": [
+      "seat-bad-furniture"
+    ],
+    "seat-bad-scene": [
+      "seat-bad-scene"
+    ],
+    "seat-ok": [
+      "seat-ok"
+    ],
+    "seat-old-api": [
+      "seat-old-api"
+    ],
+    "seat-string": [
+      "seat-string"
+    ],
     "tavern-chat": [
       "tavern-chat",
       "tavern-chat-ff",
@@ -215,7 +281,7 @@
     "W scripts: pack b-later: pack.json \"language\" \"english\" is not a two-letter code; English is used",
     "W scripts: pack b-later: pack.json \"api\" \"3\" is not a whole number >= 1; ignored",
     "W scripts: 'dup-story' in pack b-later replaces the one in pack a-base",
-    "W scripts: pack c-newer needs API 99, this OStim VN has API 4: the pack is left out (update OStim VN)",
+    "W scripts: pack c-newer needs API 99, this OStim VN has API 5: the pack is left out (update OStim VN)",
     "W scripts: pack d-broken: pack.json does not load (parse error in pack.json); the pack loads anyway",
     "E scripts: <root>/d-broken/b-bad.json does not load: parse error in <root>/d-broken/b-bad.json",
     "E scripts: 'bad-pairing' (pack a-base): pairing \"XY\" is not 1 to 8 M, F and * letters (\"MF\", \"FF\", \"F*\"): the script is off",
@@ -228,8 +294,12 @@
     "E scripts: 'bad-line-furniture' (pack a-base): beat start: say: requires.furniture only applies to story starts: the script is off",
     "E scripts: 'bad-watch' (pack a-base): watch is not true / false: the script is off",
     "E scripts: 'no-beats' (pack a-base): beats is not an object { beat id: beat }: the script is off",
+    "E scripts: 'seat-bad-focus' (pack f-seat): beat after: focus is not \"main\" or \"seat\": the script is off",
+    "E scripts: 'seat-bad-furniture' (pack f-seat): setup.seat.furniture is not chair, bench or none: the script is off",
+    "E scripts: 'seat-bad-scene' (pack f-seat): setup.seat.scene is not a scene id or { \"M\": id, \"F\": id }: the script is off",
+    "E scripts: 'seat-old-api' (pack a-base): setup.seat, a beat's seat or focus needs \"api\": 5 in pack.json (it says 3): the script is off",
     "W scripts: story 'tavern-chat': 'tavern-chat-mf' and 'tavern-chat-fm' have the same pairing FM (in any order); the first one always wins",
-    "I scripts: 22 scripts (14 stories, 4 versions) from 4 files in 4 packs (API 4, 1 left out: need a newer API)"
+    "I scripts: 28 scripts (20 stories, 4 versions) from 5 files in 5 packs (API 5, 1 left out: need a newer API)"
   ],
   "newerApi": [
     "c-newer"
@@ -246,6 +316,10 @@
     "cross-pack": "invalid",
     "missing-main": "invalid",
     "no-beats": "invalid",
+    "seat-bad-focus": "invalid",
+    "seat-bad-furniture": "invalid",
+    "seat-bad-scene": "invalid",
+    "seat-old-api": "invalid",
     "self-version": "invalid",
     "version-of-version": "invalid"
   },
@@ -1035,6 +1109,388 @@
       "title": {
         "en": "Other main"
       }
+    },
+    "seat-bad-focus": {
+      "beats": {
+        "after": {
+          "end": true,
+          "focus": "both",
+          "leave": true,
+          "say": [
+            {
+              "text": {
+                "en": "The end."
+              },
+              "who": "narrator"
+            }
+          ]
+        },
+        "start": {
+          "next": "after",
+          "say": [
+            {
+              "text": {
+                "en": "Across the room."
+              },
+              "who": "narrator"
+            }
+          ],
+          "scene": "hx_Two"
+        }
+      },
+      "cast": {
+        "aela": {
+          "id": "Skyrim.esm|01A696"
+        },
+        "lydia": {
+          "id": "Skyrim.esm|0A2C8E"
+        }
+      },
+      "language": "en",
+      "pack": "f-seat",
+      "pairing": "FF",
+      "portraitPacks": [],
+      "portraitStory": "Harness Seat",
+      "setup": {
+        "positions": [
+          "aela",
+          "lydia"
+        ],
+        "seat": {
+          "furniture": "chair",
+          "radius": 1500,
+          "required": false,
+          "scene": {
+            "F": "hx_SitF",
+            "M": "hx_SitM"
+          },
+          "who": "player"
+        }
+      },
+      "start": "start",
+      "title": {
+        "en": "Bad focus"
+      },
+      "watch": true
+    },
+    "seat-bad-furniture": {
+      "beats": {
+        "after": {
+          "end": true,
+          "leave": true,
+          "say": [
+            {
+              "text": {
+                "en": "The end."
+              },
+              "who": "narrator"
+            }
+          ]
+        },
+        "start": {
+          "next": "after",
+          "say": [
+            {
+              "text": {
+                "en": "Across the room."
+              },
+              "who": "narrator"
+            }
+          ],
+          "scene": "hx_Two"
+        }
+      },
+      "cast": {
+        "aela": {
+          "id": "Skyrim.esm|01A696"
+        },
+        "lydia": {
+          "id": "Skyrim.esm|0A2C8E"
+        }
+      },
+      "language": "en",
+      "pack": "f-seat",
+      "pairing": "FF",
+      "portraitPacks": [],
+      "portraitStory": "Harness Seat",
+      "setup": {
+        "positions": [
+          "aela",
+          "lydia"
+        ],
+        "seat": {
+          "furniture": "sofa",
+          "radius": 1500,
+          "required": false,
+          "scene": {
+            "F": "hx_SitF",
+            "M": "hx_SitM"
+          },
+          "who": "player"
+        }
+      },
+      "start": "start",
+      "title": {
+        "en": "Bad seat furniture"
+      },
+      "watch": true
+    },
+    "seat-bad-scene": {
+      "beats": {
+        "after": {
+          "end": true,
+          "leave": true,
+          "say": [
+            {
+              "text": {
+                "en": "The end."
+              },
+              "who": "narrator"
+            }
+          ]
+        },
+        "start": {
+          "next": "after",
+          "say": [
+            {
+              "text": {
+                "en": "Across the room."
+              },
+              "who": "narrator"
+            }
+          ],
+          "scene": "hx_Two"
+        }
+      },
+      "cast": {
+        "aela": {
+          "id": "Skyrim.esm|01A696"
+        },
+        "lydia": {
+          "id": "Skyrim.esm|0A2C8E"
+        }
+      },
+      "language": "en",
+      "pack": "f-seat",
+      "pairing": "FF",
+      "portraitPacks": [],
+      "portraitStory": "Harness Seat",
+      "setup": {
+        "positions": [
+          "aela",
+          "lydia"
+        ],
+        "seat": {
+          "furniture": "chair",
+          "radius": 1500,
+          "required": false,
+          "scene": {
+            "M": 1
+          },
+          "who": "player"
+        }
+      },
+      "start": "start",
+      "title": {
+        "en": "Bad seat scene"
+      },
+      "watch": true
+    },
+    "seat-ok": {
+      "beats": {
+        "after": {
+          "end": true,
+          "focus": "seat",
+          "leave": true,
+          "say": [
+            {
+              "text": {
+                "en": "The end."
+              },
+              "who": "narrator"
+            }
+          ],
+          "seat": {
+            "climax": "now",
+            "scene": "hx_SitF",
+            "speed": 1
+          }
+        },
+        "start": {
+          "next": "after",
+          "say": [
+            {
+              "text": {
+                "en": "Across the room."
+              },
+              "who": "narrator"
+            }
+          ],
+          "scene": "hx_Two"
+        }
+      },
+      "cast": {
+        "aela": {
+          "id": "Skyrim.esm|01A696"
+        },
+        "lydia": {
+          "id": "Skyrim.esm|0A2C8E"
+        }
+      },
+      "language": "en",
+      "pack": "f-seat",
+      "pairing": "FF",
+      "portraitPacks": [],
+      "portraitStory": "Harness Seat",
+      "setup": {
+        "positions": [
+          "aela",
+          "lydia"
+        ],
+        "seat": {
+          "furniture": "chair",
+          "radius": 1500,
+          "required": false,
+          "scene": {
+            "F": "hx_SitF",
+            "M": "hx_SitM"
+          },
+          "who": "player"
+        }
+      },
+      "start": "start",
+      "title": {
+        "en": "Seated"
+      },
+      "watch": true
+    },
+    "seat-old-api": {
+      "beats": {
+        "after": {
+          "end": true,
+          "leave": true,
+          "say": [
+            {
+              "text": {
+                "en": "The end."
+              },
+              "who": "narrator"
+            }
+          ]
+        },
+        "start": {
+          "next": "after",
+          "say": [
+            {
+              "text": {
+                "en": "Across the room."
+              },
+              "who": "narrator"
+            }
+          ],
+          "scene": "hx_Two"
+        }
+      },
+      "cast": {
+        "aela": {
+          "id": "Skyrim.esm|01A696"
+        },
+        "lydia": {
+          "id": "Skyrim.esm|0A2C8E"
+        }
+      },
+      "language": "de",
+      "pack": "a-base",
+      "pairing": "FF",
+      "portraitPacks": [
+        "harness-faces"
+      ],
+      "portraitStory": "Harness Base",
+      "setup": {
+        "positions": [
+          "aela",
+          "lydia"
+        ],
+        "seat": {
+          "furniture": "chair",
+          "radius": 1500,
+          "required": false,
+          "scene": {
+            "F": "hx_SitF",
+            "M": "hx_SitM"
+          },
+          "who": "player"
+        }
+      },
+      "start": "start",
+      "title": {
+        "en": "Seat in an API 3 pack"
+      },
+      "watch": true
+    },
+    "seat-string": {
+      "beats": {
+        "after": {
+          "end": true,
+          "focus": "main",
+          "leave": true,
+          "say": [
+            {
+              "text": {
+                "en": "The end."
+              },
+              "who": "narrator"
+            }
+          ],
+          "seat": "hx_SitM"
+        },
+        "start": {
+          "next": "after",
+          "say": [
+            {
+              "text": {
+                "en": "Across the room."
+              },
+              "who": "narrator"
+            }
+          ],
+          "scene": "hx_Two"
+        }
+      },
+      "cast": {
+        "aela": {
+          "id": "Skyrim.esm|01A696"
+        },
+        "lydia": {
+          "id": "Skyrim.esm|0A2C8E"
+        }
+      },
+      "language": "en",
+      "pack": "f-seat",
+      "pairing": "FF",
+      "portraitPacks": [],
+      "portraitStory": "Harness Seat",
+      "setup": {
+        "positions": [
+          "aela",
+          "lydia"
+        ],
+        "seat": {
+          "furniture": "chair",
+          "radius": 1500,
+          "required": false,
+          "scene": {
+            "F": "hx_SitF",
+            "M": "hx_SitM"
+          },
+          "who": "player"
+        }
+      },
+      "start": "start",
+      "title": {
+        "en": "Seat as a string"
+      },
+      "watch": true
     },
     "self-version": {
       "beats": {

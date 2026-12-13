@@ -1,0 +1,258 @@
+{
+  "osvdev-watch-seat": {
+    "title": {
+      "en": "Seated watch test (Lydia + Aela)"
+    },
+    "trigger": "test",
+    "watch": true,
+    "pairing": "FF",
+    "cast": {
+      "lydia": {
+        "id": "Skyrim.esm|0A2C8E"
+      },
+      "aela": {
+        "id": "Skyrim.esm|01A696"
+      }
+    },
+    "setup": {
+      "positions": [
+        "aela",
+        "lydia"
+      ],
+      "undress": false,
+      "postDialogue": false,
+      "duration": 30,
+      "seat": {
+        "who": "player",
+        "furniture": "chair",
+        "radius": 1500,
+        "required": false,
+        "scene": {
+          "M": "OStimChair1PSittingM",
+          "F": "OStimChair1PSittingF"
+        }
+      }
+    },
+    "requires": {
+      "nearby": {
+        "lydia": 2000,
+        "aela": 2000
+      }
+    },
+    "start": "door",
+    "beats": {
+      "door": {
+        "scene": "OStim2PStandingCloseFF",
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "You take a chair by the wall. Two voices across the room."
+            }
+          },
+          {
+            "who": "aela",
+            "text": {
+              "en": "You talk too much, shield-maiden."
+            }
+          },
+          {
+            "who": "player",
+            "text": {
+              "en": "Nobody minds if I sit here."
+            }
+          }
+        ],
+        "next": "turn"
+      },
+      "turn": {
+        "focus": "seat",
+        "seat": {
+          "speed": 1
+        },
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "The view turns to you in your chair."
+            }
+          },
+          {
+            "who": "player",
+            "text": {
+              "en": "Comfortable enough."
+            }
+          }
+        ],
+        "next": "back"
+      },
+      "back": {
+        "scene": "OStim2PKneelingLyingFF",
+        "focus": "main",
+        "say": [
+          {
+            "who": "lydia",
+            "text": {
+              "en": "Closer."
+            }
+          },
+          {
+            "who": "narrator",
+            "text": {
+              "en": "The view goes back to them."
+            }
+          }
+        ],
+        "prompt": {
+          "en": "What do you do?"
+        },
+        "choices": [
+          {
+            "text": {
+              "en": "Keep watching"
+            },
+            "next": "peak"
+          },
+          {
+            "text": {
+              "en": "Slip away"
+            },
+            "next": "away"
+          },
+          {
+            "text": {
+              "en": "Step in"
+            },
+            "next": "join"
+          }
+        ]
+      },
+      "peak": {
+        "focus": "seat",
+        "seat": {
+          "climax": "now"
+        },
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "You lean back in the chair, done."
+            }
+          },
+          {
+            "who": "player",
+            "text": {
+              "en": "That will do."
+            }
+          }
+        ],
+        "next": "finale"
+      },
+      "finale": {
+        "focus": "main",
+        "say": [
+          {
+            "who": "aela",
+            "text": {
+              "en": "Did you hear something?"
+            }
+          },
+          {
+            "who": "lydia",
+            "text": {
+              "en": "Just the wind."
+            }
+          }
+        ],
+        "end": true,
+        "leave": true
+      },
+      "away": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "You get up from the chair and leave them be."
+            }
+          }
+        ],
+        "end": true,
+        "leave": true
+      },
+      "join": {
+        "say": [
+          {
+            "who": "aela",
+            "text": {
+              "en": "You, in the chair. Come here."
+            }
+          }
+        ],
+        "end": true,
+        "then": {
+          "story": "osvdev-watch-seat-join",
+          "join": true
+        }
+      }
+    }
+  },
+  "osvdev-watch-seat-join": {
+    "title": {
+      "en": "Seated watch test: join"
+    },
+    "trigger": "test",
+    "pairing": [
+      {
+        "sex": "M"
+      },
+      {
+        "sex": "F"
+      },
+      {
+        "sex": "F"
+      }
+    ],
+    "cast": {
+      "lydia": {
+        "id": "Skyrim.esm|0A2C8E"
+      },
+      "aela": {
+        "id": "Skyrim.esm|01A696"
+      },
+      "player": {
+        "id": "player"
+      }
+    },
+    "setup": {
+      "positions": [
+        "player",
+        "lydia",
+        "aela"
+      ],
+      "undress": false,
+      "postDialogue": false,
+      "furniture": false
+    },
+    "start": "hello",
+    "beats": {
+      "hello": {
+        "scene": "Billyy3pffmstand-1",
+        "say": [
+          {
+            "who": "lydia",
+            "text": {
+              "en": "There you are."
+            }
+          },
+          {
+            "who": "player",
+            "text": {
+              "en": "Here I am."
+            }
+          }
+        ],
+        "end": true
+      }
+    }
+  }
+}

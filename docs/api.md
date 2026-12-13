@@ -786,6 +786,61 @@ Rules
   On Skyrim VR, native watch modes leave the headset view under player control.
 - **Dev tests.** `tests/packs/ostimvn-dev/osvdev-watch.json` (Lydia and Aela, every ending but join); `OSVCall watch osvdev-watch` starts it.
 
+### Seat and focus (API 5)
+
+A watch story can seat the player. `setup.seat` puts the player in a chair (or on a bench) near the cast, in a
+one-actor OStim scene of their own (the seat thread), while the NPCs play in the watch thread. The story then
+switches the camera between the NPCs (`focus: "main"`) and the player (`focus: "seat"`).
+
+```json
+"setup": { "positions": ["aela", "lydia"],
+           "seat": { "who": "player", "furniture": "chair", "radius": 1500, "required": false,
+                     "scene": { "M": "OStimChair1PSittingM", "F": "OStimChair1PSittingF" } } },
+"beats": {
+  "look":  { "say": [ ... ], "next": "turn" },
+  "turn":  { "seat": { "speed": 1 }, "focus": "seat", "say": [ ... ], "next": "back" },
+  "back":  { "focus": "main", "say": [ ... ], "end": true, "leave": true } }
+```
+
+| Field | Meaning |
+|---|---|
+| `setup.seat.who` | `"player"` (the only value for now). |
+| `setup.seat.furniture` | `chair` (a bench when no chair is free), `bench`, or `none` (no seat: the player stands). Default `chair`. |
+| `setup.seat.radius` | How far from the first cast actor to look, in units. Default 1500, never past `WatchDistance`. |
+| `setup.seat.scene` | The seat's scene: an id, or `{ "M": id, "F": id }` picked by the player's sex. Needed unless `furniture` is `none`. |
+| `setup.seat.undress` | `false` / `true` / `"top"` / `"bottom"` / a list of slots: undresses the player once seated. |
+| `setup.seat.required` | `true`: no free seat ends the story with a message. Default `false`: the player stays standing (a corner message, "You stay standing."), and the story plays as a plain watch. |
+| beat `seat` | `{ "scene", "speed", "climax": "now", "undress", "dress" }` for the seat thread. A string is short for `{ "scene" }`. The scene carries forward to later beats (and is sent again when the seat binds late); speed, climax, undress and dress happen once. |
+| beat `focus` | `"main"` or `"seat"`. Carries forward. Default `main`: the story opens on the NPCs. |
+
+Rules
+- The pack needs `"api": 5` in `pack.json`. A script with `setup.seat`, a beat `seat` or a beat `focus` in an older pack
+  is turned off on load (`OStimVN.log`: `... needs "api": 5 in pack.json (it says N): the script is off`). A wrong seat
+  field (focus not `main` / `seat`, a seat scene that is not an id or an `{M, F}` map, furniture not
+  `chair` / `bench` / `none`) turns the script off too.
+- **Search.** Chair first, then bench, within the radius around the first cast actor, never the main scene's own furniture.
+  The seat thread starts with the chair, the scene and no undress or auto mode; OStim VN waits up to 5 s for it. No seat
+  in time: the player stands (or the story ends when `required`). A seat that starts later is stopped.
+- **Standing.** Without a seat, `seat` and `focus` beats are skipped and the camera is the plain watch camera.
+- **Focus.** The page has a focus button and a key (`KeyV` by default, rebindable in the page's settings; it works while
+  the page has the cursor). The player's switch holds until the next beat that sets `focus`.
+- **Camera.** With Cinematic OStim Camera, `main` films the watch thread (`WatchToggle`) and `seat` films the seat
+  thread as a normal player scene. Without it (or with `WatchCamera` `ostim` / `off`), `main` is a shot over the
+  player's shoulder toward the cast and `seat` is a front shot of the player.
+- **Cinematic OStim Camera.** COC films every player scene that starts. To keep the watch filmed, OStim VN holds COC's scene
+  claim while the seat starts and releases it once the seat runs, then points COC at the watch. On `focus: "seat"` it hands
+  COC the seat as an OStim scene; on `focus: "main"` it takes it back. (Holding the claim for the whole watch, as first
+  planned, makes COC's own watch logic treat the player as busy and stop filming the watch.)
+- **Climax.** The climax guard moves to the seat thread while it runs: the seat does not end on a climax, `"climax": "now"`
+  in a beat's `seat` makes the player climax, and the story goes on.
+- **Endings.** Leave, end, a lost sight, load and combat stop the seat thread too and stand the player up. A join waits
+  for the seat to close, then joins as from a standing watch. If OStim ends the seat thread mid-story (the player got
+  up), the story goes on as a standing watch.
+- **Log.** `OStimVN.log` has `seat: found ...`, `seat: start: ...`, `seat: bound: ...`, `seat: beat <id>: ...`, `focus: main|seat (by the player|story)`
+  and `camera: focus main|seat via coc|shoulder|front`.
+- **Dev test.** `tests/packs/ostimvn-dev/osvdev-watch-seat.json`: `OSVCall watch osvdev-watch-seat` (Lydia and Aela,
+  a chair near; focus switches by beat, a seat climax, leave, and a join to `osvdev-watch-seat-join`).
+
 Limits (v1): a thread OStim ends (combat, death, the NPCs leaving the cell) ends the story outside the scripted finale fallback.
 Studio's `new_story` / `would_play` / `find_scenes` do not yet take NPC-only casts
 (use `edit_story` with `"set": {"watch": true, "cast": {...}}`; the checker validates it).

@@ -878,5 +878,63 @@
       }
     }
   },
-  "not-an-object": "a string, not a script"
+  "not-an-object": "a string, not a script",
+  "seat-old-api": {
+    "title": {
+      "en": "Seat in an API 3 pack"
+    },
+    "watch": true,
+    "pairing": "FF",
+    "cast": {
+      "lydia": {
+        "id": "Skyrim.esm|0A2C8E"
+      },
+      "aela": {
+        "id": "Skyrim.esm|01A696"
+      }
+    },
+    "setup": {
+      "positions": [
+        "aela",
+        "lydia"
+      ],
+      "seat": {
+        "who": "player",
+        "furniture": "chair",
+        "radius": 1500,
+        "required": false,
+        "scene": {
+          "M": "hx_SitM",
+          "F": "hx_SitF"
+        }
+      }
+    },
+    "start": "start",
+    "beats": {
+      "start": {
+        "scene": "hx_Two",
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Across the room."
+            }
+          }
+        ],
+        "next": "after"
+      },
+      "after": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "The end."
+            }
+          }
+        ],
+        "end": true,
+        "leave": true
+      }
+    }
+  }
 }

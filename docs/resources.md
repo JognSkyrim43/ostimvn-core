@@ -20,6 +20,13 @@ and the player must be male (the DLL checks the scenes' slots whatever OStim's "
 | `OStim2PStandingHandHoldingHighMF` | holding hands, raised |
 | `OStim2PStandingHandHoldingKissMF` | holding hands, kiss |
 
+### Seat scenes (a seated watch)
+
+`setup.seat` and a beat's `seat` take 1-actor scenes on a chair or bench (docs/api.md section 12, "Seat and focus").
+Base OStim has `OStimChair1PSittingM` and `OStimChair1PSittingF` (sitting on a chair); the dev test `osvdev-watch-seat`
+uses them. Animation packs with chair or bench solo scenes add more. With Cinematic OStim Camera installed, the seat
+thread is filmed as an ordinary player scene when the focus is `seat`.
+
 ### Open Animations RE test scenes
 
 From [Open Animations RE for OStim Standalone](https://www.nexusmods.com/skyrimspecialedition/mods/98732) (installed in
