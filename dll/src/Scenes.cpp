@@ -18,6 +18,7 @@
 #include "Settings.h"
 #include "Scene.h"
 #include "Scenes.h"
+#include "PoseClass.h"
 #include "Text.h"
 
 #include <array>
@@ -38,6 +39,7 @@ namespace OSV::Scenes
 			std::set<std::string> requirements;
 		};
 		std::unordered_map<std::string, std::vector<SceneSlot>> g_sceneSlots;
+		std::unordered_map<std::string, PoseClass::Pose> g_pose;              // lower-case scene id -> the pose class its actors' tags give
 		std::unordered_map<std::string, std::string> g_furniture;              // lower-case scene id -> furniture type, lower case ("" = none)
 		std::unordered_map<std::string, std::string> g_superType;              // furniture type -> its supertype (OStim "furniture types" files)
 
@@ -240,6 +242,17 @@ namespace OSV::Scenes
 					g_sceneSlots[lower] = SceneSlots(entry["actors"], j.value("actions", json()), actions);
 					auto& types = g_slotTypes[lower];
 					for (const auto& a : entry["actors"]) types.push_back(a["type"].get<std::string>());
+					{
+						std::vector<std::vector<std::string>> actorTags;
+						if (const auto at = j.find("actors"); at != j.end() && at->is_array())
+							for (const auto& a : *at) {
+								auto& list = actorTags.emplace_back();
+								if (a.is_object() && a.contains("tags") && a["tags"].is_array())
+									for (const auto& t : a["tags"])
+										if (t.is_string()) list.push_back(Lower(t.get<std::string>()));
+							}
+						g_pose[lower] = PoseClass::Of(actorTags);
+					}
 					g_furniture[lower] = entry["furniture"].is_string() ? Lower(entry["furniture"].get<std::string>()) : std::string();
 					g_sceneIndices[lower] = g_list.size();
 					g_list.push_back(std::move(entry));
@@ -346,6 +359,14 @@ namespace OSV::Scenes
 		std::vector<char> out;
 		for (const auto& slot : it->second) out.push_back(slot.sex);
 		return out;
+	}
+
+	PoseClass::Pose PoseOf(const std::string& a_sceneId)
+	{
+		if (!g_ready.load()) return PoseClass::Pose::Unknown;
+		std::scoped_lock l(g_lock);
+		const auto it = g_pose.find(Lower(a_sceneId));
+		return it == g_pose.end() ? PoseClass::Pose::Unknown : it->second;
 	}
 
 	std::optional<std::string> FurnitureOf(const std::string& a_sceneId)

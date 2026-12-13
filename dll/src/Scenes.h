@@ -1,5 +1,7 @@
 #pragma once
 
+#include "PoseClass.h"
+
 namespace OSV
 {
 	// OStim's scene files (Scenes.cpp): GET /api/scenes. Read once (Preload's thread, or the first All()), cached; thread-safe.
@@ -18,6 +20,8 @@ namespace OSV
 		std::optional<std::vector<char>> SlotSexes(const std::string& a_sceneId);
 		bool FitsSceneActors(const std::string& a_sceneId, const std::vector<RE::Actor*>& a_actors,
 			bool a_checkSex, bool a_checkRequirements);
+		// the kind of pose the scene films as (PoseClass.h); Unknown until read, for an unknown id or a scene without pose tags
+		PoseClass::Pose PoseOf(const std::string& a_sceneId);
 		// the scene's furniture type in lower case ("" = none, "bed", ...); nullopt until the files are read or for an unknown id
 		std::optional<std::string> FurnitureOf(const std::string& a_sceneId);
 		// OStim's FurnitureType::isChildOf: a_type is a_of or one of its subtypes ("" = "none"; "bed" is a child of "none")

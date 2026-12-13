@@ -16,6 +16,7 @@
 #include "Camera.h"
 #include "CameraZoom.h"
 #include "Scene.h"
+#include "Scenes.h"
 
 namespace OSV::Camera
 {
@@ -1047,8 +1048,64 @@ namespace OSV::Camera
 		});
 	}
 
+	// ---------------------------------------------------------------- a new shot when the pose changes
+	//
+	// Cinematic OStim Camera keeps its shot when the scene changes group (standing to lying, say) until its Shortest
+	// Shot has run (iMinShot, 6 s by default; with the shot clock up to 12 s): meanwhile the old standing shot frames the
+	// ceiling above the bodies. When OStim VN's scene moves to another pose class (PoseClass.h), a moment later
+	// (CameraReframeDelayMs: COC's key script reports the new scene kind first) it asks COC for a new shot of the new
+	// group through CinematicOStimCamera.CutNow, a native COC doesn't have yet (notes: the upstream patch). Without it,
+	// or without COC, nothing happens; COC re-frames on its own clock as before.
+	namespace
+	{
+		std::atomic<int>           g_pose{ 0 };           // PoseClass::Pose of the scene now (0 = not known yet)
+		std::atomic<std::uint64_t> g_reframeSeq{ 0 };
+		int                        g_cutNow = -1;         // COC has CutNow: -1 not checked yet, 0 no, 1 yes (game thread)
+
+		bool CocHasCutNow()
+		{
+			if (g_cutNow >= 0) return g_cutNow == 1;
+			g_cutNow = 0;
+			const auto vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
+			RE::BSTSmartPointer<RE::BSScript::ObjectTypeInfo> info;
+			if (vm && vm->GetScriptObjectType1(RE::BSFixedString("CinematicOStimCamera"), info) && info) {
+				const auto funcs = info->GetGlobalFuncIter();
+				for (std::uint32_t i = 0; funcs && i < info->GetNumGlobalFuncs(); ++i)
+					if (funcs[i].func && funcs[i].func->GetName() == "CutNow") g_cutNow = 1;
+			}
+			logger::info("camera: re-frame: Cinematic OStim Camera {}", g_cutNow == 1 ? "has CutNow" :
+				"has no CutNow (an older build): it re-frames a pose change on its own clock");
+			return g_cutNow == 1;
+		}
+	}
+
+	void PoseChanged(std::uint32_t a_thread, const std::string& a_sceneId)
+	{
+		if (a_sceneId.empty() || Scenes::IsTransition(a_sceneId)) return;   // a transition plays between the poses
+		const auto pose = Scenes::PoseOf(a_sceneId);
+		if (pose == PoseClass::Pose::Unknown) return;
+		const auto was = static_cast<PoseClass::Pose>(g_pose.exchange(static_cast<int>(pose)));
+		if (was == PoseClass::Pose::Unknown || was == pose) return;
+		const auto& s = GetSettings();
+		if (!s.cameraReframe || !CocLoaded() || !CocHasCutNow()) return;
+		const auto seq = ++g_reframeSeq;
+		logger::info("camera: re-frame: thread {} moved from {} to {} ({}); a new shot in {} ms", a_thread, PoseClass::Name(was),
+			PoseClass::Name(pose), a_sceneId, s.cameraReframeMs);
+		After(static_cast<int>(s.cameraReframeMs), [seq, a_thread]() {
+			if (g_reframeSeq.load() != seq) return;   // the scene ended or moved again: that move's own cut, if any
+			const auto vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
+			RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> cb{ new IntCallback([a_thread](bool a_ok, int a_v) {
+				if (!a_ok || !a_v) logger::info("camera: re-frame: thread {}: Cinematic OStim Camera took no new shot (not filming, or Hold This Shot)", a_thread);
+			}) };
+			const auto args = RE::MakeFunctionArguments(RE::BSFixedString("OStim VN"));
+			if (!vm || !vm->DispatchStaticCall("CinematicOStimCamera", "CutNow", args, cb)) logger::warn("camera: re-frame: CinematicOStimCamera.CutNow could not be called");
+		});
+	}
+
 	void SceneEnd()
 	{
+		g_pose = 0;
+		++g_reframeSeq;
 		++g_playerSceneSeq;
 		g_running = false;
 		++g_holdSeq;
