@@ -18,6 +18,8 @@ namespace OSV::Scene
 		constexpr const char* kMetaTest = "osv:test";      // ... as a dev test (OSVTest)
 		std::atomic<std::uint64_t> g_stopEpoch{ 0 };   // OStim VN asked OStim to stop the scene of this epoch (SceneEnd.h)
 		std::atomic<long long>     g_stopAtMs{ 0 };    // ... at this steady-clock time
+		// Only the migration callback may rebind the story. The intervening end/start belong to the same run.
+		bool g_swapping = false;
 		json                  g_lastOStim = json::object();   // the OStim part of the last full state (game thread only)
 
 		// OStim is closing the thread we asked it to stop: no more calls into it (SceneEnd.h)
@@ -140,7 +142,7 @@ namespace OSV::Scene
 					if (g_epoch.load() != a_epoch) break;
 					SKSE::GetTaskInterface()->AddTask([a_epoch]() {
 						if (g_epoch.load() == a_epoch && g_active.load() && !Stopping()) {
-							if (g_join.on && !g_watch) return;
+							if (g_swapping || (g_join.on && !g_watch)) return;
 							if (g_watch) {
 								WatchTick();   // the backstop for a missed end event, and the distance
 								if (g_epoch.load() != a_epoch || !g_active.load()) return;
@@ -301,6 +303,8 @@ namespace OSV::Scene
 			const auto epoch = ++g_epoch;
 			g_lastSent.clear();
 			g_test.clear();
+			g_overrides.clear();
+			g_partialClothes.clear();
 			// Only the ID from this thread's metadata can claim a pending request.
 			bool test = false;
 			std::string request;
@@ -558,7 +562,7 @@ namespace OSV::Scene
 				const bool end = a_event->eventName == "ostim_thread_end";
 				if (!node && !end) return RE::BSEventNotifyControl::kContinue;
 				SKSE::GetTaskInterface()->AddTask([node, thread, epoch, scene = node ? Str(a_event->strArg.c_str()) : std::string()]() {
-					if (!g_watch || g_watchThread.load() != thread || g_epoch.load() != epoch || !g_active.load()) return;
+					if (g_swapping || !g_watch || g_watchThread.load() != thread || g_epoch.load() != epoch || !g_active.load()) return;
 					if (node) {
 						++g_watchNodeRevision;
 						WatchNode(scene);
@@ -601,6 +605,10 @@ namespace OSV::Scene
 			const auto climaxThread = a_type == TA::ThreadEvent::ThreadStarted || a_type == TA::ThreadEvent::ThreadEnded
 				? Climax::ThreadBoundary() : 0;
 			SKSE::GetTaskInterface()->AddTask([a_type, a_id, climaxThread]() {
+				if (g_swapping && !g_watch && a_id == g_threadId.load()) {
+					if (climaxThread) g_climaxThread = climaxThread;
+					return;
+				}
 				switch (a_type) {
 				case TA::ThreadEvent::ThreadStarted: OnStart(a_id, climaxThread); break;
 				case TA::ThreadEvent::ThreadEnded:
@@ -720,7 +728,7 @@ namespace OSV::Scene
 			s["lang"] = std::string(lang->GetString());
 		}
 		if (!g_thread || !g_active.load()) return s;
-		if (Stopping()) {
+		if (g_swapping || Stopping()) {
 			// OStim's loop thread may be deleting the thread right now: the last state we read, no calls into OStim
 			s.update(g_lastOStim);
 			s["stopping"] = true;
@@ -790,6 +798,72 @@ namespace OSV::Scene
 		g_lastSent = text;
 		View::Send(json{ { "type", "state" }, { "data", std::move(s) } }.dump());
 		logger::debug("state pushed ({})", a_why);
+	}
+
+	void Positions(const json& a_ids, std::uint64_t a_epoch, const std::string& a_beat, std::function<void(bool)> a_done)
+	{
+		const auto old = g_threadId.load();
+		const auto refuse = [old, a_beat, a_done](const std::string& why) {
+			logger::warn("positions: beat {} on thread {}: {}; continuing without swap", a_beat, old, why);
+			a_done(false);
+		};
+		std::string err;
+		if (g_swapping || a_epoch != Epoch() || PlayingScript().empty() || !Ready(err))
+			return refuse(err.empty() ? "story changed or busy" : err);
+
+		const auto actors = Actors();
+		std::vector<RE::FormID> ids;
+		if (!a_ids.is_array() || a_ids.size() != actors.size() || actors.empty()) return refuse("wrong actor count");
+		bool same = true;
+		for (const auto& value : a_ids) {
+			const auto id = value.is_number_unsigned() ? value.get<RE::FormID>() : 0;
+			const auto slot = g_thread->GetActorPosition(old, id);
+			if (slot < 0 || std::find(ids.begin(), ids.end(), id) != ids.end()) return refuse("missing or duplicate actor");
+			if (static_cast<std::size_t>(slot) != ids.size()) same = false;
+			ids.push_back(id);
+		}
+		if (same) return a_done(true);
+		const auto count = static_cast<std::uint32_t>(ids.size());
+		if (!g_thread->HasCompatibleNode(old, ids.data(), count)) return refuse("no compatible node");
+
+		const auto speed = g_thread->GetCurrentSpeed(old);
+		using Completion = std::function<void(std::int32_t)>;
+		auto* ctx = new Completion([=](std::int32_t next) {
+			if (!g_swapping || a_epoch != Epoch()) return;
+			g_swapping = false;
+			if (next < 0) return refuse("OStim migration failed");
+			g_threadId = static_cast<std::uint32_t>(next);
+			g_playingCast = ActorHandles(Actors());
+			if (g_watch) {
+				g_watchThread = g_threadId.load();
+				Climax::SetWatchThread(g_threadId.load());
+			} else {
+				Climax::StoryPlaying(g_climaxThread, true);
+			}
+			std::string slots;
+			for (const auto id : ids)
+				slots += fmt::format(" {:08X}={}", id, g_thread->GetActorPosition(g_threadId.load(), id));
+			logger::info("positions: beat {} migrated thread {} -> {}, GetActorPosition:{}", a_beat, old, next, slots);
+			std::string error;
+			if (g_thread->GetCurrentSpeed(g_threadId.load()) != speed) SetSpeed(speed, error);
+			auto clothes = json::array();
+			for (const auto& [actor, masks] : g_partialClothes) {
+				if (masks.on) clothes.push_back({ { "formId", actor }, { "dress", true }, { "mask", masks.on } });
+				if (masks.off) clothes.push_back({ { "formId", actor }, { "dress", false }, { "mask", masks.off } });
+			}
+			if (!clothes.empty() && !Clothes(clothes, error)) logger::warn("positions: restoring clothes: {}", error);
+			auto ops = json::array();
+			for (const auto& entry : g_overrides) ops.push_back(entry.second);
+			if (!ops.empty() && !ActorOps(ops, error)) logger::warn("positions: restoring actors: {}", error);
+			Push("positions", true);
+			a_done(true);
+		});
+		g_swapping = true;
+		// OStim calls back even on synchronous refusal, possibly under its thread lock.
+		g_thread->MigrateThread(old, ids.data(), count, [](std::int32_t next, void* context) {
+			const std::unique_ptr<Completion> finish(static_cast<Completion*>(context));
+			SKSE::GetTaskInterface()->AddTask([next, done = std::move(*finish)]() { done(next); });
+		}, ctx, 500);
 	}
 
 	bool Navigate(const std::string& a_sceneId, std::string& a_err)
@@ -1007,6 +1081,9 @@ namespace OSV::Scene
 		Camera::RestoreHandedOffSettings();
 		ClearWatch();
 		g_join = {};
+		g_swapping = false;
+		g_overrides.clear();
+		g_partialClothes.clear();
 		Scripts::CaptureDroppedRun(g_storyLifetime.Playing(g_epoch.load()), g_playingRun);
 		Scripts::CaptureDroppedRun(g_script, g_scriptRun);
 		PendingRequest dropped;

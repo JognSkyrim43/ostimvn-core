@@ -11,6 +11,7 @@ namespace OSV
 		std::uint64_t Epoch();             // identity of the current scene for queued page requests
 		json State();                      // the page's snapshot (see view/js/app.js)
 		void Push(const char* a_why, bool a_force);
+		void Positions(const json& a_ids, std::uint64_t a_epoch, const std::string& a_beat, std::function<void(bool)> a_done);
 		bool Navigate(const std::string& a_sceneId, std::string& a_err);
 		bool Jump(const std::string& a_sceneId, std::string& a_err, bool a_propFallback = false);      // straight to any scene (no transition)
 		void AnnotatePropFallbacks(json& a_scripts);   // overlay copy only; script selection never sees prop flags

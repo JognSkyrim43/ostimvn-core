@@ -107,6 +107,34 @@ const STORY = {
 (async () => {
   {
     const T = sandbox();
+    // Delayed migration must precede a move. The new NPC order must not transfer a role's actions.
+    T.st.actors.push({ formId: 42, excitement: 12, climaxes: 0 });
+    T.ctx.OSV_SCRIPTS = { turns: { title: "Turns", start: "a", cast: { guide: {}, guest: {} }, beats: {
+      a: { say: [{ text: "Ready?" }], next: "b" },
+      b: { positions: ["guest", "guide", "player"], scene: "S2", mute: { guide: true }, say: [{ text: "Go." }], end: true },
+    } } };
+    let finish;
+    const call = T.ctx.Bridge.call;
+    T.ctx.Bridge.call = (op, args) => {
+      const reply = call(op, args);
+      return op === "positions" ? new Promise((resolve) => { finish = resolve; }) : reply;
+    };
+    T.D.begin(T.st, { name: "turns" });
+    T.D.forward();
+    ok(T.D.busy() && !T.ops("jump").length && T.ops("positions")[0].args.ids.join() === "42,4660,20", "wait for the requested actor order before navigating");
+    T.st.actors.reverse(); T.push();
+    finish({ ok: true });
+    await new Promise(setImmediate);
+    T.push();
+    ok(T.st.sceneId === "S2" && T.lines() === "Go." && T.ops("actors")[0].args.list[0].formId === 0x1234, "the guide keeps their action after the NPCs trade slots");
+    T.D.back();
+    ok(T.ops("positions")[1]?.args.ids.join() === "20,4660,42", "Back restores the opening order even without positions on that beat");
+    finish({ ok: false });
+    await new Promise(setImmediate);
+    ok(!T.D.busy() && T.lines() === "Ready?" && T.st.sceneId === "S2", "a refused swap keeps the live scene and shows the destination lines");
+  }
+  {
+    const T = sandbox();
     const bench = "OStimBench2PBothSittingFF", standing = "OStim2PStandingCloseFF";
     const story = { title: "Props", start: "opening", beats: {
       opening: { scene: "LeitoLesbianDildo2-1", scenePropMissing: "SLAL_AnimationsByLeito.esp",

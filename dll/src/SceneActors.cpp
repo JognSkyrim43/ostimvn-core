@@ -158,6 +158,15 @@ namespace OSV::Scene
 			// OStim leaves what its own undressing mask skips (most helmets): OStim VN takes the head items itself, and puts
 			// them back on `dress` and at the scene's end. Not in a dev test or a story whose setup says undress: false.
 			const auto umask = static_cast<std::uint32_t>(mask);
+			// Migration restores OStim's full undress flag only. Remember the latest partial change per slot.
+			if (sent) {
+				if (!umask) g_partialClothes.erase(formId);
+				else {
+					auto& change = g_partialClothes[formId];
+					(dress ? change.on : change.off) |= umask;
+					(dress ? change.off : change.on) &= ~umask;
+				}
+			}
 			if (dress) {
 				RestoreHeadGear(formId, umask);
 			} else if (HeadGear::Reaches(umask) && g_test.empty()) {
@@ -244,6 +253,12 @@ namespace OSV::Scene
 				sent = vm->DispatchStaticCall("OActor", act == "equip" ? "EquipObject" : "UnequipObject", args, none);
 			} else {
 				known = false;
+			}
+			if (sent && (act == "expression" || act == "stall" || act == "permit" || act == "mute" || act == "unmute")) {
+				const auto key = std::make_pair(formId, act == "permit" ? std::string("stall") : act == "unmute" ? std::string("mute") : act);
+				if (act == "permit" || act == "unmute" || (act == "expression" && (text.empty() || text == "none")))
+					g_overrides.erase(key);
+				else g_overrides[key] = e;
 			}
 			if (!known) logger::warn("actors: unknown act '{}'", act);
 			else logger::info("actors: {} {}{}{}", act, ActorName(formId), text.empty() ? "" : " " + text, sent ? "" : " (OActor could not be called)");

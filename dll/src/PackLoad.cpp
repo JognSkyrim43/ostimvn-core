@@ -145,6 +145,7 @@ namespace OSV::Scripts::detail
 						return n.is_object() && n.contains("beat") && n["beat"].is_string();
 					}))) return at + "next is not a beat id or a list of { beat, requires? }";
 				}
+				if (beat.contains("positions") && !strList(beat["positions"])) return at + "positions is not a list of roles";
 				if (beat.contains("speed") && !beat["speed"].is_number()) return at + "speed is not a number";
 				if (beat.contains("choices") && !(beat["choices"].is_array() && std::ranges::all_of(beat["choices"], [](const json& c) { return c.is_object() && (!c.contains("next") || c["next"].is_string()); })))
 					return at + "choices is not a list of { text, next }";

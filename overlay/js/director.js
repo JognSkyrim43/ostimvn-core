@@ -30,6 +30,7 @@
   let sawWant = false;   // a beat's scene is a transition (an undressing scene): it was on screen, OStim moves on by itself
   let undo = [];   // one entry per D.path step: { flag: value before the step } to restore on Back
   let scenes = []; // one entry per D.path step: the OStim scene on screen when that beat was left, so Back can return to it
+  let order = [], orders = [], castOrder = []; // OStim slots by form ID, Back snapshots, stable dialogue order
   let excs = [];   // one entry per D.path step: { formId: excitement } when that beat was entered, so Back can restore it
   let exc = null;  // ... of the beat on screen
   let portraits = []; // one entry per D.path step: portrait state before that visit's first line
@@ -47,7 +48,7 @@
   // OStim finds a scene id in any letter case and reports its own spelling: compare the ids that way
   const same = (a, b) => !!a && !!b && String(a).toLowerCase() === String(b).toLowerCase();
 
-  function clearHistory() { D.path = []; undo = []; scenes = []; excs = []; portraits = []; }
+  function clearHistory() { D.path = []; undo = []; scenes = []; orders = []; excs = []; portraits = []; }
 
   /** the cast's roles bound to the scene's actors. `bound` (state.roles, { role: formId }): the DLL's binding, made once
       when the story was picked (on the order the actors were given in), so a role keeps its actor in any slot: taken as
@@ -128,6 +129,7 @@
     D.script = (window.OSV_SCRIPTS || {})[D.name] || null;
     if (!D.script) { if (D.name) log("unknown script '" + D.name + "'", "error"); D.name = ""; return false; }
     D.lastScript = D.name;
+    order = castOrder = (st.actors || []).map((a) => a.formId);
     roles = bindCast(D.script.cast, st && st.actors, st && st.script === D.name ? st.roles : null);   // the DLL's binding is the bound script's
     if (window.VN && VN.setRoles) VN.setRoles(roles, D.script.cast);
     replaying = !!(st && st.replaying);
@@ -178,10 +180,37 @@
   }
 
   /** go to a beat: move the OStim scene there if needed, then show its lines (from the end when walking back) */
-  function go(id, backwards, sceneOverride, before = VN.portraitState()) {
+  function go(id, backwards, sceneOverride, before = VN.portraitState(), previousOrder) {
     const b = beat(id);
     if (!b) return fail(id, "no beat '" + id + "' in the script");
     D.beatId = id; readAt = 0; portraitStart = before;
+    let ids = previousOrder;
+    if (!ids && Array.isArray(b.positions)) {
+      ids = b.positions.map((role) => {
+        if (typeof role !== "string" || (role !== "player" && !Object.prototype.hasOwnProperty.call(roles, role))) return null;
+        const actor = OsvActions.actorsOf(role, D.st.actors, slotOf)[0];
+        return actor ? actor.formId : null;
+      });
+    }
+    if (ids && (!previousOrder || ids.join() !== order.join())) {
+      const my = token;
+      D.moving = true;
+      VN.load([], false);
+      Bridge.call("positions", { ids, sceneEpoch, beat: id }).catch((e) => {
+        log("positions: " + e.message, "error");
+      }).then((result) => {
+        if (my !== token || D.beatId !== id) return;
+        // A refused change may leave the cast incompatible with the requested scene. Keep reading here.
+        if (!result?.ok) return show(id, backwards);
+        order = ids;
+        enterScene(id, backwards, sceneOverride, b);
+      });
+      return;
+    }
+    enterScene(id, backwards, sceneOverride, b);
+  }
+
+  function enterScene(id, backwards, sceneOverride, b) {
     // walking back to a beat with no scene of its own returns to the scene it was shown in
     // a start beat without a scene: the thread started in the story's first scene (the DLL's StartScene), so its
     // lines show where the thread is, and the first beat with a scene finds the thread there already
@@ -333,6 +362,7 @@
     window.ReviewNotes?.visit(D, { beat: D.beatId, nextBeat: id });
     undo.push({});
     scenes.push(D.st && D.st.sceneId);
+    orders.push(order);
     excs.push(exc);
     portraits.push(portraitStart);
     D.path.push(D.beatId);
@@ -349,6 +379,9 @@
 
   D.onState = function (st) {
     if (!st) return;
+    // Partner keys, portrait history and role bindings use the original cast order even after NPCs trade slots.
+    if (D.active && st.actors && castOrder.length && (st.sceneEpoch || 0) === sceneEpoch)
+      st.actors.sort((a, b) => castOrder.indexOf(a.formId) - castOrder.indexOf(b.formId));
     D.st = st;
     if (st.finaleReading) { seq = null; return; }   // the stopped NPC thread cannot finish a sequence or take another route
     const playing = seq;
@@ -401,6 +434,13 @@
     D.moving = true;
     VN.refresh();
     try {
+      // Replay checks the exact cast in opening slot order.
+      if (order.join() !== castOrder.join()) {
+        const result = await Bridge.call("positions", { ids: castOrder, sceneEpoch, beat: D.beatId });
+        if (my !== token) return;
+        if (!result.ok) throw new Error("cast");
+        order = castOrder;
+      }
       await complete();
       if (my !== token) return;
       const st = await Bridge.call("replay", { script: D.name, sceneEpoch });
@@ -476,6 +516,7 @@
     window.ReviewNotes?.choice(D, beat().choices, choiceIndex);
     sets(c.sets, step); event({ kind: "choice", beat: D.beatId, choice: choiceIndex });
     scenes.push(D.st && D.st.sceneId);
+    orders.push(order);
     excs.push(exc);
     portraits.push(portraitStart);
     D.path.push(D.beatId);
@@ -487,12 +528,12 @@
   D.back = function () {
     if (!D.canBack()) return;
     const id = D.path.pop(), step = undo.pop() || {}, sceneBack = scenes.pop(), saved = excs.pop();
-    const before = portraits.pop();
+    const before = portraits.pop(), previousOrder = orders.pop();
     const restore = () => {
       sets(step);   // old values, as numbers
       event({ kind: "back", beat: id });
       restoreExcitement(saved); exc = saved || null;
-      go(id, true, sceneBack, before);
+      go(id, true, sceneBack, before, previousOrder);
     };
     const writes = undoWrites.get(step);
     if (!writes || !writes.size) { restore(); return; }

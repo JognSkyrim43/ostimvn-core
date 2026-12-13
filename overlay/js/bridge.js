@@ -194,6 +194,7 @@
             return Promise.resolve({});
           case "open-characters": window.open(Api.base() + "/characters.html", "_blank"); return Promise.resolve({});
           case "jump": st.sceneId = st.name = a.sceneId; st.speed = 0; st.transition = false; setTimeout(() => push("node"), 150); return Promise.resolve({});
+          case "positions": return Promise.resolve({ ok: true });
           case "speed": st.speed = Math.max(0, Math.min(st.maxSpeed, a.value | 0)); setTimeout(() => push("state"), 50); return Promise.resolve({});
           case "auto": st.auto = !!a.on; setTimeout(() => push("state"), 50); return Promise.resolve({});
           case "actors":   // faces, excitement, climax, objects, moans (js/actions.js): excitement and climaxes change, the rest logs

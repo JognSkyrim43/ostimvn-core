@@ -194,6 +194,38 @@ namespace OSV::Scripts
 			PairLocked();
 		}
 
+		// A role's actual actor is bound only at start. Beyond a positions beat the loader can check
+		// the cast in any order. Studio checks the specific order along each path.
+		std::set<std::string> ReorderedBeats(const json& script)
+		{
+			const auto& beats = script.at("beats");
+			std::set<std::string> result;
+			std::vector<std::string> todo;
+			for (const auto& [id, beat] : beats.items())
+				if (beat.contains("positions")) todo.push_back(id);
+			const auto jumps = [&](const json& source) {
+				if (source.contains("onClimax"))
+					for (const auto& target : source["onClimax"])
+						if (target.is_string()) todo.push_back(target.get<std::string>());
+			};
+			if (!todo.empty()) jumps(script);
+			while (!todo.empty()) {
+				const auto id = todo.back();
+				todo.pop_back();
+				if (!beats.contains(id) || !result.insert(id).second) continue;
+				const auto& beat = beats[id];
+				jumps(beat);
+				if (beat.contains("choices"))
+					for (const auto& choice : beat["choices"]) todo.push_back(StrOf(choice, "next"));
+				if (beat.contains("next")) {
+					const auto& next = beat["next"];
+					if (next.is_string()) todo.push_back(next.get<std::string>());
+					else for (const auto& step : next) todo.push_back(StrOf(step, "beat"));
+				}
+			}
+			return result;
+		}
+
 		// Once OStim's scene files are read (Scenes::Preload, a background thread; never on the game thread): every story's
 		// opening scene (its resolved start beat's scene, else a stable scene in file order) and its
 		// slots and dominant slots (the actor order at a start uses them), and the versions with a `pairing`: seated in
@@ -290,9 +322,11 @@ namespace OSV::Scripts
 					for (const auto& x : *first) dom.push_back(x.role == "dom");
 				}
 				if (p.empty() || st->off.contains(id)) continue;
+				const auto reordered = ReorderedBeats(sc);
 				if (first) {
 					std::vector<std::vector<const Slots*>> beats;
 					for (const auto& b : ids) {
+						if (reordered.contains(b)) continue;
 						auto& list = beats.emplace_back();
 						for (const auto& scene : beatScenes(sc["beats"][b]))
 							if (const auto s = slotsOf(scene); s && !s->empty() && Scene::SceneExists(scene)) list.push_back(s);
@@ -312,9 +346,9 @@ namespace OSV::Scripts
 					for (const auto& scene : beatScenes(sc["beats"][b])) {
 						const auto s = slotsOf(scene);
 						if (!s || !Scene::SceneExists(scene)) continue;
-						if (SlotsFit(p, *s)) continue;
+						if (SlotsFit(p, *s) || (reordered.contains(b) && !Seat(p, *s, {}).empty())) continue;
 						why = "beat " + b + ": scene " + scene + " has " + std::to_string(s->size()) + " actors (" + SlotsText(*s) + "), the story's actors sit as " + SlotsText(p) +
-						      (!Seat(p, *s, {}).empty() ? " (the same people in other slots: OStim keeps each actor in their slot for the whole scene)" : "");
+						      (!Seat(p, *s, {}).empty() ? " (the same actors in other slots: set positions on the beat)" : "");
 						break;
 					}
 					if (!why.empty()) break;

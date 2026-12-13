@@ -59,6 +59,10 @@ namespace OSV::Dispatcher
 			if (op == "ready" || op == "state") {
 				if (op == "ready") logger::info("page ready");
 				data = Scene::State();
+			} else if (op == "positions") {
+				Scene::Positions(args.at("ids"), args.at("sceneEpoch").get<std::uint64_t>(), args.at("beat").get<std::string>(),
+					[id](bool changed) { View::Reply(id, true, json{ { "ok", changed } }); });
+				return;
 			} else if (op == "navigate") {
 				ok = Scene::Navigate(args.value("sceneId", std::string()), err);
 			} else if (op == "jump") {

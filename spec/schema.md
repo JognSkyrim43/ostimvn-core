@@ -54,6 +54,14 @@ you, pick one: show or hide, which way the art looks, size, and the image for ea
 The script format (every field, its type, default and behaviour) is in `ostimvn-studio/docs/reference.md`; how a story plays is its
 section 14. The formal schema is `spec/script.schema.json`. This file keeps how the overlay shows texts.
 
+**Beat positions.** A beat may set `positions` to the full list of cast roles in OStim slot order.
+Include `player` once in a player scene and omit it in a watch scene. Each actor appears once.
+For example, in an FF scene where slot one leads, start with `setup.positions: ["player", "guide"]`
+and put `"positions": ["guide", "player"]` on the beat where the guide takes over.
+The order applies before the beat's scene and follows the chosen path until another beat changes it.
+A change fades through an OStim thread migration. The story and role bindings continue. A refused
+change logs a warning and leaves the order alone.
+
 **Stories in a row (`then`).** An end beat's `then` (`{ story, furniture, ref, radius, fallback }`) keeps the OStim
 scene going: the same people move to the furniture (OStim's ChangeFurniture, a short fade) and the next story plays.
 The overlay shows no story for that moment, then the next one's title. Details: `docs/api.md` section 5, "Then".

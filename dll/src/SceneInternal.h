@@ -60,6 +60,10 @@ namespace OSV::Scene
 		inline bool                  g_replaying = false;
 		inline json                  g_offers = json::array();   // scripts with trigger "manual" the player may start (game thread only)
 		inline std::uint64_t         g_startSeq = 0;        // bumps on every start / end event: a late metadata answer for an old one is dropped
+		// Persistent OActor overrides that OStim's migration snapshot omits, keyed by actor and setting.
+		inline std::map<std::pair<RE::FormID, std::string>, json> g_overrides;
+		struct PartialClothes { std::uint32_t off = 0, on = 0; };
+		inline std::map<RE::FormID, PartialClothes> g_partialClothes;
 		inline bool                  g_owned = false;       // the running player thread was started through OStim VN
 		inline std::map<std::string, std::uint32_t> g_roles;          // the cast bound to the thread's actors: role -> FormID (state.roles)
 		// watch stories: the thread holds only NPCs and the player watches (BindWatch, docs/api.md section 12)
