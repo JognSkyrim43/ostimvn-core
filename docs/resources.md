@@ -56,7 +56,7 @@ Two actors, MF slots. The furniture type is the scene file's
 | `OARE_TableKiss` | Open Animations RE | table | kiss at a table |
 | `OARE_ShelfReadingKiss` | Open Animations RE | shelf | reading at a shelf, kiss |
 
-The dev test `osvdev-furniture` (`tests/packs/ostimvn-dev/osvdev-furniture.json`) uses the base OStim chair ones.
+The dev test `osvdev-furniture` (`tests/packs/ostimvn-dev/osvdev-furniture.json`) uses the base OStim chair ones; `osvdev-bedsnap` (same file folder) tests "Snap to nearby bed if free" with Bloo's BDG `BDG_Lay_Idle` and `BDG_Lay_Idle_Sleep` (base stand-in `OStim2PBothLyingMF`), and `osvdev-bedsnap-standing` is its standing control.
 
 ### Solo test scenes (one actor: the player alone)
 

@@ -78,7 +78,7 @@ and the mod still work with any content on the user's machine; this rule covers 
 ## Dev tests
 
 - The dev test scripts are ordinary script packs with `trigger: "test"`: `osvdev-basic` in `tests/packs/ostimvn/`, and
-  `osvdev-api`, `osvdev-dom`, `osvdev-fallback`, `osvdev-no-fallback`, `osvdev-furniture`, `osvdev-solo` in
+  `osvdev-api`, `osvdev-dom`, `osvdev-fallback`, `osvdev-no-fallback`, `osvdev-furniture`, `osvdev-bedsnap`, `osvdev-solo` in
   `tests/packs/ostimvn-dev/` (neither is shipped; a dev install stages `ostimvn/`; copy the others into the installed mod's `OStimVN/scripts/` for a session).
 - `OSVTest` (console; only with `[Dev] Commands = 1` in `OStimVN.ini`: `tools/stage.ps1` sets it for dev installs, the
   player file ships 0; it also needs a dev install: the release files leave out `osvdev-basic` and `js/test.js`, so

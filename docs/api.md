@@ -353,6 +353,26 @@ jump into a scene whose furniture doesn't fit the running scene's
 (`OStimVN.log`: `jump -> <id> refused: scene <id> is for a bed, the running scene has no furniture`); the story then
 stops with "The scene could not move on", like any failed jump. The Studio's checker warns about such beats.
 
+**Snap to nearby bed if free** (the Studio's Story → Scene setup → Furniture checkbox) is optional furniture:
+`"furniture": { "type": "bed", "radius": 512, "required": false }`. When a free bed is within the radius,
+`StartScript` starts the story on it, and OStim places furniture-less scenes (lying, kneeling, on all fours) on the
+mattress; otherwise the same opening plays on the floor where the actors stand, and nothing else changes:
+
+- The search starts at the first actor who is not the player (else the player). OStim returns the nearest free bed:
+  not disabled, not in use and not in another scene; single beds, double beds and bedrolls all count. Optional
+  furniture is searched on the same floor only (within 96 units of height, as OStim's own bed search), so a bed
+  upstairs or in the cellar isn't taken. Required furniture keeps the plain radius.
+- `OStimVN.log` has one line per start with the outcome:
+  `OStimVN.StartScript(<story>): furniture bed, radius 512.000000: on doublebed [ObjectReference < (0001A2B3)>]; opening <scene>`
+  or `...: on the floor: no free bed within 512.000000 on this floor; opening <scene>`.
+- Every beat must work on both. A standing scene plays standing on the mattress when a bed was found. A scene that
+  needs a bed can't play on the floor: the Director refuses the jump (`jump -> <id> refused: scene <id> is for a
+  bed, the thread has no furniture`) and the story stops. When the opening needs a bed and none is free,
+  `StartScript` takes an OStim intro scene for the floor instead. The Studio's scene picker has a "Works on bed or
+  floor" filter (every actor lying, kneeling or on all fours, no furniture) and the checker warns about the rest.
+- For a story that is part standing and part on a bed, keep it on the floor and move to a bed with `then` and a
+  `fallback` story (below): the fallback plays where they are when no bed is free.
+
 A script that names no start `scene` still starts in one: `StartScript` asks OStim's own library for an "intro" scene
 (else an "idle" one) for those actors and that furniture, as OStim would. Only when OStim has none does the thread start
 without one, and then OStim asks its questions. With OStim's "intended sex only" setting, an MF start scene needs one

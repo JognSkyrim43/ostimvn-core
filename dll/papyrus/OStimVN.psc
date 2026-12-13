@@ -144,8 +144,14 @@ int Function StartQuestScript(string scriptId, Actor[] actors, string questRun) 
 	ObjectReference furnitureRef = None
 	string useType = FurnitureType(version)
 	string actualType = ""
+	bool furnitureRequired = RequiredFurniture(version) != ""
 	if useType != ""
-		furnitureRef = FindFurnitureNear(useType, ordered, FurnitureRadius(version))
+		; optional furniture ("Snap to nearby bed if free"): only on the same floor, as OStim's own bed search
+		float sameFloor = 0.0
+		if !furnitureRequired
+			sameFloor = 96.0
+		endif
+		furnitureRef = FindFurnitureNearOnFloor(useType, ordered, FurnitureRadius(version), sameFloor)
 	endif
 	if furnitureRef
 		OThreadBuilder.SetFurniture(b, furnitureRef)
@@ -156,10 +162,26 @@ int Function StartQuestScript(string scriptId, Actor[] actors, string questRun) 
 	; Always a starting scene: without one OStim asks who the player plays and offers to add nearby actors (its "add
 	; actors at start" option), and a third actor breaks a two-person story. OStim's own setting is left alone.
 	string startScene = StartSceneOf(version)
+	string authoredStart = startScene
 	if startScene == "" || !StartSceneFitsFurniture(startScene, actualType)
 		startScene = FallbackStartScene(ordered, furnitureRef)
 	endif
-	if startScene == "" || (useType != "" && RequiredFurniture(version) != "" && !furnitureRef)
+	if useType != ""
+		; one line per start: where the story plays (docs/api.md section 5, "Furniture")
+		string where = "on the floor: no free " + useType + " within " + FurnitureRadius(version) + " on this floor"
+		if furnitureRequired
+			where = "no " + useType + " within " + FurnitureRadius(version)
+		endif
+		if furnitureRef
+			where = "on " + actualType + " " + furnitureRef
+		endif
+		string opening = "opening " + startScene
+		if authoredStart != "" && authoredStart != startScene
+			opening = opening + " (" + authoredStart + " doesn't fit there)"
+		endif
+		Log("OStimVN.StartScript(" + version + "): furniture " + useType + ", radius " + FurnitureRadius(version) + ": " + where + "; " + opening)
+	endif
+	if startScene == "" || (useType != "" && furnitureRequired && !furnitureRef)
 		OThreadBuilder.Cancel(b)
 		Log("OStimVN.StartScript(" + version + "): no compatible opening for the ordered actors and furniture")
 		string missing = MissingAnimations(version)
@@ -275,7 +297,14 @@ ObjectReference Function FindBed(ObjectReference center, float radius = 1500.0) 
 EndFunction
 
 ; Furniture of an OStim type ("bed", ...) near the first of the actors that is not the player, or near the player.
+; OStim returns the nearest free one (not disabled, in use or in another scene); "bed" includes its subtypes (single
+; and double beds, bedrolls).
 ObjectReference Function FindFurnitureNear(string type, Actor[] actors, float radius = 1500.0) global
+	return FindFurnitureNearOnFloor(type, actors, radius, 0.0)
+EndFunction
+
+; FindFurnitureNear within sameFloor height of that actor (0.0: any height).
+ObjectReference Function FindFurnitureNearOnFloor(string type, Actor[] actors, float radius, float sameFloor) global
 	ObjectReference center = Game.GetPlayer()
 	int i = 0
 	while i < actors.Length
@@ -285,7 +314,7 @@ ObjectReference Function FindFurnitureNear(string type, Actor[] actors, float ra
 		endif
 		i += 1
 	endwhile
-	return OFurniture.FindFurnitureOfType(type, center, radius)
+	return OFurniture.FindFurnitureOfType(type, center, radius, sameFloor)
 EndFunction
 
 ; ---------------------------------------------------------------------------------------------------------------------
