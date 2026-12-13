@@ -840,6 +840,7 @@ Rules
   and `camera: focus main|seat via coc|shoulder|front`.
 - **Dev test.** `tests/packs/ostimvn-dev/osvdev-watch-seat.json`: `OSVCall watch osvdev-watch-seat` (Lydia and Aela,
   a chair near; focus switches by beat, a seat climax, leave, and a join to `osvdev-watch-seat-join`).
+  `OSVCall focus main|seat` is the player's switch from the console (the same as the page's button).
 
 Limits (v1): a thread OStim ends (combat, death, the NPCs leaving the cell) ends the story outside the scripted finale fallback.
 Studio's `new_story` / `would_play` / `find_scenes` do not yet take NPC-only casts

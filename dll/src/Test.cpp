@@ -332,6 +332,11 @@ namespace OSV::Test
 				// the watch camera now: "cinematic" (Cinematic OStim Camera films), "ostim" (OStim's scene camera), or "none"
 				Print(std::string("watching: ") + (Scene::Watching() ? "yes" : "no") + ", camera: " + Camera::WatchState());
 				logger::info("OSVTest camera: watching {}, watch camera {}", Scene::Watching(), Camera::WatchState());
+			} else if (op == "focus") {
+				// OSVCall focus main|seat: the player's focus switch in a seated watch (the page's button / key), for headless tests
+				std::string err;
+				if (Scene::Focus(at(2), "player", err)) Print("focus: " + at(2));
+				else Print("focus: " + err + " (usage: OSVCall focus main|seat, during a seated watch)");
 			} else
 			if (op == "check" && with) CallPapyrus("CheckScript", arg, std::vector<RE::Actor*>{ sel });
 			else if (op == "start" && with) CallPapyrus("StartScriptWith", arg, static_cast<RE::Actor*>(sel), static_cast<RE::Actor*>(nullptr),
