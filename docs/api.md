@@ -906,8 +906,9 @@ Rules
   Lydia, FF; a male player rebuilds into an MF scene). `OSVCall swapfail 2|4|6` makes the next swap fail at that step.
 
 Limits (v1): a thread OStim ends (combat, death, the NPCs leaving the cell) ends the story outside the scripted finale fallback.
-Studio's `new_story` / `would_play` / `find_scenes` do not yet take NPC-only casts
-(use `edit_story` with `"set": {"watch": true, "cast": {...}}`; the checker validates it).
+Studio's `new_story` does not yet take an NPC-only cast (make the story, then `edit_story` with
+`"set": {"watch": true, "cast": {...}}`; the checker validates it). `would_play` plays watch stories with the NPCs as
+the actors (seat and swap included), and `find_scenes` takes `fits_story` and `seat` for them.
 
 ## Travel before a player story
 
