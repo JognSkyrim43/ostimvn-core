@@ -722,10 +722,15 @@ Rules
   / `dominant`, `undress`, `expression`, `climax` and the other per-person fields never name `player` (checker errors).
 - The pack needs `"api": 3` in `pack.json` (checker error otherwise): an older OStim VN would not know `watch`.
 - `watch` is the main script's, like `trigger`: a version cannot change it. A watch story and a player story are separate stories.
-- **Climax.** The DLL holds natural climaxes with `StallClimax`. An end beat can trigger one with `"climax": "now"`.
-  On OStim 7.5.2a, the guard keeps the NPC thread running while the player reads. On other builds, if OStim ends the
-  scene after a scripted climax, the last beat stays readable until the player advances or leaves. A join still needs
-  a live NPC thread. `"allow"` in a watch story is a checker warning.
+- **Climax.** The DLL holds natural climaxes with `StallClimax` for the whole watch. Any beat can trigger one with
+  `"climax": "now"`, and the story can go on after it, as in a player story: more beats (an afterglow: cuddling, lying
+  together, talk) through `next`, choices or `onClimax`, then an end beat. On OStim Standalone 7.5.2a (OStim.dll
+  7.5.2.1), OStim VN's climax guard keeps the NPC thread running through every beat and scene change until the end
+  beat. OStim's end-on-climax settings (OStim's NPC-scene, male, female and all-actors end options in its MCM) normally
+  stop an NPC thread 4 seconds after a climax. On other OStim builds the guard is off and those settings apply: if
+  OStim ends the scene after a scripted climax, the beat on screen stays readable, its choices are hidden, Next ends the
+  story (not completed unless it was the end beat), and `OStimVN.log` says why (`watch: OStim ended the NPC scene ...
+  after a scripted climax`). A join still needs a live NPC thread. `"allow"` in a watch story is a checker warning.
 - **Time.** OStim stops an NPC thread after 5 minutes by default; OStim VN sets `setup.duration` minutes (default 120, 1-600) on the builder.
 - **Moves.** OStim offers navigation only to the player's UI, so a watch thread's moves come from OStim VN's own scene index
   (the same list `GET /api/scenes` serves). Beats move, jump and fall back exactly as in a player story.

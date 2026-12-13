@@ -603,6 +603,49 @@ const STORY = {
         "watch: advancing after the fallback closes the completed finale");
     }
     {
+      // a climax before the end beat, then an afterglow: on OStim 7.5.2a the guard keeps the NPC thread running
+      const afterglow = () => ({ title: "W", watch: true, start: "s", beats: {
+        s: { scene: "S1", climax: "now", say: [{ who: "narrator", text: "Peak." }], next: "a" },
+        a: { scene: "S2", say: [{ who: "narrator", text: "Afterglow." }], choices: [{ text: "Stay", next: "e" }] },
+        e: { say: [{ who: "narrator", text: "Done." }], end: true },
+      } });
+      const W = sandbox();
+      W.ctx.OSV_SCRIPTS = { w: afterglow() };
+      W.st.watch = true;
+      W.D.begin({ ...W.st }, { name: "w" });
+      await settle();
+      W.push();
+      W.D.forward();
+      W.push();
+      await settle();
+      ok(W.ops("actors").some((call) => call.args.list.some((op) => op.act === "climax")) && W.D.beatId === "a" &&
+        W.lines() === "Afterglow." && W.D.choices().length === 1 && !W.ops("stop").length,
+        "watch: a scripted climax before the end beat goes on to the afterglow beat");
+      W.D.choose(0);
+      await settle();
+      W.D.forward();
+      await settle();
+      ok(W.ops("event").some((call) => call.args.kind === "end" && call.args.completed), "watch: the afterglow story completes on its end beat");
+
+      // another OStim build ends the thread after the climax: the beat stays readable and Next ends the story, not completed
+      const X = sandbox();
+      X.ctx.OSV_SCRIPTS = { w: afterglow() };
+      X.st.watch = true;
+      X.D.begin({ ...X.st }, { name: "w" });
+      await settle();
+      X.D.forward();   // moving to S2 when the thread ends
+      X.st.finaleReading = true;
+      X.push();
+      X.clear();
+      ok(X.D.beatId === "a" && X.lines() === "Afterglow." && !X.D.choices().length && X.D.canForward() && !X.D.canBack(),
+        "watch: an NPC thread ended before the end beat leaves the beat readable without choices");
+      X.D.forward();
+      await settle();
+      ok(!X.D.active && X.ops("stop").length === 1 && !X.ops("navigate").length && !X.ops("jump").length &&
+        X.ops("event").some((call) => call.args.kind === "end" && call.args.completed === false),
+        "watch: Next after an early NPC thread end closes the story, not completed");
+    }
+    {
       const W = sandbox();
       const w = watchStory();
       w.sets = { completedWatch: 1 };

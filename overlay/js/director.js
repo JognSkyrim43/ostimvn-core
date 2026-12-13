@@ -383,7 +383,12 @@
     if (D.active && st.actors && castOrder.length && (st.sceneEpoch || 0) === sceneEpoch)
       st.actors.sort((a, b) => castOrder.indexOf(a.formId) - castOrder.indexOf(b.formId));
     D.st = st;
-    if (st.finaleReading) { seq = null; return; }   // the stopped NPC thread cannot finish a sequence or take another route
+    if (st.finaleReading) {   // the stopped NPC thread cannot finish a sequence or take another route
+      seq = null;
+      // a watch thread OStim ended after a scripted climax while the scene was moving: show the beat it was moving to
+      if (D.active && pending) { clearTimeout(moveT); const p = pending; pending = null; show(p.id, p.backwards); }
+      return;
+    }
     const playing = seq;
     // a transition scene (OStim's undressing scenes): it plays once and OStim moves on to where it leads; the beat
     // shows there
@@ -399,12 +404,14 @@
   };
 
   // ---------------------------------------------------------------- walking the DAG
-  D.choices = function () { const b = beat(); return D.active && !D.moving && b && b.choices && !(D.st && D.st.auto) ? visibleChoices : []; };
+  const endedEarly = () => !!(D.st && D.st.finaleReading && !beat()?.end);   // the NPC thread ended before the end beat (docs/api.md section 12)
+  D.choices = function () { const b = beat(); return D.active && !D.moving && b && b.choices && !(D.st && D.st.auto) && !endedEarly() ? visibleChoices : []; };
   D.canForward = function () {
     if (window.ReviewNotes?.paused()) return false;
     if (!window.Panel) return false;
     if (!D.active) return Panel.canStep();
     const b = beat();
+    if (endedEarly()) return !D.moving;   // Next closes the story
     return !D.moving && !seq && !!b && (b.choices ? !visibleChoices.length : !!b.next || !!b.end) && !(D.st && D.st.auto);   // OStim's auto mode or a sequence: wait
   };
   D.canBack = function () { return D.active && !finished && !D.moving && !seq && !window.ReviewNotes?.paused() && D.path.length > 0 && !(D.st && D.st.finaleReading); };
@@ -460,6 +467,13 @@
     if (!D.active) { if (window.Panel && Panel.canStep()) Panel.directorStep(); return; }
     if (!D.canForward()) return;
     const b = beat();
+    if (endedEarly()) {
+      // OStim ended the watch thread after a scripted climax, before the end beat: the story ends here, not completed
+      log(D.name + ": the NPC scene ended on '" + D.beatId + "', before the end beat; closing");
+      D.stop();
+      Bridge.call("stop").catch((e) => log("stop failed: " + e.message, "error"));
+      return;
+    }
     if (b.choices) return fail(D.beatId, "no choice requirements passed");
     if (b.end) {
       const then = b.then && b.then.story ? b.then : null, watch = isWatch();

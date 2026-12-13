@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Added: Watch stories can have a climax before the end and then go on, for example to an afterglow scene where the couple lies together and talks. This needs OStim Standalone 7.5.2a. On other OStim versions, if OStim ends the scene after the climax, the text stays on screen and Next closes the story.
+
 ## 0.15.0
 
 - Changed: Version number now matches OStim VN Studio.

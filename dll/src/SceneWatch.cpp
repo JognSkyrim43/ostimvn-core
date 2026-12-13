@@ -20,6 +20,7 @@ namespace OSV::Scene
 			g_watchEndBeat.clear();
 			g_watchCell = 0;
 			g_watchReading = false;
+			g_watchClimaxAt.reset();
 			g_watchFinale = nullptr;
 			g_watchPoses.clear();
 		}
@@ -110,6 +111,26 @@ namespace OSV::Scene
 				logger::info("watch finale: the NPC scene ended; waiting for the last line to be read");
 				Push("watch finale", true);
 				return;
+			}
+			// A scripted climax before the end beat (an afterglow follows). OStim 7.5.2a's guard keeps the thread; any other
+			// build applies its end-on-climax settings ~4 s later. Keep the beat readable; Next then ends the story, not completed.
+			const auto sinceClimax = g_watchClimaxAt ? std::chrono::steady_clock::now() - *g_watchClimaxAt : std::chrono::steady_clock::duration::max();
+			if (g_watchEndBeat.empty() && sinceClimax < std::chrono::seconds(kWatchClimaxEndS)) {
+				const auto secs = std::chrono::duration_cast<std::chrono::milliseconds>(sinceClimax).count() / 1000.0;
+				if (Climax::WatchSupported()) {
+					logger::warn("watch: the NPC scene ended {:.1f} s after a scripted climax, before the story's end beat, although the climax guard is on ({}; another mod or OStim itself)", secs, a_why);
+				} else if (auto state = json::parse(g_lastSent, nullptr, false); state.is_object()) {
+					logger::warn("watch: OStim ended the NPC scene {:.1f} s after a scripted climax, before the story's end beat. This OStim.dll has no climax guard "
+						"(beats after a climax in a watch story need OStim Standalone 7.5.2a), so OStim's end-on-climax settings apply. The beat stays readable; the story ends not completed", secs);
+					state.update({ { "active", true }, { "finaleReading", true }, { "camera", "none" },
+						{ "auto", false }, { "sequence", false }, { "speed", 0 }, { "maxSpeed", 0 } });
+					g_watchFinale = std::move(state);
+					g_watchReading = true;
+					g_watchThread = 0;
+					Camera::WatchEnd(a_why);
+					Push("watch climax end", true);
+					return;
+				}
 			}
 			TeardownWatch(a_why, !g_watchEndBeat.empty(), false);
 		}

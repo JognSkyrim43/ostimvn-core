@@ -243,6 +243,7 @@ namespace OSV::Scene
 				auto args = RE::MakeFunctionArguments(std::move(actor), bool{ true });
 				auto cb = traced("Climax");
 				sent = vm->DispatchStaticCall("OActor", "Climax", args, cb);
+				if (sent && g_watch) g_watchClimaxAt = std::chrono::steady_clock::now();
 				if (sent && g_watch && !g_watchEndBeat.empty() && !Climax::WatchSupported()) {
 					g_watchFinale = State();
 					g_watchFinale.update({ { "active", true }, { "finaleReading", true }, { "camera", "none" },

@@ -44,6 +44,7 @@ namespace OSV::Scene
 
 		constexpr const char* kPlugin = "OStimVN";
 		constexpr int         kEndLingerMs = 4000;   // the page stays up this long after the scene ends
+		constexpr int         kWatchClimaxEndS = 15;  // a watch thread ending this soon after a scripted climax: OStim's end-on-climax
 		constexpr const char* kMetaRun = "osv:run=";
 
 		inline TA::IThreadInterface* g_thread = nullptr;
@@ -78,6 +79,8 @@ namespace OSV::Scene
 		inline RE::NiPoint3          g_watchCenter;
 		inline json                  g_watchFinale;        // last live state if the installed OStim can end the watch on climax
 		inline bool                  g_watchReading = false;
+		// the last scripted climax of the watch story: OStim without the climax guard ends the NPC thread ~4 s after it
+		inline std::optional<std::chrono::steady_clock::time_point> g_watchClimaxAt;
 		struct WatchActorPose
 		{
 			RE::FormID actor;

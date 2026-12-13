@@ -347,6 +347,7 @@ namespace OSV::Scene
 			g_watchThread = watch ? a_id : 0u;
 			g_watchRun = watch ? request : std::string();
 			g_watchEndBeat.clear();
+			g_watchClimaxAt.reset();
 			if (apiStart && test) g_test = script;
 			SelectStory(script, script.empty() ? std::string() : (joinStart ? Scripts::NewRunId() : request));
 			std::string metaText;
@@ -958,7 +959,7 @@ namespace OSV::Scene
 	bool Stop(std::string& a_err)
 	{
 		if (Watching() && (g_watchReading || (g_thread && !Stopping() && !g_thread->IsThreadValid(g_threadId.load())))) {
-			TeardownWatch("the watcher finished reading", true, false);
+			TeardownWatch("the watcher finished reading", !g_watchEndBeat.empty(), false);   // a non-end beat: OStim ended it early
 			return true;
 		}
 		if (g_active.load() && Stopping()) return true;   // asked already; OStim is closing it
