@@ -1,10 +1,16 @@
 # Changelog
 
-## Unreleased
+## 0.14.0
 
-- API 4 adds the `summon` quest effect. A start or story ending can place an actor by base form, with optional conjuration effects. Starts can use the placed actor in their cast. Temporary summons are dismissed after the story and cleaned up when loading an unfinished run.
-- Summons wait for 3D and AI before configuring the actor, and use the actor-value interface for the running Skyrim version.
-- Stage freshness checks support DLL build folders outside the checkout. Installing with `-Force` skips the stamp check.
+- Actors can swap places mid-scene, for example a sub/dom swap. Give a beat `positions` with the cast in the new slot order (`["lydia", "player"]`); the order holds until another beat changes it, and Back restores it.
+- The story list loads on the first scene after starting the game, without a Reload. If reading it fails, the panel says so and keeps the last good list.
+- Quest starts and story endings can summon actors by base form, with optional conjuration effects (API 4). A start can use the summoned actors in its cast. Temporary summons are dismissed after the story and cleaned up when loading an unfinished run. Watch stories that summon creatures need Studio 0.14.1.
+- Studio uses the defining plugin for character IDs, so actors like Lydia work in summon watch stories even when another plugin overrides them.
+- The actor tabs keep the story's cast names through the last line. SkyrimNet memories use those names for the other actors and format lists of three or more actors correctly.
+- During your story scene, quest markers on the cast are hidden and load doors stay closed. The normal camera returns after the scene if free camera is still on.
+- Summons wait for 3D and AI before configuring the actor and use the actor-value interface for the running Skyrim version.
+- The dev installer detects stale staging files, including when the DLL was built outside the checkout. Use `-Force` to skip the check.
+- The GPL text is in `LICENSE` and the existing permissions for story mods are in `LICENSE-EXCEPTIONS.md`.
 
 ## 0.13.0
 

@@ -33,7 +33,8 @@ My Lydia Story/                                 the MO2 mod
   `/api/info` (`"api"`) return the version. On your mod page, write "Requires OStim VN 0.9.0+ (API 1)", or for a pack
   with quests or `then`, "Requires OStim VN 0.10.0+ (API 2)". API 3 adds watch stories (`"watch": true`, `leave`, `then.join`,
   `setup.duration`, `StartWatch`; section 12): a pack with one sets `"api": 3` ("Requires OStim VN 0.12.0+ (API 3)").
-  A pack that uses the Summon quest effect sets `"api": 4`.
+  API 4 adds the `summon` quest effect for quest starts and story endings (section 7). A pack that uses it sets
+  `"api": 4` ("Requires OStim VN 0.14.0+ (API 4)").
 
 ## 2. Cast: lines tied to characters
 
