@@ -28,7 +28,7 @@ function papyrusFn(src, name) {
 
 const psc = read("dll/papyrus/OStimVN.psc");
 const code = psc.split("\n").map((l) => l.replace(/;.*$/, "")).join("\n");
-const startScript = papyrusFn(psc, "StartQuestScript");
+const startScript = papyrusFn(psc, "StartAtDestination");
 ok("StartScript delegates with its public signature intact", /return StartQuestScript\(scriptId, actors, ""\)/.test(papyrusFn(psc, "StartScript") || ""));
 if (startScript) {
   ok("StartScript sets a starting animation", /OThreadBuilder\.SetStartingAnimation\(b, startScene\)/.test(startScript));
@@ -269,7 +269,14 @@ ok("the shipped PEX records the pending request before setting metadata and star
 ok("the shipped PEX marks the live watch through string metadata before binding it",
   compiledManaged.indexOf("Start") < compiledManaged.indexOf("SetMetaString") &&
   compiledManaged.indexOf("SetMetaString") < compiledManaged.indexOf("BindWatch"));
-const compiledStart = compiled.functions.startquestscript?.calls.map((call) => call.name) || [];
+const dispatch = compiled.functions.startquestscript.calls.map(call => call.name);
+ok("the shipped quest dispatcher supports both the controller and direct builder paths",
+  dispatch.includes("TravelAndStart") && dispatch.includes("StartAtDestination"));
+const travel = compiled.functions.travelcast.calls.map(call => call.name);
+ok("the shipped travel API checks thread ownership before moving anyone and checks 3D after travel",
+  travel.includes("IsInOStim") && travel.indexOf("IsInOStim") < travel.indexOf("MoveTo") &&
+  travel.lastIndexOf("Is3DLoaded") > travel.indexOf("MoveTo"));
+const compiledStart = compiled.functions.startatdestination?.calls.map((call) => call.name) || [];
 const recordVersion = compiledStart.indexOf("RememberQuestVersion");
 ok("the shipped PEX records the chosen version before builder creation and opening-scene lookup",
   compiledStart.indexOf("FurnishedVersion") >= 0 && compiledStart.indexOf("FurnishedVersion") < recordVersion &&
