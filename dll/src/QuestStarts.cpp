@@ -377,12 +377,29 @@ namespace OSV::Quests
 			return &it->second;
 		}
 
+		// The INFO of a Talk to start. INFOs are not in the form map until the game has loaded them for a conversation,
+		// but their topic (owned by the quest) holds them all along. Game thread.
+		RE::TESTopicInfo* TopicInfo(RE::FormID a_info, const RE::TESQuest* a_quest)
+		{
+			if (const auto info = RE::TESForm::LookupByID<RE::TESTopicInfo>(a_info)) return info;
+			static std::unordered_map<RE::FormID, RE::TESTopicInfo*> s_found;
+			if (const auto it = s_found.find(a_info); it != s_found.end()) return it->second;
+			const auto dh = RE::TESDataHandler::GetSingleton();
+			if (!dh || !a_quest) return nullptr;
+			for (const auto topic : dh->GetFormArray<RE::TESTopic>()) {
+				if (!topic || topic->ownerQuest != a_quest || !topic->topicInfos) continue;
+				for (std::uint32_t i = 0; i < topic->numTopicInfos; ++i)
+					if (const auto info = topic->topicInfos[i]; info && info->GetFormID() == a_info) return s_found[a_info] = info;
+			}
+			return s_found[a_info] = nullptr;   // not in this quest's topics: not looked for again
+		}
+
 		bool TopicAllows(const Data& a_data, const StartDef& a_start, RE::Actor* a_speaker)
 		{
 			const auto it = a_data.keys.find(a_start.pack + "|" + a_start.quest);
 			if (it == a_data.keys.end() || !a_speaker || a_speaker->IsDead() || a_speaker->IsInCombat()) return false;
 			const auto quest = RE::TESForm::LookupByID<RE::TESQuest>(it->second);
-			const auto info = RE::TESForm::LookupByID<RE::TESTopicInfo>(a_start.info);
+			const auto info = TopicInfo(a_start.info, quest);
 			return Running(quest) && info && info->objConditions.IsTrue(a_speaker, RE::PlayerCharacter::GetSingleton());
 		}
 
