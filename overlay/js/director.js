@@ -479,9 +479,12 @@
   D.isReplay = function () { return D.active && replaying; };
   D.ending = function () { return D.active && !!beat()?.end; };
   D.continues = function () { return D.ending() && !replaying && !!beat().then?.story; };
+  // A swap's target story (setup.seat.who names an NPC role) can't replay: the leaver sits in the seat, so the opening
+  // cast is gone and the DLL would refuse it (cast).
+  const swapTarget = () => { const who = D.script?.setup?.seat?.who; return !!who && who !== "player"; };
   D.canReplay = function () {
     return D.ending() && !replaying && !D.auto && D.st?.active === true && !D.st?.finaleReading && !isWatch() &&
-      !D.st?.test && Panel.settings?.offerReplay !== false;
+      !swapTarget() && !D.st?.test && Panel.settings?.offerReplay !== false;
   };
 
   function complete() {

@@ -746,6 +746,9 @@ const STORY = {
     T.ctx.Panel.settings.offerReplay = false;
     ok(!D.canReplay() && D.canForward(), "turning off the replay offer keeps Continue available");
     T.ctx.Panel.settings.offerReplay = true;
+    D.script.setup = { seat: { who: "farkas" } };
+    ok(!D.canReplay() && D.canForward(), "a swap's target story (the leaver seated) hides Replay: its cast can't come back");
+    delete D.script.setup;
     await D.replay();
     await new Promise(setImmediate);
     ok(D.beatId === "start" && D.choices()[0]?.text === "Replay choice" && T.ops("replay")[0]?.args.sceneEpoch === 17,
