@@ -31,6 +31,7 @@ namespace OSV
 		// kneeling / sitting, lying), so the camera doesn't keep the old framing (Camera.cpp, Reframe; needs COC's CutNow)
 		bool          cameraReframe = true;
 		std::uint32_t cameraReframeMs = 500;
+		bool          hideHeadFirstPerson = true;   // Improved Camera's first person while the overlay shows: the player's head, hair, headgear hidden (Pov.cpp)
 		bool          sceneWarmth = true;       // survival mods: the player doesn't get colder during OStim VN's scenes (Warmth.cpp)
 		bool          questGiverMarkers = true;   // a small marker above NPCs who offer a [VN] start topic now (GiverMarkers.cpp)
 		std::string   questGiverMarkerModel = "ostimvn\\heartmarker_spin.nif";   // a path under meshes; a vanilla glow when it isn't installed

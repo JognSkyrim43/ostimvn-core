@@ -85,6 +85,7 @@ and can be turned off in the overlay Settings or under **OStim VN > Overlay** in
 |---|---|
 | Names with thin bars | each character, with their excitement |
 | `− ▮▮▮ +` | the scene's speed (hidden when the scene has only one speed) |
+| Camera: **Cinematic** / **Lydia's eyes** | the camera selector (scenes you are in): each click goes to the next view, the cinematic camera or the view from one actor's eyes, your own included (**C** does the same while the cursor is up; change the key in Settings) |
 | Eye: **Look** | the mouse turns the camera (Esc and Left Alt do too; Left Alt again brings the cursor back) |
 | Arrows: **OStim** | switch to OStim's own menus (Prism) to pick moves yourself; the **OStim VN** button switches back |
 | Gear: **Settings** | see below |
@@ -119,8 +120,8 @@ There are two places, and they show the same values: change one and the other fo
   - **Story options:** installed and currently playing stories, **Reload stories**, **Follow me before a story**,
     **Camera for watch stories**, and two bystander settings. **Keep bystanders away in private scenes** is off by
     default. **Bystander radius** controls how far the mod looks for nearby NPCs (500–2500 game units, default 1500).
-    **New camera shot when the pose changes**, **Keep warm during scenes** and **Marker over story givers** (all on;
-    below). **SkyrimNet**: **Tell SkyrimNet what happened** and **Auto summary when the story has none** (below).
+    **New camera shot when the pose changes**, **Hide your head in first person**, **Keep warm during scenes** and
+    **Marker over story givers** (all on; below). **SkyrimNet**: **Tell SkyrimNet what happened** and **Auto summary when the story has none** (below).
   - **Developer:** how much goes to the log, the web port of the Characters page (needs a restart) and its address,
     and the version of `OStimVN.dll`.
 
@@ -134,6 +135,16 @@ interface (the **OStim** button), the key is left to Prism.
   kneeling, or back), the camera cuts to a new shot half a second later instead of keeping the old one for several
   seconds. This needs a Cinematic OStim Camera build that has `CutNow`; with older builds the camera changes the
   shot on its own clock, as before.
+- **The camera selector** (the camera button on the panel, or **C**): **Cinematic** is whatever films the scene
+  (Cinematic OStim Camera, OStim's camera, Improved Camera). Each actor's name is the view from their eyes: the
+  camera sits at their head, looks where they look and turns with them, and their own head, hair and headgear are
+  hidden so they don't block it. Creatures work when their skeleton has a head bone; one without isn't listed. The
+  choice holds for the scene (if another camera mod takes the camera away, the panel asks for the view again a few
+  times) and goes back to Cinematic when the scene ends. Cinematic OStim Camera pauses while you look through someone's
+  eyes and picks the scene up again when you go back. Not in VR, and not in watch stories (they have **Look at**).
+- **Hide your head in first person:** with Improved Camera's first person, while the OStim VN panel shows, your own
+  hair, head and headgear are hidden, so the view isn't from inside them. They come back as soon as the panel goes or
+  the camera leaves first person.
 - **Keep warm during scenes:** with Survival Mode (also with Survival Mode Improved and Starfrost), you don't get
   colder while an OStim VN scene runs, even undressed in the snow. Warming up at a fire still counts. Frostfall and
   SunHelm aren't covered.
@@ -228,6 +239,6 @@ The log is `Documents\My Games\Skyrim Special Edition\SKSE\OStimVN.log`.
 - `LogLevel`: how much goes to `OStimVN.log`;
 - `PollMs`: how often the panel refreshes while a scene runs (milliseconds);
 - `SkyrimNetMemory`, `SkyrimNetAutoMemory`: the two SkyrimNet settings (1 on, 0 off; the MCM's win);
-- `CameraReframe` (and `CameraReframeDelayMs`, default 500), `SceneWarmth`, `QuestGiverMarkers`: the three settings
-  above (the MCM's win); `QuestGiverMarkerModel`: the marker's model, a path under `meshes`;
+- `CameraReframe` (and `CameraReframeDelayMs`, default 500), `HideHeadFirstPerson`, `SceneWarmth`, `QuestGiverMarkers`: the
+  settings above (the MCM's win); `QuestGiverMarkerModel`: the marker's model, a path under `meshes`;
 - `[Dev] Commands`: developer console commands; leave it at 0.

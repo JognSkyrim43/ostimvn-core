@@ -6,6 +6,9 @@
      here: players turn it on with OStim's key, and the Director then waits.
    - Look at (a watch story with a seat, docs/api.md section 12): the camera shows the scene or yourself on the seat;
      the focus key (Settings, default V) does the same while the cursor is up.
+   - Camera (a player scene): the cinematic view, or the view from an actor's eyes (Pov.cpp); the camera key (Settings,
+     default C) steps to the next while the cursor is up. The choice holds for the scene: a view the game took away
+     (another camera mod, a furniture move) is asked for again a few times.
    - Look around gives the mouse back to the camera. Settings: portraits (on, size), text size, text background, language (shown when the lines come in more than one); the DLL keeps them, shared with the MCM. OStim UI switches to OStim's own interface (Prism, its meters)
      and hides this overlay; the "OStim VN" key switches back. It is one or the other. End asks once.
    Every change goes through Bridge.call; the DLL answers and pushes a fresh state. */
@@ -14,7 +17,8 @@
   const $ = (id) => document.getElementById(id);
   const el = { top: $("top"), title: $("pTitle"), storyName: $("pStoryName"), replayTag: $("pReplayTag"), pips: $("pPips"), speed: $("pSpeed"), slower: $("pSlower"), faster: $("pFaster"),
     actors: $("pActors"), options: $("pOptions"), camera: $("pCamera"), stop: $("pStop"), hide: $("pHide"), show: $("pShow"),
-    note: $("pNote"), toast: $("toast"), test: $("pTest"), focus: $("pFocus"), focusKey: $("setFocusKey") };
+    note: $("pNote"), toast: $("toast"), test: $("pTest"), focus: $("pFocus"), focusKey: $("setFocusKey"),
+    view: $("pView"), viewKey: $("setViewKey") };
 
   const P = window.Panel = { st: null, mode: "director", recent: [], locked: false };   // one mode: the Director
   let stopArmT = 0, toastT = 0;
@@ -32,7 +36,7 @@
   P.render = function (st) {
     P.st = st;
     renderTitle();
-    if (!st || !st.active) return;
+    if (!st || !st.active) { viewWanted = null; return; }
     el.actors.title = (st.name || "") + (st.sceneId ? " (" + st.sceneId + ")" : "");
     // a watch story (the player is not in the scene): End reads "Leave"; the NPCs carry on
     const watch = !!st.watch;
@@ -67,6 +71,7 @@
         `<span class="bar"><i style="width:${Math.max(0, Math.min(100, seat.excitement | 0))}%"></i></span></div>`;
     }
     renderFocus(seat);
+    renderView(st);
 
     renderChoices();
     note(st);
@@ -88,6 +93,39 @@
     if (call) call.catch((e) => toast(e.message || String(e)));
   }
   el.focus.onclick = toggleFocus;
+
+  // ---------------------------------------------------------------- the camera selector (a player scene)
+  let viewWanted = null, viewTries = 0, viewRetryAt = 0;
+  const viewsOf = (st) => (st && st.active && !st.watch && Array.isArray(st.views) ? st.views : []);
+  function viewLabel(v) { return !v || v.id === "cinematic" ? "Cinematic" : (v.player ? "Your eyes" : (v.name || "Actor") + "'s eyes"); }
+  function setView(id) {
+    return Bridge.call("view", { to: id }).catch((e) => { toast(e.message || String(e)); });
+  }
+  function renderView(st) {
+    const views = viewsOf(st);
+    el.view.hidden = views.length < 2;
+    if (el.view.hidden) return;
+    const cur = views.find((v) => v.id === st.view) || views[0];
+    const next = views[(views.indexOf(cur) + 1) % views.length];
+    const label = viewLabel(cur);
+    const title = "Camera: " + label + ". Click for " + viewLabel(next) + " (" + keyName(set.viewKey) + ")";
+    if (el.view.title !== title) { el.view.title = title; el.view.setAttribute("aria-label", "Camera: " + label); el.view.dataset.label = label; }
+    el.view.setAttribute("aria-pressed", String(cur.id !== "cinematic"));
+    // the player's choice holds for the scene: asked for again when the game took the view away
+    if (viewWanted && viewWanted !== st.view && views.some((v) => v.id === viewWanted) && viewTries < 3 && Date.now() > viewRetryAt) {
+      viewTries++; viewRetryAt = Date.now() + 3000;
+      setView(viewWanted);
+    }
+  }
+  function cycleView() {
+    const st = P.st, views = viewsOf(st);
+    if (views.length < 2) return;
+    const cur = views.find((v) => v.id === st.view) || views[0];
+    const next = views[(views.indexOf(cur) + 1) % views.length];
+    viewWanted = next.id; viewTries = 0; viewRetryAt = Date.now() + 3000;
+    setView(next.id);
+  }
+  el.view.onclick = cycleView;
 
   function renderTitle() {
     const D = window.Director;
@@ -198,8 +236,8 @@
   // change arrives as the event "settings". Outside the game (the browser mock, the studio) the page's storage keeps them.
   const SET_KEY = "osv.settings";
   // labels: true / false, or null = shown for the first scenes (starts counts them)
-  const set = P.settings = { portraits: true, psize: 55, size: "m", textBg: true, offerReplay: true, lang: "auto", labels: null, starts: 0, cursorKeyName: "", reviewNotes: false, reviewKey: "KeyN", focusKey: "KeyV" };
-  const KEYS = ["portraits", "psize", "size", "textBg", "offerReplay", "lang", "labels", "starts", "reviewNotes", "reviewKey", "focusKey"];
+  const set = P.settings = { portraits: true, psize: 55, size: "m", textBg: true, offerReplay: true, lang: "auto", labels: null, starts: 0, cursorKeyName: "", reviewNotes: false, reviewKey: "KeyN", focusKey: "KeyV", viewKey: "KeyC" };
+  const KEYS = ["portraits", "psize", "size", "textBg", "offerReplay", "lang", "labels", "starts", "reviewNotes", "reviewKey", "focusKey", "viewKey"];
   const FIRST_SCENES = 3;
   const labelsOn = () => set.labels == null ? set.starts <= FIRST_SCENES : !!set.labels;
   const local = () => !Bridge.inGame() || Bridge.studio;
@@ -282,20 +320,36 @@
     const look = set.cursorKeyName ? `Look around: give the mouse back to the camera (${set.cursorKeyName} or Esc; ${set.cursorKeyName} again for the cursor)` : "Look around: give the mouse back to the camera (Esc)";
     if (el.camera.title !== look) el.camera.title = look;
     if (!focusBinding) el.focusKey.textContent = keyName(set.focusKey);
+    if (!viewBinding) el.viewKey.textContent = keyName(set.viewKey);
+    if (P.st && P.st.active) renderView(P.st);
     if (P.st) renderFocus(P.st.watch && P.st.seat && P.st.seat.bound ? P.st.seat : null);
     if (window.VN && VN.refresh) { VN.refresh(); renderChoices(); }
   }
   // the focus key: a letter or a digit, picked by pressing it (Esc keeps the old one)
-  let focusBinding = false;
+  let focusBinding = false, viewBinding = false;
+  el.viewKey.onclick = () => { viewBinding = true; el.viewKey.textContent = "Press a key"; };
+  el.viewKey.addEventListener("blur", () => { if (viewBinding) { viewBinding = false; el.viewKey.textContent = keyName(set.viewKey); } });
   el.focusKey.onclick = () => { focusBinding = true; el.focusKey.textContent = "Press a key"; };
   el.focusKey.addEventListener("blur", () => { if (focusBinding) { focusBinding = false; el.focusKey.textContent = keyName(set.focusKey); } });
   document.addEventListener("keydown", (e) => {
     if (e.isComposing || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (viewBinding) {
+      if (/^(Key[A-Z]|Digit[0-9])$/.test(e.code) && e.code !== set.reviewKey && e.code !== set.focusKey) { viewBinding = false; change({ viewKey: e.code }); }
+      else if (e.key === "Escape") { viewBinding = false; el.viewKey.textContent = keyName(set.viewKey); }
+      else return;
+      e.preventDefault(); e.stopPropagation();
+      return;
+    }
     if (focusBinding) {
       if (/^(Key[A-Z]|Digit[0-9])$/.test(e.code) && e.code !== set.reviewKey) { focusBinding = false; change({ focusKey: e.code }); }
       else if (e.key === "Escape") { focusBinding = false; el.focusKey.textContent = keyName(set.focusKey); }
       else return;
       e.preventDefault(); e.stopPropagation();
+      return;
+    }
+    if (!e.shiftKey && e.code === set.viewKey && !el.view.hidden && !e.target.closest?.("input, textarea, [contenteditable]")) {
+      cycleView();
+      e.preventDefault();
       return;
     }
     if (e.shiftKey || e.code !== set.focusKey || el.focus.hidden || e.target.closest?.("input, textarea, [contenteditable]")) return;

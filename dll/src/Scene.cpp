@@ -8,6 +8,7 @@
 // The rest of OSV::Scene: SceneActors.cpp (clothes, actor ops, slot sex), SceneNavigate.cpp (jumps, prop fallbacks,
 // replay), SceneStart.cpp (start requests, Play, Chain) and SceneWatch.cpp (watch stories); SceneInternal.h.
 #include "SceneInternal.h"
+#include "Pov.h"
 #include "QuestMarkers.h"
 #include "Warmth.h"
 #include "Summon.h"
@@ -150,6 +151,7 @@ namespace OSV::Scene
 							}
 							if (!g_watch) SwapTick();   // a swap's story: the leaver's seat thread
 							Camera::Tick(g_threadId.load());
+							Pov::Tick(!g_watch);
 							Warmth::Tick();
 							Bystanders::Tick(PlayingScript());
 							Push("tick", false);
@@ -808,6 +810,9 @@ namespace OSV::Scene
 					{ "label", Str(nav[i].description) }, { "transition", nav[i].isTransition } });
 			}
 			s["options"] = std::move(jn);
+			// the camera selector: the cinematic view or an actor's eyes (Pov.cpp)
+			s["views"] = Pov::Options(Actors());
+			s["view"] = Pov::Current();
 			NpcSeatState(s);   // a swap's story: the leaver on the seat (state.seat, and in state.actors marked seat)
 		}
 		g_lastOStim = json::object();
@@ -1055,6 +1060,8 @@ namespace OSV::Scene
 			if (const auto a = RE::TESForm::LookupByID<RE::Actor>(actors[i].formID)) out.push_back(a);
 		return out;
 	}
+
+	std::string CurrentSceneId() { return g_watch ? std::string() : CurrentScene(g_threadId.load()); }
 
 	std::string CurrentScript()
 	{

@@ -212,6 +212,15 @@
           }
         },
         {
+          "id": "bHideHeadFirstPerson:Stories",
+          "text": "Hide your head in first person",
+          "type": "toggle",
+          "help": "With Improved Camera's first person: while the OStim VN panel shows, your own hair, head and headgear are hidden so they don't fill the view.",
+          "valueOptions": {
+            "sourceType": "ModSettingBool"
+          }
+        },
+        {
           "id": "bSceneWarmth:Stories",
           "text": "Keep warm during scenes",
           "type": "toggle",

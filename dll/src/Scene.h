@@ -50,6 +50,7 @@ namespace OSV
 		bool PlayerThreadRunning();                       // OStim runs a player thread (ours or not)
 		std::vector<RE::Actor*> Actors();                 // the running thread's actors, in OStim's position order
 		std::string CurrentScript();
+		std::string CurrentSceneId();                     // the running player scene's scene id ("" without one)
 		bool Replay(const std::string& a_script, std::uint64_t a_epoch,
 			std::function<void(bool, const json&)> a_done, std::string& a_err);
 		bool Replaying();                        // replay never sends story effects from the page

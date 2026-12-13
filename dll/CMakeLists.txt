@@ -153,6 +153,7 @@ add_commonlibsse_plugin(${PROJECT_NAME}
 		src/Climax.cpp
 		src/ToyGuard.cpp
 		src/Camera.cpp
+		src/Pov.cpp
 		src/Warmth.cpp
 		src/GiverMarkers.cpp
 		src/Dispatcher.cpp

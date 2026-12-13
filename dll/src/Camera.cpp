@@ -14,6 +14,7 @@
 
 #include "Settings.h"
 #include "Camera.h"
+#include "Pov.h"
 #include "CameraZoom.h"
 #include "Scene.h"
 #include "Scenes.h"
@@ -1010,6 +1011,7 @@ namespace OSV::Camera
 
 	void Init()
 	{
+		Pov::Init();
 		static Sink sink;
 		if (const auto src = SKSE::GetModCallbackEventSource()) {
 			src->AddEventSink(&sink);
@@ -1104,6 +1106,7 @@ namespace OSV::Camera
 
 	void SceneEnd()
 	{
+		Pov::SceneEnd();
 		g_pose = 0;
 		++g_reframeSeq;
 		++g_playerSceneSeq;

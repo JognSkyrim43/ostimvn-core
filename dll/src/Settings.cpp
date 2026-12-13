@@ -47,6 +47,7 @@ namespace OSV
 			bool        reviewNotes = false;
 			std::string reviewKey = "KeyN";
 			std::string focusKey = "KeyV";   // a seated watch: the key that switches the camera between the scene and the seat
+			std::string viewKey = "KeyC";    // the camera selector: the key that steps to the next view (Pov.cpp)
 			int         starts = 0;     // scenes seen (the labels show for the first few)
 		};
 		Page       g_page;
@@ -164,6 +165,7 @@ namespace OSV
 			if (key == "camerareframe" || key == "bcamerareframe") return set(s.cameraReframe, ParseBool(a_val, s.cameraReframe));
 			if (key == "camerareframedelayms") return set(s.cameraReframeMs, std::clamp(ParseUInt(a_val, s.cameraReframeMs), 0u, 5000u));
 			if (key == "scenewarmth" || key == "bscenewarmth") return set(s.sceneWarmth, ParseBool(a_val, s.sceneWarmth));
+			if (key == "hideheadfirstperson" || key == "bhideheadfirstperson") return set(s.hideHeadFirstPerson, ParseBool(a_val, s.hideHeadFirstPerson));
 			if (key == "questgivermarkers" || key == "bquestgivermarkers") return set(s.questGiverMarkers, ParseBool(a_val, s.questGiverMarkers));
 			if (key == "questgivermarkermodel") return set(s.questGiverMarkerModel, a_val);
 			if (key == "watchdistance") return set(s.watchDistance, std::clamp(ParseUInt(a_val, s.watchDistance), 500u, 20000u));
@@ -193,6 +195,7 @@ namespace OSV
 			if (key == "breviewnotes") return set(p.reviewNotes, ParseBool(a_val, p.reviewNotes));
 			if (key == "sreviewkey" && ReviewKeyValid(a_val)) return set(p.reviewKey, a_val);
 			if (key == "sfocuskey" && ReviewKeyValid(a_val)) return set(p.focusKey, a_val);
+			if (key == "sviewkey" && ReviewKeyValid(a_val)) return set(p.viewKey, a_val);
 			if (key == "iscenestarts") return set(p.starts, std::clamp(ParseInt(a_val, 0), 0, 1000));
 			return false;   // the MCM's info lines and buttons (sStoriesInfo, sReloadStories, ...)
 		}
@@ -352,7 +355,7 @@ namespace OSV
 		const auto& p = g_page;
 		return json{ { "portraits", p.portraits }, { "psize", p.psize }, { "size", std::string(1, "sml"[p.size]) }, { "textBg", p.textBg },
 			{ "offerReplay", p.offerReplay }, { "labels", p.labels == 0 ? json(nullptr) : json(p.labels == 1) }, { "lang", p.lang }, { "starts", p.starts },
-			{ "cursorKey", key }, { "cursorKeyName", KeyName(key) }, { "reviewNotes", p.reviewNotes }, { "reviewKey", p.reviewKey }, { "focusKey", p.focusKey } };
+			{ "cursorKey", key }, { "cursorKeyName", KeyName(key) }, { "reviewNotes", p.reviewNotes }, { "reviewKey", p.reviewKey }, { "focusKey", p.focusKey }, { "viewKey", p.viewKey } };
 	}
 
 	bool SetPageSettings(const json& a_patch, std::string& a_err)
@@ -437,6 +440,11 @@ namespace OSV
 				const auto code = key->get<std::string>();
 				if (!ReviewKeyValid(code) || !WriteIni("Overlay", "sFocusKey", code)) a_err = "settings: could not save the focus key";
 				else p.focusKey = code;
+			}
+			if (const auto key = a_patch.find("viewKey"); key != a_patch.end() && key->is_string() && *key != p.viewKey) {
+				const auto code = key->get<std::string>();
+				if (!ReviewKeyValid(code) || !WriteIni("Overlay", "sViewKey", code)) a_err = "settings: could not save the camera key";
+				else p.viewKey = code;
 			}
 			if (num("starts", 0, 1000, v) && v != p.starts) {
 				p.starts = v;
