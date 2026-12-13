@@ -188,7 +188,7 @@ namespace OSV::Quests
 		}
 		// Papyrus <script object>.<fn>(args) on one bound script (a destination controller), callback on the game thread
 		template <class... Args>
-		bool CallObject(const RE::BSTSmartPointer<RE::BSScript::Object>& a_obj, const char* a_fn, Then a_then, Args... a_args)
+		bool CallObject(RE::BSTSmartPointer<RE::BSScript::Object> a_obj, const char* a_fn, Then a_then, Args... a_args)
 		{
 			const auto vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
 			if (!vm || !a_obj) return false;
