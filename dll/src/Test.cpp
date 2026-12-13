@@ -332,6 +332,11 @@ namespace OSV::Test
 				// the watch camera now: "cinematic" (Cinematic OStim Camera films), "ostim" (OStim's scene camera), or "none"
 				Print(std::string("watching: ") + (Scene::Watching() ? "yes" : "no") + ", camera: " + Camera::WatchState());
 				logger::info("OSVTest camera: watching {}, watch camera {}", Scene::Watching(), Camera::WatchState());
+			} else if (op == "swapfail") {
+				// OSVCall swapfail 2|4|6: the next swap fails at that step (2 the seat, 4 the main scene, 6 the leaver's seat)
+				const auto step = std::atoi(at(2).c_str());
+				Scene::SwapForceFail(step);
+				Print(step == 2 || step == 4 || step == 6 ? "the next swap fails at step " + at(2) : std::string("usage: OSVCall swapfail 2|4|6"));
 			} else if (op == "focus") {
 				// OSVCall focus main|seat: the player's focus switch in a seated watch (the page's button / key), for headless tests
 				std::string err;

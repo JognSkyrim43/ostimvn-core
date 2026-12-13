@@ -804,7 +804,7 @@ switches the camera between the NPCs (`focus: "main"`) and the player (`focus: "
 
 | Field | Meaning |
 |---|---|
-| `setup.seat.who` | `"player"` (the only value for now). |
+| `setup.seat.who` | `"player"` in a watch story. In the target story of a swap: the cast role who now sits (see "Swap places"). |
 | `setup.seat.furniture` | `chair` (a bench when no chair is free), `bench`, or `none` (no seat: the player stands). Default `chair`. |
 | `setup.seat.radius` | How far from the first cast actor to look, in units. Default 1500, never past `WatchDistance`. |
 | `setup.seat.scene` | The seat's scene: an id, or `{ "M": id, "F": id }` picked by the player's sex. Needed unless `furniture` is `none`. |
@@ -841,6 +841,53 @@ Rules
 - **Dev test.** `tests/packs/ostimvn-dev/osvdev-watch-seat.json`: `OSVCall watch osvdev-watch-seat` (Lydia and Aela,
   a chair near; focus switches by beat, a seat climax, leave, and a join to `osvdev-watch-seat-join`).
   `OSVCall focus main|seat` is the player's switch from the console (the same as the page's button).
+
+### Swap places (API 5)
+
+A seated watch can end with the player and one of the NPCs trading places: the NPC gets up and takes the player's
+seat, and the player steps into the NPC's slot in the main scene. Put `swap` in the end beat's `then`:
+
+```json
+"swap": { "say": [ ... ], "end": true, "then": { "story": "after-swap", "swap": "farkas" } }
+```
+
+The next story is an ordinary player story with the same people. Its cast names the one who left, and its
+`setup.seat.who` says that role sits:
+
+```json
+"after-swap": { "pairing": "MF",
+  "cast": { "player": { "id": "player" }, "lydia": { ... }, "farkas": { ... } },
+  "setup": { "positions": ["player", "lydia"], "furniture": false, "undress": false,
+             "seat": { "who": "farkas", "furniture": "chair", "scene": { "M": "OStimChair1PSittingM", "F": "OStimChair1PSittingF" } } },
+  "start": "hello", "beats": { ... } }
+```
+
+Rules
+- `then.swap` is a cast role of the watch story. It goes with neither `join` nor `furniture` (the script is turned off
+  on load). The pack needs `"api": 5`. There is no swap back.
+- **Check first.** Next on the swap beat asks OStim VN before the story completes. A refusal keeps the beat, its choices
+  and Back, and shows a corner message "You can't swap places. <reason>". Reasons: the scene ended, the seat is still
+  starting, a fight, an actor too far away or in another cell, no version of the next story fits (its cast, pairing,
+  requirements), its opening scene doesn't fit the new actors, no seat scene for the one who leaves, no free seat.
+- **Same node or rebuild.** When the player fits the leaver's slot in the scene that plays (the slot's sex and the
+  scene's actor requirements), OStim moves the scene over with the player in that slot (same node). Otherwise (a male
+  player for a woman's slot, for example) the main scene stops and a new one starts with the player, in the next story's
+  opening scene; OStim VN then puts the other actors' excitement and clothes back as they were.
+- **Handoff.** The screen goes black while it runs. Steps: the player gets up from the seat; the player moves to the
+  main scene's spot; the main scene moves over or is rebuilt and the next story binds; the one who left sits in a seat
+  scene for their sex, in the chair the player sat in (with `furniture: "none"`, where they stand). The whole handoff has 15 s.
+- **Failures.** Before the main scene is touched, a failure ends the watch ("You can't swap places. They carry on
+  without you."). After it, the story ends ("The scene could not continue.") and the NPCs' scene, if it still runs,
+  goes back to OStim's auto mode. A seat that doesn't start leaves the one who left standing aside; the story plays on.
+- **In the next story.** The one who left has their own seat thread. Beat `seat` fields (scene, speed, `climax: "now"`,
+  undress, dress) and their lines, faces and excitement reach them; the climax guard keeps their seat going. The camera
+  stays on the main scene (no focus switch). When the story ends, their seat ends too.
+- **Log.** `swap: preflight <story> mode same|rebuild: ...`, `swap: refused: <reason>`, `swap: start: ...`,
+  `swap: step N ok in N ms` (1 snapshot, 2 the seat ends, 3 the move, 4 the main scene, 5 the next story bound,
+  6 the leaver's seat), `swap: failed at N: <reason>`, `swap: done in N ms`.
+- **Dev test.** `tests/packs/ostimvn-dev/osvdev-watch-swap.json`: `OSVCall watch osvdev-watch-swap` (Farkas and Lydia, MF,
+  same node; a second choice is refused: its next story is FF) and `OSVCall watch osvdev-watch-swap-ff` (Aela and
+  Lydia, FF; a male player rebuilds into an MF scene). `OSVCall swapfail 2|4|6` makes the next swap fail at that step.
 
 Limits (v1): a thread OStim ends (combat, death, the NPCs leaving the cell) ends the story outside the scripted finale fallback.
 Studio's `new_story` / `would_play` / `find_scenes` do not yet take NPC-only casts

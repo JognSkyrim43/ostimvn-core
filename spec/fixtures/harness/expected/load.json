@@ -105,6 +105,21 @@
       "middle",
       "after"
     ],
+    "swap-bad-empty": [
+      "start",
+      "after"
+    ],
+    "swap-bad-join": [
+      "start",
+      "after"
+    ],
+    "swap-ok": [
+      "start",
+      "after"
+    ],
+    "swap-to": [
+      "start"
+    ],
     "tavern-chat": [
       "start",
       "middle",
@@ -186,6 +201,23 @@
       "aela"
     ],
     "self-version": [],
+    "swap-bad-empty": [
+      "lydia",
+      "aela"
+    ],
+    "swap-bad-join": [
+      "lydia",
+      "aela"
+    ],
+    "swap-ok": [
+      "lydia",
+      "aela"
+    ],
+    "swap-to": [
+      "player",
+      "lydia",
+      "aela"
+    ],
     "tavern-chat": [
       "keeper",
       "guest"
@@ -265,6 +297,18 @@
     "seat-string": [
       "seat-string"
     ],
+    "swap-bad-empty": [
+      "swap-bad-empty"
+    ],
+    "swap-bad-join": [
+      "swap-bad-join"
+    ],
+    "swap-ok": [
+      "swap-ok"
+    ],
+    "swap-to": [
+      "swap-to"
+    ],
     "tavern-chat": [
       "tavern-chat",
       "tavern-chat-ff",
@@ -297,9 +341,11 @@
     "E scripts: 'seat-bad-focus' (pack f-seat): beat after: focus is not \"main\" or \"seat\": the script is off",
     "E scripts: 'seat-bad-furniture' (pack f-seat): setup.seat.furniture is not chair, bench or none: the script is off",
     "E scripts: 'seat-bad-scene' (pack f-seat): setup.seat.scene is not a scene id or { \"M\": id, \"F\": id }: the script is off",
-    "E scripts: 'seat-old-api' (pack a-base): setup.seat, a beat's seat or focus needs \"api\": 5 in pack.json (it says 3): the script is off",
+    "E scripts: 'swap-bad-empty' (pack f-seat): beat after: then.swap is not a cast role: the script is off",
+    "E scripts: 'swap-bad-join' (pack f-seat): beat after: then.swap goes with neither join nor furniture: the script is off",
+    "E scripts: 'seat-old-api' (pack a-base): setup.seat, a beat's seat or focus, or then.swap needs \"api\": 5 in pack.json (it says 3): the script is off",
     "W scripts: story 'tavern-chat': 'tavern-chat-mf' and 'tavern-chat-fm' have the same pairing FM (in any order); the first one always wins",
-    "I scripts: 28 scripts (20 stories, 4 versions) from 5 files in 5 packs (API 5, 1 left out: need a newer API)"
+    "I scripts: 32 scripts (24 stories, 4 versions) from 5 files in 5 packs (API 5, 1 left out: need a newer API)"
   ],
   "newerApi": [
     "c-newer"
@@ -321,6 +367,8 @@
     "seat-bad-scene": "invalid",
     "seat-old-api": "invalid",
     "self-version": "invalid",
+    "swap-bad-empty": "invalid",
+    "swap-bad-join": "invalid",
     "version-of-version": "invalid"
   },
   "portraitStories": {
@@ -1550,6 +1598,253 @@
       "portraitStory": "Harness Base",
       "start": "start",
       "versionOf": "self-version"
+    },
+    "swap-bad-empty": {
+      "beats": {
+        "after": {
+          "end": true,
+          "say": [
+            {
+              "text": {
+                "en": "Your turn."
+              },
+              "who": "narrator"
+            }
+          ],
+          "then": {
+            "story": "swap-to",
+            "swap": ""
+          }
+        },
+        "start": {
+          "next": "after",
+          "say": [
+            {
+              "text": {
+                "en": "Across the room."
+              },
+              "who": "narrator"
+            }
+          ],
+          "scene": "hx_Two"
+        }
+      },
+      "cast": {
+        "aela": {
+          "id": "Skyrim.esm|01A696"
+        },
+        "lydia": {
+          "id": "Skyrim.esm|0A2C8E"
+        }
+      },
+      "language": "en",
+      "pack": "f-seat",
+      "pairing": "FF",
+      "portraitPacks": [],
+      "portraitStory": "Harness Seat",
+      "setup": {
+        "positions": [
+          "aela",
+          "lydia"
+        ],
+        "seat": {
+          "furniture": "chair",
+          "radius": 1500,
+          "required": false,
+          "scene": {
+            "F": "hx_SitF",
+            "M": "hx_SitM"
+          },
+          "who": "player"
+        }
+      },
+      "start": "start",
+      "title": {
+        "en": "Swap"
+      },
+      "watch": true
+    },
+    "swap-bad-join": {
+      "beats": {
+        "after": {
+          "end": true,
+          "say": [
+            {
+              "text": {
+                "en": "Your turn."
+              },
+              "who": "narrator"
+            }
+          ],
+          "then": {
+            "join": true,
+            "story": "swap-to",
+            "swap": "aela"
+          }
+        },
+        "start": {
+          "next": "after",
+          "say": [
+            {
+              "text": {
+                "en": "Across the room."
+              },
+              "who": "narrator"
+            }
+          ],
+          "scene": "hx_Two"
+        }
+      },
+      "cast": {
+        "aela": {
+          "id": "Skyrim.esm|01A696"
+        },
+        "lydia": {
+          "id": "Skyrim.esm|0A2C8E"
+        }
+      },
+      "language": "en",
+      "pack": "f-seat",
+      "pairing": "FF",
+      "portraitPacks": [],
+      "portraitStory": "Harness Seat",
+      "setup": {
+        "positions": [
+          "aela",
+          "lydia"
+        ],
+        "seat": {
+          "furniture": "chair",
+          "radius": 1500,
+          "required": false,
+          "scene": {
+            "F": "hx_SitF",
+            "M": "hx_SitM"
+          },
+          "who": "player"
+        }
+      },
+      "start": "start",
+      "title": {
+        "en": "Swap"
+      },
+      "watch": true
+    },
+    "swap-ok": {
+      "beats": {
+        "after": {
+          "end": true,
+          "say": [
+            {
+              "text": {
+                "en": "Your turn."
+              },
+              "who": "narrator"
+            }
+          ],
+          "then": {
+            "story": "swap-to",
+            "swap": "aela"
+          }
+        },
+        "start": {
+          "next": "after",
+          "say": [
+            {
+              "text": {
+                "en": "Across the room."
+              },
+              "who": "narrator"
+            }
+          ],
+          "scene": "hx_Two"
+        }
+      },
+      "cast": {
+        "aela": {
+          "id": "Skyrim.esm|01A696"
+        },
+        "lydia": {
+          "id": "Skyrim.esm|0A2C8E"
+        }
+      },
+      "language": "en",
+      "pack": "f-seat",
+      "pairing": "FF",
+      "portraitPacks": [],
+      "portraitStory": "Harness Seat",
+      "setup": {
+        "positions": [
+          "aela",
+          "lydia"
+        ],
+        "seat": {
+          "furniture": "chair",
+          "radius": 1500,
+          "required": false,
+          "scene": {
+            "F": "hx_SitF",
+            "M": "hx_SitM"
+          },
+          "who": "player"
+        }
+      },
+      "start": "start",
+      "title": {
+        "en": "Swap"
+      },
+      "watch": true
+    },
+    "swap-to": {
+      "beats": {
+        "start": {
+          "end": true,
+          "say": [
+            {
+              "text": {
+                "en": "Hello."
+              },
+              "who": "lydia"
+            }
+          ],
+          "scene": "hx_Two"
+        }
+      },
+      "cast": {
+        "aela": {
+          "id": "Skyrim.esm|01A696"
+        },
+        "lydia": {
+          "id": "Skyrim.esm|0A2C8E"
+        },
+        "player": {
+          "id": "player"
+        }
+      },
+      "language": "en",
+      "pack": "f-seat",
+      "pairing": "MF",
+      "portraitPacks": [],
+      "portraitStory": "Harness Seat",
+      "setup": {
+        "furniture": false,
+        "positions": [
+          "player",
+          "lydia"
+        ],
+        "seat": {
+          "furniture": "chair",
+          "scene": {
+            "F": "hx_SitF",
+            "M": "hx_SitM"
+          },
+          "who": "aela"
+        }
+      },
+      "start": "start",
+      "title": {
+        "en": "Swap target"
+      }
     },
     "tavern-chat": {
       "beats": {

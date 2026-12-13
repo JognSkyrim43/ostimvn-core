@@ -126,7 +126,7 @@ namespace OSV::Scene
 			a_err = "no Papyrus VM";
 			return false;
 		}
-		const auto actors = Actors();
+		const auto actors = StoryActors();   // the leaver on their seat too, after a swap
 		for (const auto& e : a_list) {
 			if (!e.is_object()) continue;
 			const auto formId = e.value("formId", std::uint32_t{ 0 });
@@ -199,7 +199,7 @@ namespace OSV::Scene
 			a_err = "no Papyrus VM";
 			return false;
 		}
-		const auto actors = Actors();
+		const auto actors = StoryActors();   // the leaver on their seat too, after a swap
 		for (const auto& e : a_list) {
 			if (!e.is_object()) continue;
 			const auto formId = e.value("formId", std::uint32_t{ 0 });

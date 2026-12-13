@@ -79,6 +79,17 @@
     else if (!Director.begin(st)) VN.trigger("start");
   }
 
+  // swap places: the DLL covers the handoff with a black screen; a lost "off" can't leave the screen black
+  let curtainT = 0;
+  function curtain(on) {
+    const el = window.document?.getElementById("curtain");
+    if (!el) return;
+    el.hidden = !on;
+    clearTimeout(curtainT);
+    if (on) curtainT = setTimeout(() => { el.hidden = true; }, 20000);
+  }
+  Bridge.on("curtain", (d) => curtain(!!(d && d.on)));
+
   Bridge.on("start", begin);
   Bridge.on("node", (st) => onState(st, "node"));
   Bridge.on("state", (st) => onState(st, "state"));
@@ -92,6 +103,7 @@
     if (!scripted) VN.trigger("end");
     VN.setRoles({});   // the thread is over: the tabs fall back to the game's names
     Panel.end();
+    curtain(false);
   });
   // a game is loading: drop the story without telling the quests (the DLL hides the view)
   Bridge.on("reset", () => {
@@ -100,6 +112,7 @@
     Director.stop(true);
     VN.setRoles({});
     Panel.end();
+    curtain(false);
   });
   // the Characters page's Save (POST /api/apply): reload the portraits now
   Bridge.on("portraits", () => {

@@ -15,6 +15,9 @@
 //   join {script, beat}       -> a watch story's end beat with then.join: the player joins the NPCs' thread (Scene::Join)
 //   seat {scene, speed, climax, undress, dress, beat} -> a seated watch: a beat's seat fields on the player's seat thread (Scene::Seat)
 //   focus {to, by}            -> a seated watch: the camera shows "main" (the NPCs) or "seat" (the player); by "beat" or "player"
+//   swap_check {script, beat} -> a seated watch's end beat with then.swap: can the player and the leaver swap places?
+//                                "" or the reason (shown as a corner message); changes nothing (Scene::SwapCheck)
+//   swap {script, beat}       -> ... after the page completed the story: the handoff runs (Scene::Swap)
 //   cursor {on}               -> take / give back the cursor (off = the mouse turns the camera again)
 //   open-characters           -> the Characters page in the default browser
 //   ostimui {on}              -> the page switched to (on) or from OStim's own interface: Prism shows / steps aside
@@ -104,6 +107,16 @@ namespace OSV::Dispatcher
 					const bool ok = a_err.empty();
 					View::Reply(id, ok, ok ? json::object() : json(std::move(a_err)));
 				});
+				return;
+			} else if (op == "swap_check" || op == "swap") {
+				const auto script = Scripts::CanonicalId(args.value("script", std::string()));
+				const auto beat = args.value("beat", std::string());
+				auto reply = [id](std::string a_err) {
+					const bool ok = a_err.empty();
+					View::Reply(id, ok, ok ? json::object() : json(std::move(a_err)));
+				};
+				if (op == "swap") Scene::Swap(script, beat, std::move(reply));
+				else Scene::SwapCheck(script, beat, std::move(reply));
 				return;
 			} else if (op == "cursor") {
 				View::SetCursor(args.value("on", true), "page");

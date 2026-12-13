@@ -79,5 +79,11 @@ namespace OSV
 		// a seated watch (setup.seat, SceneSeat.cpp): page op "seat" (a beat's seat fields) and "focus" ("main" | "seat")
 		bool Seat(const json& a_args, std::string& a_err);
 		bool Focus(const std::string& a_to, const std::string& a_by, std::string& a_err);
+		// a seated watch's end beat with then.swap (SceneSwap.cpp): page op "swap_check" (changes nothing; "" = the swap can
+		// run, else the reason, shown as a corner message) before the page completes the story, then op "swap": the player
+		// takes the leaver's place in the main scene, the leaver takes the seat, and then.story plays
+		void SwapCheck(const std::string& a_script, const std::string& a_beat, std::function<void(std::string)> a_done);
+		void Swap(const std::string& a_script, const std::string& a_beat, std::function<void(std::string)> a_done);
+		void SwapForceFail(int a_step);   // dev (OSVCall swapfail <step>): the next swap fails at step 2, 4 or 6
 	}
 }

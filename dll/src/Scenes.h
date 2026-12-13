@@ -14,6 +14,8 @@ namespace OSV
 		bool IsTransition(const std::string& a_sceneId);
 		// the scene's slot types (lower case, "npc" by default) in slot order; nullopt until read, or for a scene without a file
 		std::optional<std::vector<std::string>> SlotTypes(const std::string& a_sceneId);
+		// the scene's slot sexes ('M', 'F', '*' any) in slot order; nullopt until read, or for a scene without a file
+		std::optional<std::vector<char>> SlotSexes(const std::string& a_sceneId);
 		bool FitsSceneActors(const std::string& a_sceneId, const std::vector<RE::Actor*>& a_actors,
 			bool a_checkSex, bool a_checkRequirements);
 		// the scene's furniture type in lower case ("" = none, "bed", ...); nullopt until the files are read or for an unknown id

@@ -568,6 +568,37 @@ const STORY = {
         }
       }
     }
+    // swap places (then.swap): swap_check runs before the story completes; a refusal keeps the beat, its choices and Back
+    for (const refuse of [true, false]) {
+      const W = sandbox();
+      const w = watchStory();
+      w.beats.j.then = { story: "next", swap: "lydia" };
+      W.ctx.OSV_SCRIPTS = { w };
+      W.st.watch = true;
+      const call = W.ctx.Bridge.call;
+      W.ctx.Bridge.call = (op, args) => {
+        if (op === "swap_check" && refuse) { W.calls.push({ op, args }); return Promise.reject(new Error("Lydia is too far away.")); }
+        return call(op, args);
+      };
+      W.D.begin(JSON.parse(JSON.stringify(W.st)), { name: "w" });
+      await settle();
+      W.D.choose(2);
+      await settle();
+      W.clear();
+      W.D.forward();
+      await settle(); await settle();
+      const names = W.calls.map((c) => c.op);
+      if (refuse) {
+        ok(W.D.active && W.D.beatId === "j" && !W.D.moving && W.D.canForward() && W.D.canBack() &&
+          !W.ops("event").some((c) => c.args.kind === "end") && !names.includes("swap") && !names.includes("join") && !names.includes("stop"),
+          "swap: a refused swap_check keeps the end beat, Back and Next, and completes nothing", JSON.stringify(W.calls));
+      } else {
+        const end = names.indexOf("event"), swap = names.indexOf("swap");
+        ok(names[0] === "swap_check" && W.ops("event").some((c) => c.args.kind === "end" && c.args.completed) &&
+          swap > end && !W.D.active && !names.includes("join") && !names.includes("chain") && !names.includes("stop"),
+          "swap: a passed check completes the story, then sends swap (not join, chain or stop)", JSON.stringify(W.calls));
+      }
+    }
     {
       const W = sandbox();
       W.ctx.OSV_SCRIPTS = { w: watchStory() };

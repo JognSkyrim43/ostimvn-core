@@ -56,6 +56,12 @@ namespace OSV
 		// Check one candidate against OStim's predicted or actual slot order.
 		Pick CheckJoinVersion(const std::string& a_version, const std::vector<RE::Actor*>& a_actors,
 			const std::map<std::string, RE::Actor*>* a_roles = nullptr);
+		// A swap's next story (SceneSwap.cpp): the version whose setup.seat.who role takes a_seated (bound by FormID, outside
+		// the slots) while the rest of its cast binds to a_actors (the main scene after the swap; a_roles: the watch's
+		// binding, preferred). a_arrange: a rebuilt thread, so OStim VN may order the actors; else they keep their slots.
+		// a_exactVersion: only that version. why "seat": no version seats a cast role.
+		Pick CheckSwap(const std::string& a_id, const std::vector<RE::Actor*>& a_actors, const std::map<std::string, RE::Actor*>& a_roles,
+			RE::Actor* a_seated, bool a_arrange, bool a_exactVersion = false);
 		// the last Choose for a new thread that picked this version (OrderActors): its actors and roles, or nullopt
 		std::string CheckReplay(const std::string& a_id, const std::vector<RE::Actor*>& a_actors,
 			const std::map<std::string, RE::Actor*>& a_roles);

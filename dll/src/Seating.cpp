@@ -285,8 +285,10 @@ namespace OSV::Scripts
 
 		enum class CastUse { Running, Starting, JoinInput, Joined };
 
+		// a_seatRole (a swap's next story, SceneSwap.cpp): that role is bound to a_given's actor for it, outside the slots:
+		// the actor sits in the seat thread, so it is neither bound among a_actors nor counted in the pairing (B5)
 		Eval Evaluate(const Loaded& a_st, const std::string& a_id, const std::vector<RE::Actor*>& a_actors, const WhoMap& a_who, CastUse a_use, bool a_loose,
-			const RoleMap* a_given, bool a_replay = false)
+			const RoleMap* a_given, bool a_replay = false, const std::string* a_seatRole = nullptr)
 		{
 			if (!a_st.all.contains(a_id)) return { "unknown-script", 0, {}, {} };
 			const auto& sc = a_st.all[a_id];
@@ -303,8 +305,17 @@ namespace OSV::Scripts
 			RoleMap roles;
 			// a binding made before (StartScript's, for the same actors): kept, so each role keeps its actor
 			const bool given = a_given && std::ranges::all_of(*a_given, [&](const auto& kv) { return kv.second && std::ranges::find(a_actors, kv.second) != a_actors.end(); });
+			auto castIds = CastIds(a_st, a_id, sc);
+			RE::Actor* seated = nullptr;
+			if (a_seatRole) {
+				const auto it = a_given ? a_given->find(*a_seatRole) : RoleMap::const_iterator{};
+				seated = a_given && it != a_given->end() ? it->second : nullptr;
+				if (!seated || std::ranges::find(castIds, *a_seatRole) == castIds.end()) return { "seat", 0, {}, {} };
+				std::erase(castIds, *a_seatRole);
+			}
 			if (given && !joining) roles = *a_given;
-			else if (!BindIn(CastIds(a_st, a_id, sc), sc, a_actors, roles, joining ? a_given : nullptr)) return { "cast", 0, {}, {} };
+			else if (!BindIn(castIds, sc, a_actors, roles, joining ? a_given : nullptr)) return { "cast", 0, {}, {} };
+			if (seated) roles[*a_seatRole] = seated;
 			const auto p = PairingOf(sc);
 			const auto fs = a_st.firstSlots.find(a_id);
 			const Slots* first = fs == a_st.firstSlots.end() ? nullptr : &fs->second;
@@ -464,6 +475,46 @@ namespace OSV::Scripts
 	Pick CheckJoinVersion(const std::string& a_version, const std::vector<RE::Actor*>& a_actors, const RoleMap* a_roles)
 	{
 		return ChooseFor(a_version, a_actors, CastUse::Joined, a_roles, nullptr, true);
+	}
+
+	Pick CheckSwap(const std::string& a_id, const std::vector<RE::Actor*>& a_actors, const RoleMap& a_roles, RE::Actor* a_seated,
+		bool a_arrange, bool a_exactVersion)
+	{
+		try {
+			const auto st = State();
+			const auto id = st->ids.Resolve(a_id);
+			const auto sc = st->all.find(id);
+			if (sc == st->all.end()) return { "", {}, "unknown-script", {} };
+			std::vector<std::string> cands{ id };
+			if (!a_exactVersion && !sc->contains("versionOf"))
+				if (const auto g = st->groups.find(id); g != st->groups.end()) cands = g->second;
+			const auto who = WhoOf(a_actors);
+			const bool both = std::ranges::any_of(who, [](const auto& w) { return w.second.sex == 'B'; });
+			Eval best;
+			for (int loose = 0; loose < (both ? 2 : 1); ++loose) {
+				for (const auto& c : cands) {
+					// the version's own seat role (setup.seat.who) takes the actor who leaves for the seat
+					const auto& v = st->all[c];
+					const auto setup = v.contains("setup") && v["setup"].is_object() ? v["setup"] : json::object();
+					const auto seat = setup.contains("seat") && setup["seat"].is_object() ? setup["seat"] : json::object();
+					const auto role = StrOf(seat, "who");
+					Eval e;
+					if (role.empty() || role == "player") e = { "seat", 0, {}, {} };
+					else {
+						RoleMap given = a_roles;
+						std::erase_if(given, [&](const auto& kv) { return kv.second == a_seated; });
+						given[role] = a_seated;
+						e = Evaluate(*st, c, a_actors, who, a_arrange ? CastUse::JoinInput : CastUse::Joined, loose == 1, &given, false, &role);
+					}
+					if (e.why.empty()) return { c, std::move(e.actors), "", std::move(e.roles) };
+					if (e.stage > best.stage) best = std::move(e);
+				}
+			}
+			return { "", {}, best.why.empty() ? std::string("unknown-script") : best.why, {} };
+		} catch (const std::exception& e) {
+			logger::error("script {}: {} (a field of an unexpected type?): it can't play", a_id, e.what());
+			return { "", {}, "invalid", {} };
+		}
 	}
 
 	std::string CheckReplay(const std::string& a_id, const std::vector<RE::Actor*>& a_actors,

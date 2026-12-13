@@ -337,6 +337,17 @@ namespace OSV::Scenes
 		return it->second;
 	}
 
+	std::optional<std::vector<char>> SlotSexes(const std::string& a_sceneId)
+	{
+		if (!g_ready.load()) return std::nullopt;
+		std::scoped_lock l(g_lock);
+		const auto it = g_sceneSlots.find(Lower(a_sceneId));
+		if (it == g_sceneSlots.end()) return std::nullopt;
+		std::vector<char> out;
+		for (const auto& slot : it->second) out.push_back(slot.sex);
+		return out;
+	}
+
 	std::optional<std::string> FurnitureOf(const std::string& a_sceneId)
 	{
 		if (!g_ready.load()) return std::nullopt;

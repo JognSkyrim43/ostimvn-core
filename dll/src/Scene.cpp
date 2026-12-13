@@ -142,11 +142,12 @@ namespace OSV::Scene
 					if (g_epoch.load() != a_epoch) break;
 					SKSE::GetTaskInterface()->AddTask([a_epoch]() {
 						if (g_epoch.load() == a_epoch && g_active.load() && !Stopping()) {
-							if (g_swapping || (g_join.on && !g_watch)) return;
+							if (g_swapping || SwapBusy() || (g_join.on && !g_watch)) return;
 							if (g_watch) {
 								WatchTick();   // the backstop for a missed end event, and the distance
 								if (g_epoch.load() != a_epoch || !g_active.load()) return;
 							}
+							if (!g_watch) SwapTick();   // a swap's story: the leaver's seat thread
 							Camera::Tick(g_threadId.load());
 							Bystanders::Tick(PlayingScript());
 							Push("tick", false);
@@ -343,6 +344,9 @@ namespace OSV::Scene
 			const auto pendingRoles = std::move(req.roles);
 			const auto pendingActors = std::move(req.actors);
 			const auto pendingStart = req.start;
+			// a swap's player thread (SceneSwap.cpp): the next story binds with its seat role on the leaver, by FormID
+			const bool swapStart = joinStart && req.seatActor != 0;
+			const auto seatActor = req.seatActor ? RE::TESForm::LookupByID<RE::Actor>(req.seatActor) : nullptr;
 			g_watchCell = watch ? req.watchCell : 0;
 			if (watch) g_watchPoses = std::move(req.watchPoses);
 			g_roles.clear();
@@ -378,6 +382,7 @@ namespace OSV::Scene
 			if (apiStart && !watch) {
 				if (const auto away = CastAway(actors); !away.empty()) {
 					if (joinStart) Summon::FinishJoined(request, false);
+					if (swapStart) SwapLost("an actor is not with the player");
 					logger::warn("scene start (thread {}): {} is not with the player (cell, worldspace or 3D); the scene is stopped", a_id, away);
 					ReportFailedStart(script, request, questRun);
 					SelectStory({});
@@ -412,6 +417,8 @@ namespace OSV::Scene
 				const auto roles = given.empty() ? nullptr : &given;
 				Scripts::Pick pick;
 				if (joinStart && !sameCast) pick.why = "cast";
+				else if (swapStart && !seatActor) pick.why = "seat";
+				else if (swapStart) pick = Scripts::CheckSwap(g_script, actors, given, seatActor, false, true);
 				else if (joinStart) pick = Scripts::CheckJoinVersion(g_script, actors, roles);
 				else pick = Scripts::Choose(g_script, actors, false, roles);
 				// a watch story plays only in an NPC thread, a story with the player only in the player's
@@ -419,7 +426,7 @@ namespace OSV::Scene
 				if (!pick.why.empty()) {
 					logger::warn("scene start (thread {}): script {} can't play with these actors ({}); the scene runs without it", a_id, g_script, pick.why);
 					ReportFailedStart(g_script, g_scriptRun, questRun);
-					if (joinStart) Notify("The next story can't play with these positions.");
+					if (joinStart && !swapStart) Notify("The next story can't play with these positions.");
 					SelectStory({});
 				} else {
 					if (pick.id != g_script) logger::info("scene start (thread {}): story {} plays its version {}", a_id, g_script, pick.id);
@@ -489,6 +496,7 @@ namespace OSV::Scene
 					if (a != RE::PlayerCharacter::GetSingleton()) { partner = a; break; }
 				Camera::AfterJoin(partner);   // the cinematic camera that filmed the watch films the player's scene too
 			}
+			if (swapStart) SwapBound(a_id);   // step 4's ack: the leaver's seat and the restores follow
 		}
 
 		void FinishStory(const std::string& a_script, std::uint64_t a_epoch, const std::string& a_beat, bool a_completed, bool a_failed, bool a_joining)
@@ -520,6 +528,7 @@ namespace OSV::Scene
 			if (a_boundary != g_climaxThread + 2) return;
 			++g_startSeq;   // a start whose metadata hasn't come back yet is over
 			if (g_threadId.load() != a_id || !g_active.exchange(false)) return;
+			SwapSceneEnded();   // a swap's story: the leaver gets up from the seat too
 			Bystanders::Release();
 			QuestMarkers::SetCast({});
 			RestoreHeadGearAfterEnd();   // what OStim VN took off the head itself goes back on after OStim's own redress
@@ -570,7 +579,7 @@ namespace OSV::Scene
 				const bool end = a_event->eventName == "ostim_thread_end";
 				if (!node && !end) return RE::BSEventNotifyControl::kContinue;
 				SKSE::GetTaskInterface()->AddTask([node, thread, epoch, scene = node ? Str(a_event->strArg.c_str()) : std::string()]() {
-					if (g_swapping || !g_watch || g_watchThread.load() != thread || g_epoch.load() != epoch || !g_active.load()) return;
+					if (g_swapping || SwapBusy() || !g_watch || g_watchThread.load() != thread || g_epoch.load() != epoch || !g_active.load()) return;
 					if (node) {
 						++g_watchNodeRevision;
 						WatchNode(scene);
@@ -793,6 +802,7 @@ namespace OSV::Scene
 					{ "label", Str(nav[i].description) }, { "transition", nav[i].isTransition } });
 			}
 			s["options"] = std::move(jn);
+			NpcSeatState(s);   // a swap's story: the leaver on the seat (state.seat, and in state.actors marked seat)
 		}
 		g_lastOStim = json::object();
 		for (const auto& [k, v] : s.items())
@@ -1089,6 +1099,7 @@ namespace OSV::Scene
 		QuestMarkers::SetCast({});
 		RevertWatchPoses();
 		SeatReset();
+		SwapReset();
 		Camera::WatchEnd("load");
 		Camera::RestoreHandedOffSettings();
 		ClearWatch();

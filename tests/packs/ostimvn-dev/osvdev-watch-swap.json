@@ -1,0 +1,458 @@
+{
+  "osvdev-watch-swap": {
+    "title": {
+      "en": "Swap test: same node (Farkas + Lydia)"
+    },
+    "trigger": "test",
+    "watch": true,
+    "pairing": "MF",
+    "cast": {
+      "farkas": {
+        "id": "Skyrim.esm|01A692"
+      },
+      "lydia": {
+        "id": "Skyrim.esm|0A2C8E"
+      }
+    },
+    "setup": {
+      "positions": [
+        "farkas",
+        "lydia"
+      ],
+      "undress": false,
+      "postDialogue": false,
+      "duration": 30,
+      "seat": {
+        "who": "player",
+        "furniture": "chair",
+        "radius": 1500,
+        "required": false,
+        "scene": {
+          "M": "OStimChair1PSittingM",
+          "F": "OStimChair1PSittingF"
+        }
+      }
+    },
+    "requires": {
+      "nearby": {
+        "farkas": 2000,
+        "lydia": 2000
+      }
+    },
+    "start": "door",
+    "beats": {
+      "door": {
+        "scene": "OStim2PStandingHugMF",
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "You take a chair by the wall. Farkas and Lydia talk by the fire."
+            }
+          },
+          {
+            "who": "farkas",
+            "text": {
+              "en": "You worry too much."
+            }
+          },
+          {
+            "who": "player",
+            "text": {
+              "en": "I could do that better."
+            }
+          }
+        ],
+        "prompt": {
+          "en": "What do you do?"
+        },
+        "choices": [
+          {
+            "text": {
+              "en": "Take his place"
+            },
+            "next": "swap"
+          },
+          {
+            "text": {
+              "en": "Take his place (refused: no version fits)"
+            },
+            "next": "nofit"
+          },
+          {
+            "text": {
+              "en": "Slip away"
+            },
+            "next": "away"
+          }
+        ]
+      },
+      "swap": {
+        "say": [
+          {
+            "who": "farkas",
+            "text": {
+              "en": "Your turn, then."
+            }
+          },
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Farkas gets up and takes your chair."
+            }
+          }
+        ],
+        "end": true,
+        "then": {
+          "story": "osvdev-watch-swap-to",
+          "swap": "farkas"
+        }
+      },
+      "nofit": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "This swap leads to a story for two women; it must be refused for a male player."
+            }
+          }
+        ],
+        "end": true,
+        "then": {
+          "story": "osvdev-watch-swap-nofit",
+          "swap": "farkas"
+        }
+      },
+      "away": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "You leave them be."
+            }
+          }
+        ],
+        "end": true,
+        "leave": true
+      }
+    }
+  },
+  "osvdev-watch-swap-to": {
+    "title": {
+      "en": "Swap test: same node, after"
+    },
+    "trigger": "test",
+    "pairing": "MF",
+    "cast": {
+      "player": {
+        "id": "player"
+      },
+      "lydia": {
+        "id": "Skyrim.esm|0A2C8E"
+      },
+      "farkas": {
+        "id": "Skyrim.esm|01A692"
+      }
+    },
+    "setup": {
+      "positions": [
+        "player",
+        "lydia"
+      ],
+      "undress": false,
+      "postDialogue": false,
+      "furniture": false,
+      "seat": {
+        "who": "farkas",
+        "furniture": "chair",
+        "radius": 1500,
+        "required": false,
+        "scene": {
+          "M": "OStimChair1PSittingM",
+          "F": "OStimChair1PSittingF"
+        }
+      }
+    },
+    "start": "hello",
+    "beats": {
+      "hello": {
+        "scene": "OStim2PStandingHugMF",
+        "say": [
+          {
+            "who": "lydia",
+            "text": {
+              "en": "Well. Hello."
+            }
+          },
+          {
+            "who": "farkas",
+            "text": {
+              "en": "Don't mind me."
+            }
+          }
+        ],
+        "next": "seat"
+      },
+      "seat": {
+        "seat": {
+          "speed": 1
+        },
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Farkas settles in the chair and watches."
+            }
+          },
+          {
+            "who": "player",
+            "text": {
+              "en": "He looks comfortable."
+            }
+          }
+        ],
+        "next": "bye"
+      },
+      "bye": {
+        "scene": "OStim2PStandingApartMF",
+        "say": [
+          {
+            "who": "lydia",
+            "text": {
+              "en": "That's enough for today."
+            }
+          }
+        ],
+        "end": true
+      }
+    }
+  },
+  "osvdev-watch-swap-nofit": {
+    "title": {
+      "en": "Swap test: refused target"
+    },
+    "trigger": "test",
+    "pairing": "FF",
+    "cast": {
+      "player": {
+        "id": "player"
+      },
+      "lydia": {
+        "id": "Skyrim.esm|0A2C8E"
+      },
+      "farkas": {
+        "id": "Skyrim.esm|01A692"
+      }
+    },
+    "setup": {
+      "positions": [
+        "player",
+        "lydia"
+      ],
+      "undress": false,
+      "postDialogue": false,
+      "furniture": false,
+      "seat": {
+        "who": "farkas",
+        "furniture": "chair",
+        "radius": 1500,
+        "required": false,
+        "scene": {
+          "M": "OStimChair1PSittingM",
+          "F": "OStimChair1PSittingF"
+        }
+      }
+    },
+    "start": "hello",
+    "beats": {
+      "hello": {
+        "scene": "OStim2PStandingCloseFF",
+        "say": [
+          {
+            "who": "lydia",
+            "text": {
+              "en": "This should never play."
+            }
+          }
+        ],
+        "end": true
+      }
+    }
+  },
+  "osvdev-watch-swap-ff": {
+    "title": {
+      "en": "Swap test: rebuild (Aela + Lydia)"
+    },
+    "trigger": "test",
+    "watch": true,
+    "pairing": "FF",
+    "cast": {
+      "aela": {
+        "id": "Skyrim.esm|01A696"
+      },
+      "lydia": {
+        "id": "Skyrim.esm|0A2C8E"
+      }
+    },
+    "setup": {
+      "positions": [
+        "aela",
+        "lydia"
+      ],
+      "undress": false,
+      "postDialogue": false,
+      "duration": 30,
+      "seat": {
+        "who": "player",
+        "furniture": "chair",
+        "radius": 1500,
+        "required": false,
+        "scene": {
+          "M": "OStimChair1PSittingM",
+          "F": "OStimChair1PSittingF"
+        }
+      }
+    },
+    "requires": {
+      "nearby": {
+        "aela": 2000,
+        "lydia": 2000
+      }
+    },
+    "start": "door",
+    "beats": {
+      "door": {
+        "scene": "OStim2PStandingCloseFF",
+        "excitement": {
+          "lydia": 60
+        },
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "You take a chair by the wall. Aela and Lydia stand close."
+            }
+          },
+          {
+            "who": "aela",
+            "text": {
+              "en": "You talk too much, shield-maiden."
+            }
+          }
+        ],
+        "next": "swap"
+      },
+      "swap": {
+        "say": [
+          {
+            "who": "aela",
+            "text": {
+              "en": "You, in the chair. Your turn."
+            }
+          },
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Aela gets up and takes your chair."
+            }
+          }
+        ],
+        "end": true,
+        "then": {
+          "story": "osvdev-watch-swap-ff-to",
+          "swap": "aela"
+        }
+      }
+    }
+  },
+  "osvdev-watch-swap-ff-to": {
+    "title": {
+      "en": "Swap test: rebuild, after"
+    },
+    "trigger": "test",
+    "pairing": "MF",
+    "cast": {
+      "player": {
+        "id": "player"
+      },
+      "lydia": {
+        "id": "Skyrim.esm|0A2C8E"
+      },
+      "aela": {
+        "id": "Skyrim.esm|01A696"
+      }
+    },
+    "setup": {
+      "positions": [
+        "player",
+        "lydia"
+      ],
+      "undress": false,
+      "postDialogue": false,
+      "furniture": false,
+      "seat": {
+        "who": "aela",
+        "furniture": "chair",
+        "radius": 1500,
+        "required": false,
+        "scene": {
+          "M": "OStimChair1PSittingM",
+          "F": "OStimChair1PSittingF"
+        }
+      }
+    },
+    "start": "hello",
+    "beats": {
+      "hello": {
+        "scene": "OStim2PStandingApartMF",
+        "say": [
+          {
+            "who": "lydia",
+            "text": {
+              "en": "So it's you now."
+            }
+          },
+          {
+            "who": "aela",
+            "text": {
+              "en": "I'll watch from here."
+            }
+          }
+        ],
+        "next": "seat"
+      },
+      "seat": {
+        "seat": {
+          "climax": "now"
+        },
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Aela leans back in the chair, done."
+            }
+          },
+          {
+            "who": "lydia",
+            "text": {
+              "en": "She enjoyed that."
+            }
+          }
+        ],
+        "next": "bye"
+      },
+      "bye": {
+        "scene": "OStim2PStandingHugMF",
+        "say": [
+          {
+            "who": "lydia",
+            "text": {
+              "en": "Come here."
+            }
+          }
+        ],
+        "end": true
+      }
+    }
+  }
+}

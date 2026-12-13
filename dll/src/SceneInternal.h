@@ -103,6 +103,9 @@ namespace OSV::Scene
 			std::string   start;        // the scene the script starts in (a warning when OStim drops it)
 			RE::FormID    watchCell = 0;
 			std::vector<WatchActorPose> watchPoses;
+			// a swap's next story (SceneSwap.cpp): this cast role is the actor who left for the seat, bound by FormID
+			std::string   seatRole;
+			RE::FormID    seatActor = 0;
 		};
 		inline std::mutex            g_requestLock;
 		inline PendingRequest        g_request;             // guarded by g_requestLock
@@ -254,6 +257,22 @@ namespace OSV::Scene
 		void SeatTick();                                 // each watch poll: combat
 		void SeatReset();                                // a game loads: OStim closes the threads; nothing is called
 		json SeatJson();                                 // state.seat for the page
+		// shared with SceneSwap.cpp: a seat scene (an id or {M, F}) for a sex; undress / dress an actor (OActor)
+		std::string PickSeatScene(const json& a_scene, char a_sex);
+		bool SeatClothes(RE::Actor* a_actor, const json& a_value, bool a_dress);
+
+		// ---- swap places at the end of a seated watch (SceneSwap.cpp; docs/api.md section 12, "Swap places")
+		// One handoff at a time, step by step, each step acked before the next; one 15 s deadline. Game thread only.
+		bool SwapBusy();                                 // a swap is under way: the watch poll and the mod events stay out
+		void SwapBound(std::uint32_t a_id);              // Decide bound the player's thread of the swap (step 4's ack)
+		void SwapLost(const char* a_why);                // ... or stopped it before binding
+		void SwapTick();                                 // each poll of the swap's story: the leaver's seat thread
+		void SwapSceneEnded();                           // the swap's story scene ended: the leaver gets up
+		void SwapReset();                                // a game loads
+		RE::Actor* NpcSeatActor();                       // the leaver, seated in their own thread (null when not)
+		void NpcSeatState(json& a_state);                // state.seat and the leaver's entry in state.actors
+		bool NpcSeatOp(const json& a_args, std::string& a_err);   // page op "seat" in the swap's story
+		std::vector<RE::Actor*> StoryActors();           // Actors(), and the leaver on their seat (beat ops reach them)
 	}
 	using namespace detail;
 }

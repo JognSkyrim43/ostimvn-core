@@ -229,6 +229,8 @@ body.hidden .band, body.hidden .stage { display: none; }
   border-radius: calc(var(--u) * 0.4); pointer-events: none;
 }
 .toast { top: calc(var(--top) + var(--u) * 4); color: #f0c9b8; }
+/* the black screen while the DLL swaps places (docs/api.md section 12): it covers the actors moving between threads */
+.curtain { position: fixed; inset: 0; z-index: 50; background: #000; pointer-events: none; }
 
 @media (prefers-reduced-motion: reduce) { .meter .bar i { transition: none; } }
 

@@ -71,16 +71,7 @@ namespace OSV::Scene
 			return pc && SlotSex(pc) == 'F' ? 'F' : 'M';
 		}
 
-		// a scene id, or { "M": id, "F": id }: the player's sex picks (the other one when that is missing)
-		std::string PickScene(const json& a_scene)
-		{
-			if (a_scene.is_string()) return a_scene.get<std::string>();
-			if (!a_scene.is_object()) return {};
-			const std::string mine(1, PlayerSex()), other = mine == "F" ? "M" : "F";
-			if (const auto it = a_scene.find(mine); it != a_scene.end() && it->is_string()) return it->get<std::string>();
-			if (const auto it = a_scene.find(other); it != a_scene.end() && it->is_string()) return it->get<std::string>();
-			return {};
-		}
+		std::string PickScene(const json& a_scene) { return PickSeatScene(a_scene, PlayerSex()); }
 
 		// undress / dress: true or "all" (everything), "top", "bottom", or a list of those -> OActor's mask (0 = all)
 		std::optional<std::uint32_t> ClothesMask(const json& a_v)
@@ -104,24 +95,7 @@ namespace OSV::Scene
 			return mask ? std::optional<std::uint32_t>(mask) : std::nullopt;
 		}
 
-		bool PlayerClothes(const json& a_value, bool a_dress)
-		{
-			const auto mask = ClothesMask(a_value);
-			const auto vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
-			RE::Actor* pc = RE::PlayerCharacter::GetSingleton();
-			if (!mask || !vm || !pc) return false;
-			RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> none;
-			bool sent;
-			if (*mask == 0) {
-				const auto args = RE::MakeFunctionArguments(std::move(pc));
-				sent = vm->DispatchStaticCall("OActor", a_dress ? "Redress" : "Undress", args, none);
-			} else {
-				const auto args = RE::MakeFunctionArguments(std::move(pc), static_cast<std::int32_t>(*mask));
-				sent = vm->DispatchStaticCall("OActor", a_dress ? "RedressPartial" : "UndressPartial", args, none);
-			}
-			logger::info("seat: {} the player ({}){}", a_dress ? "dress" : "undress", a_value.dump(), sent ? "" : ": OActor could not be called");
-			return sent;
-		}
+		bool PlayerClothes(const json& a_value, bool a_dress) { return SeatClothes(RE::PlayerCharacter::GetSingleton(), a_value, a_dress); }
 
 		// the seat's camera: what the beat or the player chose (the NPCs by default)
 		void ApplyFocus()
@@ -243,6 +217,37 @@ namespace OSV::Scene
 
 	namespace detail
 	{
+		// a scene id, or { "M": id, "F": id }: the sex picks (the other one when that is missing)
+		std::string PickSeatScene(const json& a_scene, char a_sex)
+		{
+			if (a_scene.is_string()) return a_scene.get<std::string>();
+			if (!a_scene.is_object()) return {};
+			const std::string mine(1, a_sex == 'F' ? 'F' : 'M'), other = mine == "F" ? "M" : "F";
+			if (const auto it = a_scene.find(mine); it != a_scene.end() && it->is_string()) return it->get<std::string>();
+			if (const auto it = a_scene.find(other); it != a_scene.end() && it->is_string()) return it->get<std::string>();
+			return {};
+		}
+
+		bool SeatClothes(RE::Actor* a_actor, const json& a_value, bool a_dress)
+		{
+			const auto mask = ClothesMask(a_value);
+			const auto vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
+			RE::Actor* actor = a_actor;
+			if (!mask || !vm || !actor) return false;
+			const auto name = actor->IsPlayerRef() ? std::string("the player") : Str(actor->GetDisplayFullName());
+			RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> none;
+			bool sent;
+			if (*mask == 0) {
+				const auto args = RE::MakeFunctionArguments(std::move(actor));
+				sent = vm->DispatchStaticCall("OActor", a_dress ? "Redress" : "Undress", args, none);
+			} else {
+				const auto args = RE::MakeFunctionArguments(std::move(actor), static_cast<std::int32_t>(*mask));
+				sent = vm->DispatchStaticCall("OActor", a_dress ? "RedressPartial" : "UndressPartial", args, none);
+			}
+			logger::info("seat: {} {} ({}){}", a_dress ? "dress" : "undress", name, a_value.dump(), sent ? "" : ": OActor could not be called");
+			return sent;
+		}
+
 		bool SeatBegin(std::uint32_t a_watchThread)
 		{
 			const auto sc = Scripts::Get(g_script);
@@ -479,6 +484,7 @@ namespace OSV::Scene
 	// page op "seat": a beat's seat fields { scene (an id or {M, F}), speed, climax: "now", undress, dress }
 	bool Seat(const json& a_args, std::string& a_err)
 	{
+		if (!Watching() && NpcSeatActor()) return NpcSeatOp(a_args, a_err);   // the swap's story: the leaver's seat
 		if (!Watching() || g_seat.phase != SeatPhase::Bound || !g_thread || !g_thread->IsThreadValid(0)) {
 			a_err = "no seat";
 			return false;

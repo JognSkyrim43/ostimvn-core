@@ -137,13 +137,14 @@ namespace OSV::Scripts::detail
 			return true;
 		}
 
-		// setup.seat, or a beat's seat or focus (API 5)
+		// setup.seat, a beat's seat or focus, or then.swap (API 5)
 		bool UsesSeat(const json& a_sc)
 		{
 			if (a_sc.contains("setup") && a_sc["setup"].is_object() && a_sc["setup"].contains("seat")) return true;
 			if (!a_sc.contains("beats") || !a_sc["beats"].is_object()) return false;
 			for (const auto& [b, beat] : a_sc["beats"].items())
 				if (beat.is_object() && (beat.contains("seat") || beat.contains("focus"))) return true;
+				else if (beat.is_object() && beat.contains("then") && beat["then"].is_object() && beat["then"].contains("swap")) return true;
 			return false;
 		}
 
@@ -188,6 +189,11 @@ namespace OSV::Scripts::detail
 						if (t.contains(k) && !t[k].is_string()) return at + "then." + k + " is not a string";
 					if (t.contains("radius") && !t["radius"].is_number()) return at + "then.radius is not a number";
 					if (t.contains("join") && !t["join"].is_boolean()) return at + "then.join is not true / false";
+					// swap places (API 5): the main-scene role who leaves for the seat; the player takes their place
+					if (t.contains("swap")) {
+						if (!t["swap"].is_string() || t["swap"].get<std::string>().empty()) return at + "then.swap is not a cast role";
+						if (t.contains("join") || t.contains("furniture")) return at + "then.swap goes with neither join nor furniture";
+					}
 				}
 				if (beat.contains("leave") && !beat["leave"].is_boolean()) return at + "leave is not true / false";
 				// a seated watch (API 5): the player's seat thread and the camera's focus
@@ -408,7 +414,7 @@ namespace OSV::Scripts::detail
 			const auto pack = StrOf(sc, "pack");
 			const auto api = packApi.contains(pack) ? packApi[pack] : 1;
 			if (api < 5) {
-				log.error("scripts: '{}' (pack {}): setup.seat, a beat's seat or focus needs \"api\": 5 in pack.json (it says {}): the script is off", id, pack, api);
+				log.error("scripts: '{}' (pack {}): setup.seat, a beat's seat or focus, or then.swap needs \"api\": 5 in pack.json (it says {}): the script is off", id, pack, api);
 				st->off[id] = "invalid";
 			}
 		}

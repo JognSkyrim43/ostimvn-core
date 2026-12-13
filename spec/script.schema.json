@@ -179,7 +179,8 @@
             "ref": { "$ref": "#/$defs/formRef", "description": "a placed furniture reference to use first, when it is near and free" },
             "radius": { "type": "number", "exclusiveMinimum": 0, "description": "search radius in game units, default 1500" },
             "fallback": { "type": "string", "description": "the story that plays where they are when no such furniture is near; none: the scene ends" },
-            "join": { "type": "boolean", "description": "watch stories only: the player joins the NPCs' thread and the next story (a story with the player) plays (docs/api.md section 12)" }
+            "join": { "type": "boolean", "description": "watch stories only: the player joins the NPCs' thread and the next story (a story with the player) plays (docs/api.md section 12)" },
+            "swap": { "type": "string", "minLength": 1, "description": "watch stories only (API 5): this cast role leaves for the player's seat and the player takes their place; the next story names the role in setup.seat.who (docs/api.md section 12, Swap places). Not with join or furniture" }
           },
           "additionalProperties": false
         },
@@ -271,9 +272,9 @@
             "duration": { "type": "number", "minimum": 1, "maximum": 600, "description": "watch stories: minutes the NPC thread may run (default 120)" },
             "seat": {
               "type": "object",
-              "description": "watch stories (API 5): seat the player in a chair or on a bench near the cast, in a one-actor scene of their own (docs/api.md section 12, Seat and focus)",
+              "description": "API 5: in a watch story, seat the player in a chair or on a bench near the cast, in a one-actor scene of their own; in the target story of a swap, who names the role who left for the seat (docs/api.md section 12, Seat and focus; Swap places)",
               "properties": {
-                "who": { "const": "player" },
+                "who": { "type": "string", "default": "player", "description": "player (a watch story), or the cast role who sits after a swap (the target story of then.swap)" },
                 "furniture": { "enum": ["chair", "bench", "none"], "default": "chair", "description": "chair tries a bench next; none: the player stands" },
                 "ref": { "type": "string", "description": "a specific furniture reference" },
                 "radius": { "type": "number", "exclusiveMinimum": 0, "default": 1500 },

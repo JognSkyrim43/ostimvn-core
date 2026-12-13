@@ -296,5 +296,236 @@
         "leave": true
       }
     }
+  },
+  "swap-ok": {
+    "title": {
+      "en": "Swap"
+    },
+    "watch": true,
+    "pairing": "FF",
+    "cast": {
+      "lydia": {
+        "id": "Skyrim.esm|0A2C8E"
+      },
+      "aela": {
+        "id": "Skyrim.esm|01A696"
+      }
+    },
+    "setup": {
+      "positions": [
+        "aela",
+        "lydia"
+      ],
+      "seat": {
+        "who": "player",
+        "furniture": "chair",
+        "radius": 1500,
+        "required": false,
+        "scene": {
+          "M": "hx_SitM",
+          "F": "hx_SitF"
+        }
+      }
+    },
+    "start": "start",
+    "beats": {
+      "start": {
+        "scene": "hx_Two",
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Across the room."
+            }
+          }
+        ],
+        "next": "after"
+      },
+      "after": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Your turn."
+            }
+          }
+        ],
+        "end": true,
+        "then": {
+          "story": "swap-to",
+          "swap": "aela"
+        }
+      }
+    }
+  },
+  "swap-to": {
+    "title": {
+      "en": "Swap target"
+    },
+    "pairing": "MF",
+    "cast": {
+      "player": {
+        "id": "player"
+      },
+      "lydia": {
+        "id": "Skyrim.esm|0A2C8E"
+      },
+      "aela": {
+        "id": "Skyrim.esm|01A696"
+      }
+    },
+    "setup": {
+      "positions": [
+        "player",
+        "lydia"
+      ],
+      "furniture": false,
+      "seat": {
+        "who": "aela",
+        "furniture": "chair",
+        "scene": {
+          "M": "hx_SitM",
+          "F": "hx_SitF"
+        }
+      }
+    },
+    "start": "start",
+    "beats": {
+      "start": {
+        "scene": "hx_Two",
+        "say": [
+          {
+            "who": "lydia",
+            "text": {
+              "en": "Hello."
+            }
+          }
+        ],
+        "end": true
+      }
+    }
+  },
+  "swap-bad-join": {
+    "title": {
+      "en": "Swap"
+    },
+    "watch": true,
+    "pairing": "FF",
+    "cast": {
+      "lydia": {
+        "id": "Skyrim.esm|0A2C8E"
+      },
+      "aela": {
+        "id": "Skyrim.esm|01A696"
+      }
+    },
+    "setup": {
+      "positions": [
+        "aela",
+        "lydia"
+      ],
+      "seat": {
+        "who": "player",
+        "furniture": "chair",
+        "radius": 1500,
+        "required": false,
+        "scene": {
+          "M": "hx_SitM",
+          "F": "hx_SitF"
+        }
+      }
+    },
+    "start": "start",
+    "beats": {
+      "start": {
+        "scene": "hx_Two",
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Across the room."
+            }
+          }
+        ],
+        "next": "after"
+      },
+      "after": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Your turn."
+            }
+          }
+        ],
+        "end": true,
+        "then": {
+          "story": "swap-to",
+          "swap": "aela",
+          "join": true
+        }
+      }
+    }
+  },
+  "swap-bad-empty": {
+    "title": {
+      "en": "Swap"
+    },
+    "watch": true,
+    "pairing": "FF",
+    "cast": {
+      "lydia": {
+        "id": "Skyrim.esm|0A2C8E"
+      },
+      "aela": {
+        "id": "Skyrim.esm|01A696"
+      }
+    },
+    "setup": {
+      "positions": [
+        "aela",
+        "lydia"
+      ],
+      "seat": {
+        "who": "player",
+        "furniture": "chair",
+        "radius": 1500,
+        "required": false,
+        "scene": {
+          "M": "hx_SitM",
+          "F": "hx_SitF"
+        }
+      }
+    },
+    "start": "start",
+    "beats": {
+      "start": {
+        "scene": "hx_Two",
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Across the room."
+            }
+          }
+        ],
+        "next": "after"
+      },
+      "after": {
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Your turn."
+            }
+          }
+        ],
+        "end": true,
+        "then": {
+          "story": "swap-to",
+          "swap": ""
+        }
+      }
+    }
   }
 }

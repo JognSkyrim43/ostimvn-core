@@ -22,7 +22,12 @@
    - A seated watch (docs/api.md section 12, "Seat and focus"): the player sits in their own seat thread beside the
      NPCs. A beat's `seat` (scene, speed, climax, undress, dress) goes to it, and its `focus` ("main" / "seat") to the
      camera. The seat's scene and the focus carry forward like `scene`: a seat that binds late gets them then, and Back
-     puts back the ones its step had. */
+     puts back the ones its step had.
+   - Swap places (docs/api.md section 12, "Swap places"): an end beat with then.swap asks the DLL first (swap_check). A
+     refusal keeps the beat, its choices and Back (the DLL shows the reason in the corner). A pass completes the story,
+     then the DLL runs the handoff (op swap) and the next story starts on the player's new thread. In that story the
+     one who left sits in their own seat thread: state.seat (npc) and an entry in state.actors marked `seat`, so their
+     lines, beat ops and the beat `seat` fields reach them; the camera stays on the main scene (no focus switch). */
 (function () {
   "use strict";
   const MOVE_MS = 20000;
@@ -58,7 +63,8 @@
   function clearHistory() { D.path = []; undo = []; scenes = []; orders = []; excs = []; portraits = []; seatSnaps = []; }
 
   // ---------------------------------------------------------------- a seated watch: the seat and the camera's focus
-  const seatOn = () => isWatch() && !!(D.st && D.st.seat && D.st.seat.bound);
+  const seatOn = () => !!(D.st && D.st.seat && D.st.seat.bound);   // the player's seat (a watch), or the leaver's after a swap
+  const canFocus = () => seatOn() && D.st.seat.canFocus !== false;
   /** a seat scene as the story writes it (an id, or { M, F }) for the player's sex (state.seat.sex); the other sex's
       when that one is missing */
   D.seatScene = function (scene, sex) {
@@ -72,7 +78,7 @@
     const seat = D.st.seat, scene = seatWant.scene != null ? D.seatScene(seatWant.scene, seat.sex) : "";
     if ((!only || only.scene) && scene && !same(scene, seat.scene))
       Bridge.call("seat", { scene, beat: D.beatId }).catch((e) => log("seat: " + e.message, "error"));
-    if ((!only || only.focus) && seatWant.focus && seatWant.focus !== seat.focus)
+    if ((!only || only.focus) && seatWant.focus && seatWant.focus !== seat.focus && canFocus())
       Bridge.call("focus", { to: seatWant.focus, by: "beat" }).catch((e) => log("focus: " + e.message, "error"));
   }
   /** a beat's seat fields: the scene and the focus carry forward; speed, climax, undress and dress happen once */
@@ -92,7 +98,7 @@
   }
   /** the player's own switch (the panel's button or key): holds until a beat sets focus */
   D.toggleFocus = function () {
-    if (!seatOn()) return null;
+    if (!canFocus()) return null;
     const to = D.st.seat.focus === "seat" ? "main" : "seat";
     return Bridge.call("focus", { to, by: "player" });
   };
@@ -177,7 +183,7 @@
     D.script = (window.OSV_SCRIPTS || {})[D.name] || null;
     if (!D.script) { if (D.name) log("unknown script '" + D.name + "'", "error"); D.name = ""; return false; }
     D.lastScript = D.name;
-    order = castOrder = (st.actors || []).map((a) => a.formId);
+    order = castOrder = (st.actors || []).filter((a) => !a.seat).map((a) => a.formId);   // the main scene's slots (not a seat)
     roles = bindCast(D.script.cast, st && st.actors, st && st.script === D.name ? st.roles : null);   // the DLL's binding is the bound script's
     if (window.VN && VN.setRoles) VN.setRoles(roles, D.script.cast);
     replaying = !!(st && st.replaying);
@@ -430,7 +436,7 @@
     if (!st) return;
     // Partner keys, portrait history and role bindings use the original cast order even after NPCs trade slots.
     if (D.active && st.actors && castOrder.length && (st.sceneEpoch || 0) === sceneEpoch)
-      st.actors.sort((a, b) => castOrder.indexOf(a.formId) - castOrder.indexOf(b.formId));
+      st.actors.sort((a, b) => (!!a.seat - !!b.seat) || castOrder.indexOf(a.formId) - castOrder.indexOf(b.formId));   // a seat's actor stays last
     D.st = st;
     // a seat that binds after its beats were shown gets the scene and focus they carried forward
     const bound = !!(st.seat && st.seat.bound);
@@ -561,6 +567,29 @@
           if (chain) Bridge.call("stop").catch(() => {});
         });
       };
+      if (watch && chain && then.swap && !replaying) {
+        // swap places: the DLL checks first; only a pass completes the story (a refusal keeps this beat and Back)
+        D.moving = true;
+        VN.refresh();
+        log(name + ": swap " + then.swap + " -> " + then.story + ": checking");
+        Bridge.call("swap_check", args).then(() => {
+          if (my !== token) return;
+          complete().then(() => {
+            if (my !== token) return;
+            D.stop();
+            log(name + ": swap -> " + then.story);
+            Bridge.call("swap", args).catch((e) => log("swap failed: " + e.message, "error"));
+          });
+        }, (e) => {
+          if (my !== token) return;
+          log(name + ": swap refused: " + e.message);
+          // the DLL shows the reason in Skyrim's corner; the mock and a bridge timeout use the page's own notice
+          if (window.Panel && !Bridge.inGame?.()) Panel.toast("You can't swap places. " + e.message);
+          D.moving = false;
+          VN.refresh();
+        });
+        return;
+      }
       if (replaying) { close(); return; }
       D.moving = true;
       VN.refresh();
