@@ -9,6 +9,7 @@
 // replay), SceneStart.cpp (start requests, Play, Chain) and SceneWatch.cpp (watch stories); SceneInternal.h.
 #include "SceneInternal.h"
 #include "QuestMarkers.h"
+#include "Warmth.h"
 #include "Summon.h"
 
 namespace OSV::Scene
@@ -149,6 +150,7 @@ namespace OSV::Scene
 							}
 							if (!g_watch) SwapTick();   // a swap's story: the leaver's seat thread
 							Camera::Tick(g_threadId.load());
+							Warmth::Tick();
 							Bystanders::Tick(PlayingScript());
 							Push("tick", false);
 						}
@@ -487,6 +489,8 @@ namespace OSV::Scene
 			View::Send(json{ { "type", "start" }, { "data", State() } }.dump());
 			g_lastSent = State().dump();
 			Poll(epoch);
+			Warmth::Begin();
+			if (const auto sid = g_thread->GetCurrentSceneID(a_id)) Camera::PoseChanged(a_id, sid);
 			// the camera a player's scene gets: Cinematic OStim Camera, or OStim's own scene mode. A seated watch starts its
 			// camera once the seat runs (or the player stands)
 			if (watch && !SeatBegin(a_id)) Camera::WatchBegin(a_id);
@@ -541,6 +545,7 @@ namespace OSV::Scene
 			Summon::FinishJoined(g_scriptRun, false);
 			++g_epoch;
 			Camera::SceneEnd();
+			Warmth::End();
 			if (!g_watch) {
 				const auto endedEpoch = g_epoch.load();
 				Camera::AfterPlayerSceneEnd([endedEpoch]() { return g_epoch.load() == endedEpoch && !g_active.load(); });
@@ -645,6 +650,7 @@ namespace OSV::Scene
 						if (View::Shown()) View::Send(json{ { "type", "node" }, { "data", State() } }.dump());
 						g_lastSent = State().dump();
 						ChainOnNode();
+						if (const auto sid = g_thread->GetCurrentSceneID(a_id)) Camera::PoseChanged(a_id, sid);
 					}
 					break;
 				default: break;
@@ -1124,6 +1130,7 @@ namespace OSV::Scene
 		g_playingCast.clear();
 		ChainClear();
 		Camera::SceneEnd();
+		Warmth::End();
 		g_test.clear();
 		SelectStory({});
 		g_roles.clear();

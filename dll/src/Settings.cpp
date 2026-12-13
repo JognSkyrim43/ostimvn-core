@@ -161,6 +161,11 @@ namespace OSV
 				const int  n = v == "auto" ? 0 : v == "cinematic" ? 1 : v == "ostim" ? 2 : v == "off" ? 3 : std::clamp(ParseInt(a_val, s.watchCamera), 0, 3);
 				return set(s.watchCamera, n);
 			}
+			if (key == "camerareframe" || key == "bcamerareframe") return set(s.cameraReframe, ParseBool(a_val, s.cameraReframe));
+			if (key == "camerareframedelayms") return set(s.cameraReframeMs, std::clamp(ParseUInt(a_val, s.cameraReframeMs), 0u, 5000u));
+			if (key == "scenewarmth" || key == "bscenewarmth") return set(s.sceneWarmth, ParseBool(a_val, s.sceneWarmth));
+			if (key == "questgivermarkers" || key == "bquestgivermarkers") return set(s.questGiverMarkers, ParseBool(a_val, s.questGiverMarkers));
+			if (key == "questgivermarkermodel") return set(s.questGiverMarkerModel, a_val);
 			if (key == "watchdistance") return set(s.watchDistance, std::clamp(ParseUInt(a_val, s.watchDistance), 500u, 20000u));
 			if (key == "commands") return set(s.devCommands, ParseBool(a_val, s.devCommands));   // [Dev]
 			// the MCM
