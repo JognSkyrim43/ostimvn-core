@@ -83,7 +83,8 @@
   Bridge.on("node", (st) => onState(st, "node"));
   Bridge.on("state", (st) => onState(st, "state"));
   Bridge.on("end", (d) => {
-    const scripted = Director.active || missingStory(last);
+    // Next stops the Director before the watch thread reports its end or the watcher leaves.
+    const scripted = Director.active || last?.watch || missingStory(last);
     last = null; starts++;
     if (window.Test && Test.running) Test.cancel("the scene ended");
     if (Director.active && Director.st && Director.st.watch && (!d || d.completed !== false)) Director.completeFromThread();

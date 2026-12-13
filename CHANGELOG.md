@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fixed: Watch stories no longer end with a generic line that talks as if the player was in the scene.
 - Added: Watch stories can have a climax before the end and then go on, for example to an afterglow scene where the couple lies together and talks. This needs OStim Standalone 7.5.2a. On other OStim versions, if OStim ends the scene after the climax, the text stays on screen and Next closes the story.
 
 ## 0.15.0

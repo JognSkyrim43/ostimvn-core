@@ -664,6 +664,22 @@ const STORY = {
       ok(!W.D.active && !W.flags.completedWatch &&
         W.ops("event").some((call) => call.args.kind === "end" && call.args.completed === false),
         "watch: a lost-sight end does not apply completion flags even from the final beat");
+
+      W.ctx.Panel.started = W.ctx.VN.reset = W.ctx.VN.setCast = () => {};
+      for (const [route, line] of [[0, "Done."], [1, "Not mine."]]) {
+        const triggers = [];
+        W.ctx.VN.trigger = (kind) => triggers.push(kind);
+        handlers.start({ ...W.st, script: "w" });
+        await settle();
+        W.D.choose(route);
+        await settle();
+        const lastLine = W.lines();
+        W.D.forward();
+        await settle();
+        handlers.end({ completed: true });
+        ok(lastLine === line && !triggers.includes("end"),
+          "watch: the author's final line has no generic follow-up after " + (route ? "leave" : "stop"));
+      }
     }
     {
       // the same story without watch on the state: an ordinary story stops, whatever its beat says
