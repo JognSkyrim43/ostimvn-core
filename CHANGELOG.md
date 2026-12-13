@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.16.0
 
+- Added: Story mods can move the cast to another place before a story starts (`OStimVN.TravelCast`, docs/api.md "Travel before a player story"), and bring them back after. The College's love room uses it.
 - Added: A seated watch can end with a swap: one of the two gets up and takes your chair, and you take their place in the scene. If you fit their spot, the scene carries on as it was; if not (a man taking a woman's spot), it restarts in a scene that fits, with the other actor's excitement and clothes kept. The screen goes black for the few seconds it takes. If the swap can't happen (someone is too far away, a fight, no story fits), you get a message and the story stays on its last page. Stories need API 5 for this; Studio can't set it up yet.
 - Added: In a watch story you can sit down. The story finds a free chair (or bench) near the couple and seats you in your own scene while they carry on. A button on the page (or the V key, which you can change) switches the view between them and you, and the story can switch it too. With no free chair you stay standing and the story plays as before. Leaving, ending the story, walking away, combat and loading a save all get you up again. Stories need API 5 for this; Studio can't set it up yet.
 - Fixed: With Improved Camera, Cinematic OStim Camera films a watch story that starts right after one of your own scenes. The zoom such a scene leaves behind counts as Improved Camera's first person, and COC wouldn't film. The zoom goes back to yours when the watch ends.
