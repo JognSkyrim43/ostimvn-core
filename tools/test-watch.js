@@ -34,7 +34,8 @@ const camera = read("dll/src/Camera.cpp");
 const watchEnd = camera.slice(camera.indexOf("void WatchEnd("), camera.indexOf("void AfterJoin("));
 // C++ regex -> harness: startflow watch-abandoned-by-player-scene; in game: camera kept
 ok("DLL: a player scene abandons the watch before metadata lookup and keeps its camera",
-  /if \(g_watch\) AbandonWatch[^;]+;\s*const auto seq = \+\+g_startSeq/.test(scene) &&
+  /if \(g_watch && !seat\) AbandonWatch[^;]+;\s*const auto seq = \+\+g_startSeq/.test(scene) &&
+  /if \(seat && g_watch\) AbandonWatch/.test(scene) &&
   /playerScene \? Camera::WatchExit::PlayerScene : Camera::WatchExit::Restore/.test(scene) &&
   /if \(a_exit == WatchExit::PlayerScene\) \{[\s\S]*?g_watchChanges = \{\};[\s\S]*?return;\s*\}\s*RestoreWatchView\(\)/.test(watchEnd));
 const handedOffSettings = watchEnd.slice(watchEnd.indexOf("if (a_exit == WatchExit::PlayerScene)"), watchEnd.indexOf("RestoreWatchView();"));

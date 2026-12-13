@@ -229,6 +229,15 @@
         { who: "partner", text: "You've wanted this since the Bannered Mare, shield-maiden." },
         { who: "player", text: "Lydia? And Aela?" }], pos: 2,
     },
+    "watch-seated": {
+      title: "A watch story from a seat: the player's own meter and the Look at button (the camera on the scene)",
+      state: { watch: true, sceneId: "OStim2PStandingKissFF", name: "Standing Kiss [FF]",
+        seat: { phase: "seated", bound: true, focus: "main", sex: "M", furniture: "chair", scene: "OStimChair1PSittingM", excitement: 30, climaxes: 0 },
+        actors: [{ formId: 77, id: "Skyrim.esm|01A696", name: "Aela the Huntress", female: true, excitement: 34, climaxes: 0, player: false },
+          { formId: 99, id: "Skyrim.esm|0A2C8E", name: "Lydia", female: true, excitement: 22, climaxes: 0, player: false }],
+        options: [{ sceneId: "OStim2PStandingApartFF", label: "step back" }] },
+      lines: [{ who: "narrator", text: "From the chair by the hearth you have a clear view of them." }], pos: 0, labels: true,
+    },
     "watch-finale-reading": {
       title: "Reading a watch finale after the NPC thread closes",
       state: { watch: true, finaleReading: true, maxSpeed: 0, speed: 0, options: [],

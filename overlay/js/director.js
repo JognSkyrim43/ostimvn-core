@@ -18,7 +18,11 @@
      objects, moans go to the DLL's "actors" op going forward; a line's expression when the line shows. Back restores
      each actor's excitement as it was when that beat was entered (stories that set excitement). A climax (an actor's
      `climaxes` count in the state goes up) follows the beat's or the story's `onClimax`. A beat's `sequence` plays an
-     OStim sequence; when it ends the story goes on by itself. */
+     OStim sequence; when it ends the story goes on by itself.
+   - A seated watch (docs/api.md section 12, "Seat and focus"): the player sits in their own seat thread beside the
+     NPCs. A beat's `seat` (scene, speed, climax, undress, dress) goes to it, and its `focus` ("main" / "seat") to the
+     camera. The seat's scene and the focus carry forward like `scene`: a seat that binds late gets them then, and Back
+     puts back the ones its step had. */
 (function () {
   "use strict";
   const MOVE_MS = 20000;
@@ -36,6 +40,9 @@
   let portraits = []; // one entry per D.path step: portrait state before that visit's first line
   let portraitStart;  // ... of the beat on screen
   let climaxes = {};   // formId -> the climax count already seen (onClimax)
+  let seatWant = {};   // a seated watch: { scene (as the story wrote it), focus } carried forward to the beat on screen
+  let seatSnaps = [];  // one entry per D.path step: seatWant when that beat was left, for Back
+  let seatBound = false;   // state.seat.bound last seen
   const isWatch = () => !!(D.st && D.st.watch);   // a watch story: the thread holds only NPCs, the player watches (docs/api.md section 12)
   let seq = null;      // a beat's sequence that runs: { beat, seen (OStim said it runs), at }
   const SEQ_START_MS = 5000;   // a sequence that never starts (not installed, the actors don't fit) unlocks Next
@@ -48,7 +55,47 @@
   // OStim finds a scene id in any letter case and reports its own spelling: compare the ids that way
   const same = (a, b) => !!a && !!b && String(a).toLowerCase() === String(b).toLowerCase();
 
-  function clearHistory() { D.path = []; undo = []; scenes = []; orders = []; excs = []; portraits = []; }
+  function clearHistory() { D.path = []; undo = []; scenes = []; orders = []; excs = []; portraits = []; seatSnaps = []; }
+
+  // ---------------------------------------------------------------- a seated watch: the seat and the camera's focus
+  const seatOn = () => isWatch() && !!(D.st && D.st.seat && D.st.seat.bound);
+  /** a seat scene as the story writes it (an id, or { M, F }) for the player's sex (state.seat.sex); the other sex's
+      when that one is missing */
+  D.seatScene = function (scene, sex) {
+    if (typeof scene === "string") return scene;
+    if (!scene || typeof scene !== "object") return "";
+    return scene[sex] || scene[sex === "F" ? "M" : "F"] || "";
+  };
+  /** what the seat and the camera should show now (seatWant): sent when they differ from the state */
+  function applySeat(only) {
+    if (!seatOn() || replaying) return;
+    const seat = D.st.seat, scene = seatWant.scene != null ? D.seatScene(seatWant.scene, seat.sex) : "";
+    if ((!only || only.scene) && scene && !same(scene, seat.scene))
+      Bridge.call("seat", { scene, beat: D.beatId }).catch((e) => log("seat: " + e.message, "error"));
+    if ((!only || only.focus) && seatWant.focus && seatWant.focus !== seat.focus)
+      Bridge.call("focus", { to: seatWant.focus, by: "beat" }).catch((e) => log("focus: " + e.message, "error"));
+  }
+  /** a beat's seat fields: the scene and the focus carry forward; speed, climax, undress and dress happen once */
+  function seatBeat(id, b) {
+    const s = typeof b.seat === "string" ? { scene: b.seat } : b.seat && typeof b.seat === "object" ? b.seat : null;
+    const want = {};
+    if (s && s.scene != null) { seatWant.scene = s.scene; want.scene = true; }
+    if (b.focus === "main" || b.focus === "seat") { seatWant.focus = b.focus; want.focus = true; }
+    if (!seatOn() || replaying) return;
+    const once = {};
+    ["speed", "climax", "undress", "dress"].forEach((k) => { if (s && s[k] != null) once[k] = s[k]; });
+    if (Object.keys(once).length) {
+      if (want.scene) { once.scene = D.seatScene(s.scene, D.st.seat.sex); want.scene = false; }
+      Bridge.call("seat", Object.assign({ beat: id }, once)).catch((e) => log("seat: " + e.message, "error"));
+    }
+    if (want.scene || want.focus) applySeat(want);
+  }
+  /** the player's own switch (the panel's button or key): holds until a beat sets focus */
+  D.toggleFocus = function () {
+    if (!seatOn()) return null;
+    const to = D.st.seat.focus === "seat" ? "main" : "seat";
+    return Bridge.call("focus", { to, by: "player" });
+  };
 
   /** the cast's roles bound to the scene's actors. `bound` (state.roles, { role: formId }): the DLL's binding, made once
       when the story was picked (on the order the actors were given in), so a role keeps its actor in any slot: taken as
@@ -125,6 +172,7 @@
     D.stop();
     opts = opts || {};
     D.st = st;
+    seatBound = !!(st && st.seat && st.seat.bound);
     D.name = opts.name || (st && st.script) || "";
     D.script = (window.OSV_SCRIPTS || {})[D.name] || null;
     if (!D.script) { if (D.name) log("unknown script '" + D.name + "'", "error"); D.name = ""; return false; }
@@ -258,7 +306,7 @@
       window.ReviewNotes?.visit(D, { beat: id });
       VN.load(lines.filter((line) => shown.has(line)), !!backwards, portraitStart);
       if (!backwards) clothes(b);
-      if (!backwards) { actorOps(b); remember(b); startSequence(id, b); }
+      if (!backwards) { actorOps(b); remember(b); startSequence(id, b); seatBeat(id, b); }
       if (b.speed != null && D.st && (D.st.speed | 0) !== b.speed) Bridge.call("speed", { value: b.speed }).catch(() => {});
       if (window.Panel && Panel.st) Panel.render(Panel.st);
     });
@@ -365,6 +413,7 @@
     orders.push(order);
     excs.push(exc);
     portraits.push(portraitStart);
+    seatSnaps.push(Object.assign({}, seatWant));
     D.path.push(D.beatId);
     go(id, false);
   }
@@ -383,6 +432,10 @@
     if (D.active && st.actors && castOrder.length && (st.sceneEpoch || 0) === sceneEpoch)
       st.actors.sort((a, b) => castOrder.indexOf(a.formId) - castOrder.indexOf(b.formId));
     D.st = st;
+    // a seat that binds after its beats were shown gets the scene and focus they carried forward
+    const bound = !!(st.seat && st.seat.bound);
+    if (bound && !seatBound && D.active) applySeat();
+    seatBound = bound;
     if (st.finaleReading) {   // the stopped NPC thread cannot finish a sequence or take another route
       seq = null;
       // a watch thread OStim ended after a scripted climax while the scene was moving: show the beat it was moving to
@@ -533,6 +586,7 @@
     orders.push(order);
     excs.push(exc);
     portraits.push(portraitStart);
+    seatSnaps.push(Object.assign({}, seatWant));
     D.path.push(D.beatId);
     go(c.next, false);
   };
@@ -542,8 +596,9 @@
   D.back = function () {
     if (!D.canBack()) return;
     const id = D.path.pop(), step = undo.pop() || {}, sceneBack = scenes.pop(), saved = excs.pop();
-    const before = portraits.pop(), previousOrder = orders.pop();
+    const before = portraits.pop(), previousOrder = orders.pop(), seatBack = seatSnaps.pop();
     const restore = () => {
+      if (seatBack) { seatWant = seatBack; applySeat(); }
       sets(step);   // old values, as numbers
       event({ kind: "back", beat: id });
       restoreExcitement(saved); exc = saved || null;
@@ -606,7 +661,7 @@
     const was = D.active;
     D.active = false; D.moving = false; sawWant = false; roles = {}; D.script = null; D.beatId = ""; pending = null;
     visibleChoices = []; flagWrites = new Set();
-    clearHistory(); exc = null; portraitStart = undefined; climaxes = {}; seq = null;
+    clearHistory(); exc = null; portraitStart = undefined; climaxes = {}; seq = null; seatWant = {}; seatBound = false;
     // the cast names (VN.setRoles) stay: the panel's end-of-scene line still shows them. app.js clears them when the thread ends or a scene starts.
     if (was && window.Panel) Panel.progress(false, "");
     if (was) (VN.refreshStage || VN.refresh)();

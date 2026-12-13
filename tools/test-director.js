@@ -764,6 +764,40 @@ const STORY = {
     await new Promise(setImmediate);
     ok(T.stage === 1 && T.ops("stop").length === 1, "Finish closes the story after refusal without repeating completion");
   }
+  // ---- a seated watch (docs/api.md section 12, "Seat and focus"): the seat scene and the focus carry forward, a seat
+  // that binds late gets them, Back restores them, and the player's sex picks the scene
+  {
+    const settle = () => new Promise(setImmediate);
+    const T = sandbox(), { D, st } = T;
+    const call = T.ctx.Bridge.call;
+    T.ctx.Bridge.call = (op, args) => {
+      if (op === "seat" && args.scene) st.seat.scene = args.scene;
+      if (op === "focus") st.seat.focus = args.to;
+      return call(op, args);
+    };
+    st.watch = true;
+    st.seat = { bound: false, sex: "F", focus: "main", scene: "" };
+    T.ctx.OSV_SCRIPTS = { w: { title: "W", watch: true, start: "s", beats: {
+      s: { scene: "S1", seat: { scene: { M: "ChairM", F: "ChairF" } }, focus: "seat", say: [{ who: "narrator", text: "Sit." }], next: "a" },
+      a: { say: [{ who: "narrator", text: "Still." }], next: "b" },
+      b: { focus: "main", seat: { climax: "now" }, say: [{ who: "narrator", text: "Look." }], end: true, leave: true },
+    } } };
+    D.begin(JSON.parse(JSON.stringify(st)), { name: "w" });
+    await settle();
+    ok(!T.ops("seat").length && !T.ops("focus").length, "seat: nothing is sent before the seat binds", JSON.stringify(T.calls));
+    st.seat.bound = true; T.push(); await settle();
+    ok(T.ops("seat").length === 1 && T.ops("seat")[0].args.scene === "ChairF" && T.ops("focus").length === 1 && T.ops("focus")[0].args.to === "seat",
+      "seat: a late bind gets the carried scene (the female one) and focus", JSON.stringify(T.calls));
+    T.push(); await settle(); T.clear();
+    D.forward(); await settle(); T.push(); await settle();
+    ok(!T.ops("seat").length && !T.ops("focus").length, "seat: a beat without seat fields sends nothing (they carry forward)", JSON.stringify(T.calls));
+    D.forward(); await settle(); T.push(); await settle();
+    ok(T.ops("focus").length === 1 && T.ops("focus")[0].args.to === "main" && T.ops("seat").length === 1 && T.ops("seat")[0].args.climax === "now" && !T.ops("seat")[0].args.scene,
+      "seat: a beat's focus and once-only climax go out, the carried scene is not resent", JSON.stringify(T.calls));
+    T.clear();
+    D.back(); await settle();
+    ok(T.ops("focus").length === 1 && T.ops("focus")[0].args.to === "seat" && !T.ops("seat").length, "seat: Back restores the focus the earlier beat carried", JSON.stringify(T.calls));
+  }
   console.log(`${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 })().catch((e) => { console.log("FAIL " + (e && e.stack)); process.exit(1); });

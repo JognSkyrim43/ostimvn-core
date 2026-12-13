@@ -4,6 +4,8 @@
    - The Director moves the scene as you read (js/director.js); its choice beats show as choices above the text box.
      To pick OStim's moves yourself, switch to OStim's own interface (OStim UI). OStim's auto mode is not a button
      here: players turn it on with OStim's key, and the Director then waits.
+   - Look at (a watch story with a seat, docs/api.md section 12): the camera shows the scene or yourself on the seat;
+     the focus key (Settings, default V) does the same while the cursor is up.
    - Look around gives the mouse back to the camera. Settings: portraits (on, size), text size, text background, language (shown when the lines come in more than one); the DLL keeps them, shared with the MCM. OStim UI switches to OStim's own interface (Prism, its meters)
      and hides this overlay; the "OStim VN" key switches back. It is one or the other. End asks once.
    Every change goes through Bridge.call; the DLL answers and pushes a fresh state. */
@@ -12,7 +14,7 @@
   const $ = (id) => document.getElementById(id);
   const el = { top: $("top"), title: $("pTitle"), storyName: $("pStoryName"), replayTag: $("pReplayTag"), pips: $("pPips"), speed: $("pSpeed"), slower: $("pSlower"), faster: $("pFaster"),
     actors: $("pActors"), options: $("pOptions"), camera: $("pCamera"), stop: $("pStop"), hide: $("pHide"), show: $("pShow"),
-    note: $("pNote"), toast: $("toast"), test: $("pTest") };
+    note: $("pNote"), toast: $("toast"), test: $("pTest"), focus: $("pFocus"), focusKey: $("setFocusKey") };
 
   const P = window.Panel = { st: null, mode: "director", recent: [], locked: false };   // one mode: the Director
   let stopArmT = 0, toastT = 0;
@@ -57,9 +59,35 @@
       `<span class="bar"><i style="width:${Math.max(0, Math.min(100, a.excitement | 0))}%"></i></span></div>`;
     }).join("");
 
+    // a seated watch: the player's own meter, and what the camera shows
+    const seat = watch && st.seat && st.seat.bound ? st.seat : null;
+    if (seat) {
+      el.actors.innerHTML += `<div class="meter me seat"><div class="nm"><span>${esc("You, seated")}</span>` +
+        `${seat.climaxes ? `<span class="n">${seat.climaxes | 0}</span>` : ""}</div>` +
+        `<span class="bar"><i style="width:${Math.max(0, Math.min(100, seat.excitement | 0))}%"></i></span></div>`;
+    }
+    renderFocus(seat);
+
     renderChoices();
     note(st);
   };
+
+  function keyName(code) { return String(code || "").replace(/^Key|^Digit/, ""); }
+  function renderFocus(seat) {
+    el.focus.hidden = !seat;
+    if (!seat) return;
+    const onSeat = seat.focus === "seat";
+    const label = onSeat ? "Look at: yourself" : "Look at: the scene";
+    const title = (onSeat ? "The camera shows you. Click to look at the scene" : "The camera shows the scene. Click to look at yourself") +
+      " (" + keyName(set.focusKey) + ")";
+    if (el.focus.title !== title) { el.focus.title = title; el.focus.setAttribute("aria-label", label); el.focus.dataset.label = onSeat ? "Yourself" : "Scene"; }
+    el.focus.setAttribute("aria-pressed", String(onSeat));
+  }
+  function toggleFocus() {
+    const call = window.Director && Director.toggleFocus();
+    if (call) call.catch((e) => toast(e.message || String(e)));
+  }
+  el.focus.onclick = toggleFocus;
 
   function renderTitle() {
     const D = window.Director;
@@ -170,8 +198,8 @@
   // change arrives as the event "settings". Outside the game (the browser mock, the studio) the page's storage keeps them.
   const SET_KEY = "osv.settings";
   // labels: true / false, or null = shown for the first scenes (starts counts them)
-  const set = P.settings = { portraits: true, psize: 55, size: "m", textBg: true, offerReplay: true, lang: "auto", labels: null, starts: 0, cursorKeyName: "", reviewNotes: false, reviewKey: "KeyN" };
-  const KEYS = ["portraits", "psize", "size", "textBg", "offerReplay", "lang", "labels", "starts", "reviewNotes", "reviewKey"];
+  const set = P.settings = { portraits: true, psize: 55, size: "m", textBg: true, offerReplay: true, lang: "auto", labels: null, starts: 0, cursorKeyName: "", reviewNotes: false, reviewKey: "KeyN", focusKey: "KeyV" };
+  const KEYS = ["portraits", "psize", "size", "textBg", "offerReplay", "lang", "labels", "starts", "reviewNotes", "reviewKey", "focusKey"];
   const FIRST_SCENES = 3;
   const labelsOn = () => set.labels == null ? set.starts <= FIRST_SCENES : !!set.labels;
   const local = () => !Bridge.inGame() || Bridge.studio;
@@ -253,8 +281,27 @@
     renderLanguages();
     const look = set.cursorKeyName ? `Look around: give the mouse back to the camera (${set.cursorKeyName} or Esc; ${set.cursorKeyName} again for the cursor)` : "Look around: give the mouse back to the camera (Esc)";
     if (el.camera.title !== look) el.camera.title = look;
+    if (!focusBinding) el.focusKey.textContent = keyName(set.focusKey);
+    if (P.st) renderFocus(P.st.watch && P.st.seat && P.st.seat.bound ? P.st.seat : null);
     if (window.VN && VN.refresh) { VN.refresh(); renderChoices(); }
   }
+  // the focus key: a letter or a digit, picked by pressing it (Esc keeps the old one)
+  let focusBinding = false;
+  el.focusKey.onclick = () => { focusBinding = true; el.focusKey.textContent = "Press a key"; };
+  el.focusKey.addEventListener("blur", () => { if (focusBinding) { focusBinding = false; el.focusKey.textContent = keyName(set.focusKey); } });
+  document.addEventListener("keydown", (e) => {
+    if (e.isComposing || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (focusBinding) {
+      if (/^(Key[A-Z]|Digit[0-9])$/.test(e.code) && e.code !== set.reviewKey) { focusBinding = false; change({ focusKey: e.code }); }
+      else if (e.key === "Escape") { focusBinding = false; el.focusKey.textContent = keyName(set.focusKey); }
+      else return;
+      e.preventDefault(); e.stopPropagation();
+      return;
+    }
+    if (e.shiftKey || e.code !== set.focusKey || el.focus.hidden || e.target.closest?.("input, textarea, [contenteditable]")) return;
+    toggleFocus();
+    e.preventDefault();
+  });
   $("setPortraits").onchange = (e) => change({ portraits: e.target.checked });
   $("setOfferReplay").onchange = (e) => change({ offerReplay: e.target.checked });
   $("setTextBg").onchange = (e) => change({ textBg: e.target.checked });
