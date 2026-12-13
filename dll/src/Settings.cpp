@@ -46,6 +46,7 @@ namespace OSV
 			std::string lang = "auto";
 			bool        reviewNotes = false;
 			std::string reviewKey = "KeyN";
+			std::string focusKey = "KeyV";   // a seated watch: the key that switches the camera between the scene and the seat
 			int         starts = 0;     // scenes seen (the labels show for the first few)
 		};
 		Page       g_page;
@@ -186,6 +187,7 @@ namespace OSV
 			}
 			if (key == "breviewnotes") return set(p.reviewNotes, ParseBool(a_val, p.reviewNotes));
 			if (key == "sreviewkey" && ReviewKeyValid(a_val)) return set(p.reviewKey, a_val);
+			if (key == "sfocuskey" && ReviewKeyValid(a_val)) return set(p.focusKey, a_val);
 			if (key == "iscenestarts") return set(p.starts, std::clamp(ParseInt(a_val, 0), 0, 1000));
 			return false;   // the MCM's info lines and buttons (sStoriesInfo, sReloadStories, ...)
 		}
@@ -345,7 +347,7 @@ namespace OSV
 		const auto& p = g_page;
 		return json{ { "portraits", p.portraits }, { "psize", p.psize }, { "size", std::string(1, "sml"[p.size]) }, { "textBg", p.textBg },
 			{ "offerReplay", p.offerReplay }, { "labels", p.labels == 0 ? json(nullptr) : json(p.labels == 1) }, { "lang", p.lang }, { "starts", p.starts },
-			{ "cursorKey", key }, { "cursorKeyName", KeyName(key) }, { "reviewNotes", p.reviewNotes }, { "reviewKey", p.reviewKey } };
+			{ "cursorKey", key }, { "cursorKeyName", KeyName(key) }, { "reviewNotes", p.reviewNotes }, { "reviewKey", p.reviewKey }, { "focusKey", p.focusKey } };
 	}
 
 	bool SetPageSettings(const json& a_patch, std::string& a_err)
@@ -425,6 +427,11 @@ namespace OSV
 				const auto code = key->get<std::string>();
 				if (!ReviewKeyValid(code) || !WriteIni("Overlay", "sReviewKey", code)) a_err = "settings: could not save the Review notes hotkey";
 				else p.reviewKey = code;
+			}
+			if (const auto key = a_patch.find("focusKey"); key != a_patch.end() && key->is_string() && *key != p.focusKey) {
+				const auto code = key->get<std::string>();
+				if (!ReviewKeyValid(code) || !WriteIni("Overlay", "sFocusKey", code)) a_err = "settings: could not save the focus key";
+				else p.focusKey = code;
 			}
 			if (num("starts", 0, 1000, v) && v != p.starts) {
 				p.starts = v;

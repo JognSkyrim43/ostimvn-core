@@ -218,6 +218,42 @@ namespace OSV::Scene
 		inline ChainStep g_chain;
 		void ChainClear();
 		void ChainOnNode();
+
+		// ---- the player's seat in a watch story (SceneSeat.cpp; docs/api.md section 12, "Seat and focus")
+		// The seat is the player's own OStim thread (0): the player alone on a chair or a bench near the watch cast. Game
+		// thread only.
+		enum class SeatPhase { None, Search, Claim, Pending, Bound, Closing };
+		struct SeatState
+		{
+			SeatPhase     phase = SeatPhase::None;
+			std::uint64_t seq = 0;          // bumps on every begin and end: a late answer for an old seat is dropped
+			std::uint64_t epoch = 0;        // the watch's g_epoch
+			std::uint32_t watchThread = 0;
+			std::string   run;              // the watch's run: the seat's metadata is osv:seat:<run>
+			json          setup;            // the story's setup.seat
+			std::string   furniture;        // the type found: "chair" or "bench"
+			RE::ObjectRefHandle chair;
+			std::string   scene;            // the seat's scene now (OStim's spelling)
+			std::string   focus = "main";   // what the camera shows: "main" (the NPCs) or "seat" (the player)
+			std::string   closeWhy;
+			std::chrono::steady_clock::time_point startAt;
+			// a seat that was cancelled while OStim was starting it: its start is ours and is stopped, never taken for
+			// another mod's scene (it would end the watch)
+			std::optional<std::chrono::steady_clock::time_point> lateUntil;
+		};
+		inline SeatState g_seat;
+		bool SeatBegin(std::uint32_t a_watchThread);   // after the watch binds: true when the story has a player seat (it starts the camera then)
+		bool SeatExpects(std::uint32_t a_id);           // a player thread start may be our seat (it is classified by its metadata)
+		void SeatStarting(std::uint64_t a_boundary);     // ... the climax guard follows its generation before the metadata comes
+		bool SeatStarted(std::uint32_t a_id, bool a_metaOk, const std::vector<std::string>& a_meta);   // true: it was ours (bound or stopped)
+		bool SeatEnded(std::uint32_t a_id, std::uint64_t a_boundary);   // true: thread 0 was our seat
+		bool SeatNode(std::uint32_t a_id);               // true: a node change of our seat (the page gets the state; no chain step)
+		bool SeatHolds(std::uint32_t a_id);              // thread a_id is our seat (running, starting or closing)
+		bool SeatTeardown(const char* a_why);            // the watch ends: the seat stops. True when thread 0 was our seat
+		void SeatStand(const char* a_why, std::function<void(bool)> a_then);   // the player gets up (a join), then a_then
+		void SeatTick();                                 // each watch poll: combat
+		void SeatReset();                                // a game loads: OStim closes the threads; nothing is called
+		json SeatJson();                                 // state.seat for the page
 	}
 	using namespace detail;
 }

@@ -270,15 +270,20 @@ namespace OSV::Scene
 		void OnStart(std::uint32_t a_id, std::uint64_t a_climaxThread)
 		{
 			if (a_climaxThread <= g_climaxThread) return;
+			// a seated watch's own seat (SceneSeat.cpp): classified by its metadata before the watch is abandoned
+			const bool seat = SeatExpects(a_id);
+			if (seat) SeatStarting(a_climaxThread);
 			g_climaxThread = a_climaxThread;
 			if (!Climax::CurrentThread(a_climaxThread)) return;
-			if (g_watch) AbandonWatch("a scene of the player started");
+			if (g_watch && !seat) AbandonWatch("a scene of the player started");
 			const auto seq = ++g_startSeq;
-			const auto then = [a_id, seq, a_climaxThread](bool a_ok, const std::vector<std::string>& a_meta) {
+			const auto then = [a_id, seq, a_climaxThread, seat](bool a_ok, const std::vector<std::string>& a_meta) {
+				if (seat && SeatStarted(a_id, a_ok, a_meta)) return;   // ours: bound, or stopped when it came too late
 				if (g_startSeq != seq || !Climax::CurrentThread(a_climaxThread)) {
 					logger::info("scene start (thread {}): ended before its metadata came back; ignored", a_id);
 					return;
 				}
+				if (seat && g_watch) AbandonWatch("a scene of the player started");
 				Decide(a_id, a_ok, a_meta);
 			};
 			const auto vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
@@ -475,7 +480,9 @@ namespace OSV::Scene
 			View::Send(json{ { "type", "start" }, { "data", State() } }.dump());
 			g_lastSent = State().dump();
 			Poll(epoch);
-			if (watch) Camera::WatchBegin(a_id);   // the camera a player's scene gets: Cinematic OStim Camera, or OStim's own scene mode
+			// the camera a player's scene gets: Cinematic OStim Camera, or OStim's own scene mode. A seated watch starts its
+			// camera once the seat runs (or the player stands)
+			if (watch && !SeatBegin(a_id)) Camera::WatchBegin(a_id);
 			else if (joinStart) {
 				RE::Actor* partner = nullptr;
 				for (const auto a : actors)
@@ -613,6 +620,7 @@ namespace OSV::Scene
 				switch (a_type) {
 				case TA::ThreadEvent::ThreadStarted: OnStart(a_id, climaxThread); break;
 				case TA::ThreadEvent::ThreadEnded:
+					if (SeatEnded(a_id, climaxThread)) break;   // a seated watch's seat: not a player scene of its own
 					// OStim restores its saved camera settings before notifying ThreadEnded. That snapshot can contain
 					// the watch's values. An unrelated player scene may have no overlay, so restore outside OnEnd's guards.
 					if (g_thread && a_id == g_thread->GetPlayerThreadID()) {
@@ -623,6 +631,7 @@ namespace OSV::Scene
 					OnEnd(a_id, climaxThread);
 					break;
 				case TA::ThreadEvent::NodeChanged:
+					if (SeatNode(a_id)) break;   // the seat's scene: the page's seat row, never the watch's chain
 					if (g_active.load()) {
 						if (View::Shown()) View::Send(json{ { "type", "node" }, { "data", State() } }.dump());
 						g_lastSent = State().dump();
@@ -774,6 +783,7 @@ namespace OSV::Scene
 			// an NPC thread has no player UI: the moves come from OStim VN's own scene index
 			s["options"] = Scenes::Moves(scene);
 			s["camera"] = Camera::WatchState();
+			s["seat"] = SeatJson();
 		} else {
 			TA::NavigationData nav[64]{};
 			const auto         nn = g_thread->GetNavigationOptions(id, nav, 64);
@@ -1078,6 +1088,7 @@ namespace OSV::Scene
 	{
 		QuestMarkers::SetCast({});
 		RevertWatchPoses();
+		SeatReset();
 		Camera::WatchEnd("load");
 		Camera::RestoreHandedOffSettings();
 		ClearWatch();

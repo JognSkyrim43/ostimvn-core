@@ -13,6 +13,8 @@
 //   stop                      -> OStim StopScene
 //   leave {script, beat}      -> a watch story: the watcher walks away; the NPCs carry on (Scene::Leave, docs/api.md section 12)
 //   join {script, beat}       -> a watch story's end beat with then.join: the player joins the NPCs' thread (Scene::Join)
+//   seat {scene, speed, climax, undress, dress, beat} -> a seated watch: a beat's seat fields on the player's seat thread (Scene::Seat)
+//   focus {to, by}            -> a seated watch: the camera shows "main" (the NPCs) or "seat" (the player); by "beat" or "player"
 //   cursor {on}               -> take / give back the cursor (off = the mouse turns the camera again)
 //   open-characters           -> the Characters page in the default browser
 //   ostimui {on}              -> the page switched to (on) or from OStim's own interface: Prism shows / steps aside
@@ -92,6 +94,11 @@ namespace OSV::Dispatcher
 				ok = Scene::Stop(err);
 			} else if (op == "leave") {
 				ok = Scene::Leave(err);
+			} else if (op == "seat") {
+				ok = Scene::Seat(args, err);
+			} else if (op == "focus") {
+				ok = Scene::Focus(args.value("to", std::string()), args.value("by", std::string("beat")), err);
+				data = { { "focus", args.value("to", std::string()) } };
 			} else if (op == "join") {
 				Scene::Join(Scripts::CanonicalId(args.value("script", std::string())), args.value("beat", std::string()), [id](std::string a_err) {
 					const bool ok = a_err.empty();
@@ -172,7 +179,7 @@ namespace OSV::Dispatcher
 				err = "unknown op '" + op + "'";
 			}
 
-			if (ok && (op == "navigate" || op == "jump" || op == "speed" || op == "auto" || op == "actors" || op == "sequence")) {
+			if (ok && (op == "navigate" || op == "jump" || op == "speed" || op == "auto" || op == "actors" || op == "sequence" || op == "seat")) {
 				// OStim applies these on its own task: refresh once it has
 				SKSE::GetTaskInterface()->AddTask([]() { Scene::Push("after op", true); });
 			}

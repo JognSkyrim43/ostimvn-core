@@ -20,7 +20,19 @@ namespace OSV
 		void RestoreAfterPlayerScene(std::function<bool()> a_isStillIdle);   // give a migrating player thread time to restart
 		// the player's scene started after a join: when the cinematic camera filmed the watch, it films this one too
 		void AfterJoin(RE::Actor* a_partner);
-		std::string WatchState();              // "none" | "cinematic" | "ostim": what films the watch now (logs, the dev tests)
+		std::string WatchState();              // "none" | "cinematic" | "ostim" | "shoulder" | "front": what films the watch now (logs, the dev tests)
+
+		// A seated watch (SceneSeat.cpp): the player sits in their own OStim thread (0) beside the NPC thread.
+		//  - Cinematic OStim Camera (WatchCamera auto / cinematic): SeatClaim takes COC's scene for "OStimVN" before the
+		//    seat starts, so COC's own script leaves the seat alone (it claims "OStim" first, and fails). A claim that is
+		//    held also stops COC's watching (its PlayerSceneOn counts any owner), so focus main lets it go once the seat
+		//    runs and films the NPC thread through the watch path, as an unseated watch. Focus seat hands the player's
+		//    scene to COC as COC's own script starts one (ClaimScene, SetSceneSource, SceneStarted).
+		//  - Without it (or WatchCamera ostim / off): main = over the seated player's shoulder, aimed at the NPCs; seat =
+		//    a front shot of the player. Set once on each switch; the view before goes back when the watch ends.
+		void SeatClaim(std::function<void(bool)> a_done);   // a_done(true): held, or nothing to claim
+		void SeatFocus(std::uint32_t a_watchThread, bool a_seat, const std::string& a_seatScene);
+		void SeatEnd(bool a_release);           // the seat ends: a claim we hold goes back (not after a load: COC forgot it)
 		void Init();                           // kDataLoaded: the ostim_furniturechanged sink
 		void Tick(std::uint32_t a_thread);     // each poll tick of the player's scene (game thread): read the camera
 		void SceneEnd();                       // the scene ended or a game loads

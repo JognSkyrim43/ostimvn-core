@@ -138,8 +138,14 @@ namespace OSV::Camera
 	// starts it again; two toggles of the free camera would turn it off).
 	namespace
 	{
-		enum class WMode { None, Cinematic, OStim };
+		enum class WMode { None, Cinematic, OStim, Shoulder, Front };
 		WMode         g_wmode = WMode::None;
+		// a seated watch (SeatFocus): COC's scene owner as OStim VN set it, and whether the view before our shots is saved
+		enum class CocOwner { None, Ours, OStim };
+		CocOwner      g_cocOwner = CocOwner::None;
+		bool          g_seated = false;
+		bool          g_seatViewSaved = false;
+		void SeatShot(bool a_front);
 		std::uint32_t g_wthread = 0;
 		std::uint64_t g_wseq = 0;       // bumps on every begin and end: a late answer for an old watch is dropped
 		bool          g_wtoggled = false;   // WatchToggle was sent for this watch
@@ -408,8 +414,9 @@ namespace OSV::Camera
 				}
 				if (a_attempt >= 6) {
 					logger::warn("camera: watch: Cinematic OStim Camera did not start on thread {} ({} tries; WatchedScene {}): {}", a_thread, a_attempt, a_ok ? a_id : -2,
-						g_watchSetting == 0 ? "OStim's scene camera instead" : "the player's own view");
-					if (g_watchSetting == 0) OStimBegin(a_seq);
+						g_seated ? "over the seated player's shoulder instead" : g_watchSetting == 0 ? "OStim's scene camera instead" : "the player's own view");
+					if (g_seated) SeatShot(false);
+					else if (g_watchSetting == 0) OStimBegin(a_seq);
 					else PlayerViewBegin();
 					return;
 				}
@@ -432,6 +439,242 @@ namespace OSV::Camera
 				}
 			});
 		}
+	}
+
+	// ---------------------------------------------------------------- a seated watch (SceneSeat.cpp)
+	namespace
+	{
+		class DoneCallback : public RE::BSScript::IStackCallbackFunctor
+		{
+		public:
+			explicit DoneCallback(std::function<void(RE::BSScript::Variable)> a_then) :
+				_then(std::move(a_then)) {}
+			void operator()(RE::BSScript::Variable a_result) override
+			{
+				SKSE::GetTaskInterface()->AddTask([then = _then, r = std::move(a_result)]() { then(r); });
+			}
+			void SetObject(const RE::BSTSmartPointer<RE::BSScript::Object>&) override {}
+
+		private:
+			std::function<void(RE::BSScript::Variable)> _then;
+		};
+
+		// one of CinematicOStimCamera's natives; a_then runs on the game thread once it returned (in order: COC's natives
+		// run on Papyrus threads at the same time, and a claim must not overtake the end before it)
+		template <class... Args>
+		void CocThen(const char* a_fn, std::function<void(RE::BSScript::Variable)> a_then, Args... a_args)
+		{
+			const auto vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
+			if (!a_then) a_then = [](RE::BSScript::Variable) {};
+			RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> cb{ new DoneCallback(std::move(a_then)) };
+			const auto args = RE::MakeFunctionArguments(std::move(a_args)...);
+			if (!vm || !vm->DispatchStaticCall("CinematicOStimCamera", a_fn, args, cb)) {
+				logger::warn("camera: CinematicOStimCamera.{} could not be called", a_fn);
+				cb->operator()(RE::BSScript::Variable{});
+			}
+		}
+
+		bool CocRoute()
+		{
+			const int setting = GetSettings().watchCamera;
+			return CocLoaded() && (setting == 0 || setting == 1);
+		}
+
+		const char* OwnerName(CocOwner a_owner) { return a_owner == CocOwner::OStim ? "OStim" : "OStimVN"; }
+
+		// gives COC's scene back (SceneEndedBy: COC stops filming the player's scene, and nobody owns it)
+		void CocRelease(std::function<void()> a_then)
+		{
+			const auto owner = std::exchange(g_cocOwner, CocOwner::None);
+			if (owner == CocOwner::None) {
+				if (a_then) a_then();
+				return;
+			}
+			CocThen("SceneEndedBy", [owner, then = std::move(a_then)](RE::BSScript::Variable) {
+				logger::info("camera: seat: Cinematic OStim Camera's scene let go ({} owned it)", OwnerName(owner));
+				if (then) then();
+			}, RE::BSFixedString(OwnerName(owner)));
+		}
+
+		RE::NiPoint3 Bone(RE::Actor* a_actor, const char* a_node, float a_heightShare)
+		{
+			auto point = a_actor->GetPosition();
+			const auto root = a_actor->Get3D();
+			if (const auto node = root ? root->GetObjectByName(a_node) : nullptr) return node->world.translate;
+			point.z += a_actor->GetHeight() * a_heightShare;
+			return point;
+		}
+
+		float Wrap(float a_angle)
+		{
+			constexpr float kPi = 3.14159265f;
+			while (a_angle > kPi) a_angle -= 2.0f * kPi;
+			while (a_angle < -kPi) a_angle += 2.0f * kPi;
+			return a_angle;
+		}
+
+		// main: over the seated player's shoulder, aimed at the middle of the NPCs. front: the player from in front.
+		// Third person: the orbit (freeRotation) and zoom; OStim's free camera: its position and rotation. Set once.
+		void SeatShot(bool a_front)
+		{
+			if (REL::Module::IsVR()) return;
+			const auto cam = RE::PlayerCamera::GetSingleton();
+			const auto pc = RE::PlayerCharacter::GetSingleton();
+			if (!cam || !pc) return;
+			if (!g_seatViewSaved) {
+				SaveWatchView(cam);
+				g_seatViewSaved = true;
+			}
+			const auto head = Bone(pc, "NPC Head [Head]", 0.85f);
+			RE::NiPoint3 cast{};
+			float count = 0.0f;
+			for (const auto actor : Scene::Actors()) {
+				cast += Bone(actor, "NPC Spine2 [Spn2]", 0.5f);
+				count += 1.0f;
+			}
+			if (count > 0.0f) cast /= count;
+			const float facing = pc->GetAngleZ();
+			const RE::NiPoint3 ahead{ std::sin(facing), std::cos(facing), 0.0f };
+			const auto toCast = cast - head;
+			const float planar = std::hypot(toCast.x, toCast.y);
+			const bool aimable = !a_front && count > 0.0f && planar >= 1.0f;
+			if (!a_front && !aimable) logger::warn("camera: seat: no NPC to aim at; the shot looks ahead of the player");
+			const RE::NiPoint3 dir = aimable ? RE::NiPoint3{ toCast.x / planar, toCast.y / planar, 0.0f } : ahead;
+			if (cam->IsInFreeCameraMode()) {
+				const auto free = static_cast<RE::FreeCameraState*>(cam->currentState.get());
+				const RE::NiPoint3 right{ dir.y, -dir.x, 0.0f };
+				const auto at = a_front ? head + ahead * 110.0f + RE::NiPoint3{ 0.0f, 0.0f, -10.0f }
+				                        : head - dir * 80.0f + right * 25.0f + RE::NiPoint3{ 0.0f, 0.0f, 20.0f };
+				const auto look = (a_front ? head : (aimable ? cast : head + ahead * 300.0f)) - at;
+				free->translation = at;
+				free->rotation.x = std::atan2(-look.z, std::hypot(look.x, look.y));
+				free->rotation.y = std::atan2(look.x, look.y);
+			} else {
+				if (!cam->IsInThirdPerson()) cam->ForceThirdPerson();
+				const auto tp = ThirdPersonSlot(cam);
+				if (!tp) return;
+				const float yaw = a_front ? 3.14159265f : Wrap(std::atan2(dir.x, dir.y) - facing);
+				const float pitch = a_front ? 0.1f : std::clamp(std::atan2(-(cast.z - head.z), std::max(planar, 1.0f)) * 0.5f, -0.3f, 0.5f);
+				tp->freeRotationEnabled = true;
+				tp->freeRotation.x = yaw;
+				tp->freeRotation.y = aimable || a_front ? pitch : 0.0f;
+				tp->targetZoomOffset = a_front ? 0.1f : 0.35f;
+			}
+			g_wmode = a_front ? WMode::Front : WMode::Shoulder;
+		}
+
+		void SeatViewBack()
+		{
+			if (!std::exchange(g_seatViewSaved, false)) return;
+			RestoreWatchView();
+		}
+	}
+
+	void SeatClaim(std::function<void(bool)> a_done)
+	{
+		g_cocOwner = CocOwner::None;
+		if (!CocRoute()) return a_done(true);
+		CocThen("ClaimScene", [done = std::move(a_done)](RE::BSScript::Variable a_r) {
+			const bool held = a_r.IsBool() && a_r.GetBool();
+			if (held) {
+				g_cocOwner = CocOwner::Ours;
+				logger::info("camera: seat: Cinematic OStim Camera's scene claimed for OStimVN (its own script leaves the seat alone)");
+			} else {
+				logger::warn("camera: seat: Cinematic OStim Camera refused the claim ({}); it may film the seat until the seat runs",
+					a_r.IsBool() ? "another framework owns the player's scene" : "the call failed");
+			}
+			done(held);
+		}, RE::BSFixedString("OStimVN"));
+	}
+
+	void SeatFocus(std::uint32_t a_thread, bool a_seat, const std::string& a_seatScene)
+	{
+		if (!g_seated || g_wthread != a_thread) {
+			// the first shot of this seated watch: the camera of a watch, without starting one
+			if (g_wthread != a_thread) WatchEnd("a seated watch");
+			g_wthread = a_thread;
+			g_wtoggled = false;
+			g_wrejoin = false;
+			g_watchSetting = GetSettings().watchCamera;
+			g_seated = true;
+		}
+		const auto seq = ++g_wseq;
+		const bool coc = CocRoute();
+		std::string via;
+		if (!a_seat) {
+			if (coc) {
+				via = "coc";
+				SeatViewBack();
+				g_wmode = WMode::None;
+				// The seat's start reached COC's script before it bound here (a Papyrus round trip later); a second more
+				// for a busy VM. Then nobody owns COC's scene, and its watch path can film the NPC thread.
+				const int wait = g_cocOwner == CocOwner::Ours ? 1000 : 0;
+				After(wait, [seq, a_thread]() {
+					if (g_wseq != seq) return;
+					CocThen("SceneOwner", [seq, a_thread](RE::BSScript::Variable a_owner) {
+						if (g_wseq != seq) return;
+						// COC's script took the seat after all (OStim's start event came late): end its filming of the seat
+						if (g_cocOwner == CocOwner::None && a_owner.IsString() && std::string_view(a_owner.GetString()) == "OStim") {
+							logger::warn("camera: seat: Cinematic OStim Camera films the seat; it is ended so the NPCs can be filmed");
+							g_cocOwner = CocOwner::OStim;
+						}
+						CocRelease([seq, a_thread]() {
+							if (g_wseq != seq) return;
+							After(800, [seq, a_thread]() { CocTry(seq, a_thread, 0); });
+						});
+					});
+				});
+			} else {
+				via = "shoulder";
+				SeatShot(false);
+			}
+		} else if (coc && !a_seatScene.empty()) {
+			via = "coc";
+			SeatViewBack();
+			g_wmode = WMode::None;
+			g_wtoggled = false;   // COC gives its watch up itself when the player's own scene starts
+			const auto pc = RE::PlayerCharacter::GetSingleton();
+			const auto handle = pc ? pc->GetHandle() : RE::ActorHandle();
+			// what COC's own script does on OStim's start (COC_KeyAlias.StartScene), then one report of the scene
+			CocRelease([seq, handle, a_seatScene]() {
+				if (g_wseq != seq) return;
+				CocThen("ClaimScene", [seq, handle, a_seatScene](RE::BSScript::Variable a_r) {
+					if (g_wseq != seq) return;
+					if (!(a_r.IsBool() && a_r.GetBool())) {
+						logger::warn("camera: seat: Cinematic OStim Camera's scene could not be claimed for OStim; a front shot instead");
+						SeatShot(true);
+						return;
+					}
+					g_cocOwner = CocOwner::OStim;
+					CocThen("SetSceneSource", nullptr, RE::BSFixedString("OStim"));
+					CocThen("SceneStarted", [seq, handle, a_seatScene](RE::BSScript::Variable) {
+						if (g_wseq != seq) return;
+						const auto actor = handle.get();
+						if (!actor) return;
+						std::vector<RE::Actor*> actors{ actor.get() };
+						CocThen("SceneActors", nullptr, std::move(actors));
+						CocThen("SceneAnimation", nullptr, RE::BSFixedString("OStim:" + a_seatScene));
+						CocThen("SceneChanged", nullptr, false);
+						logger::info("camera: seat: Cinematic OStim Camera films the seat (the player's scene handed to it as OStim's)");
+					}, static_cast<RE::Actor*>(nullptr));
+				}, RE::BSFixedString("OStim"));
+			});
+		} else {
+			via = "front";
+			if (g_wmode == WMode::Cinematic || g_wtoggled) CocStopIfFilming(seq, a_thread, 1);
+			SeatShot(true);
+		}
+		logger::info("camera: focus {} via {}", a_seat ? "seat" : "main", via);
+	}
+
+	void SeatEnd(bool a_release)
+	{
+		g_seated = false;
+		if (!a_release) {
+			g_cocOwner = CocOwner::None;
+			return;
+		}
+		CocRelease(nullptr);
 	}
 
 	void WatchBegin(std::uint32_t a_thread)
@@ -467,6 +710,8 @@ namespace OSV::Camera
 			return;
 		}
 		++g_wseq;
+		g_seated = false;
+		g_seatViewSaved = false;
 		const auto mode = std::exchange(g_wmode, WMode::None);
 		const bool toggled = std::exchange(g_wtoggled, false);
 		g_wrejoin = joining && mode == WMode::Cinematic;
@@ -481,7 +726,8 @@ namespace OSV::Camera
 		}
 		RestoreWatchView();
 		if (toggled) CocStopIfFilming(g_wseq, thread, 2);
-		logger::info("camera: watch ended ({}): {}", a_why, mode == WMode::Cinematic ? "cinematic camera" : mode == WMode::OStim ? "OStim's scene camera put back" : "no camera of ours was on");
+		logger::info("camera: watch ended ({}): {}", a_why, mode == WMode::Cinematic ? "cinematic camera" : mode == WMode::OStim ? "OStim's scene camera put back" :
+			mode == WMode::Shoulder || mode == WMode::Front ? "the seat's shot put back" : "no camera of ours was on");
 	}
 
 	void RestoreHandedOffSettings()
@@ -535,7 +781,13 @@ namespace OSV::Camera
 
 	std::string WatchState()
 	{
-		return g_wmode == WMode::Cinematic ? "cinematic" : g_wmode == WMode::OStim ? "ostim" : "none";
+		switch (g_wmode) {
+		case WMode::Cinematic: return "cinematic";
+		case WMode::OStim: return "ostim";
+		case WMode::Shoulder: return "shoulder";
+		case WMode::Front: return "front";
+		default: return "none";
+		}
 	}
 
 	void Init()

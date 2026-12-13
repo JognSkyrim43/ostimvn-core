@@ -39,6 +39,7 @@ namespace OSV::Scene
 		{
 			if (!g_watch || !g_active.load()) return;
 			const auto id = g_threadId.load();
+			const bool seat = SeatTeardown(a_why);   // the player gets up first; thread 0 is then ours, not a player scene
 			Climax::SetWatchThread(0);
 			if (a_release && !g_watchReading && g_thread && g_thread->IsThreadValid(id)) {
 				json permit = json::array();
@@ -54,7 +55,7 @@ namespace OSV::Scene
 				FinishStory(script, closingEpoch, beat, a_completed);
 			Quests::AbortBoundRun(closingEpoch);
 			g_active = false;
-			const bool playerScene = g_thread && g_thread->IsThreadValid(g_thread->GetPlayerThreadID());
+			const bool playerScene = !seat && g_thread && g_thread->IsThreadValid(g_thread->GetPlayerThreadID());
 			if (!playerScene) g_climaxThread = Climax::ThreadBoundary();   // preserve the player scene's generation on handoff
 			++g_startSeq;
 			++g_epoch;
@@ -102,7 +103,8 @@ namespace OSV::Scene
 	{
 		void WatchThreadEnded(const char* a_why)
 		{
-			if (g_thread && g_thread->IsThreadValid(g_thread->GetPlayerThreadID())) return AbandonWatch("a scene of the player started");
+			const auto player = g_thread ? g_thread->GetPlayerThreadID() : 0u;
+			if (g_thread && g_thread->IsThreadValid(player) && !SeatHolds(player)) return AbandonWatch("a scene of the player started");
 			if (WatchCellChanged()) return WatchLostSight("the watcher left the cell", false);
 			if (!g_watchEndBeat.empty() && g_watchFinale.is_object()) {
 				g_watchReading = true;
@@ -195,6 +197,8 @@ namespace OSV::Scene
 				return;
 			}
 			if (!g_thread || !g_thread->IsThreadValid(id)) return WatchThreadEnded("the NPC scene is gone");
+			SeatTick();
+			if (!Watching()) return;
 			if (!g_watchReadPending) {
 				g_watchReadPending = true;
 				const auto epoch = g_epoch.load();
@@ -446,6 +450,19 @@ namespace OSV::Scene
 		}
 		if (!Watching() || !g_thread || g_join.on || g_script != a_script) {
 			a_done("This watch scene is no longer available to join.");
+			return;
+		}
+		if (g_seat.phase != SeatPhase::None) {
+			// a seated watch: the player gets up first (OStim stops the seat after its fade), then joins as from standing
+			const auto epoch = g_epoch.load();
+			SeatStand("join", [a_script, a_beat, epoch, done = std::move(a_done)](bool a_free) mutable {
+				if (g_epoch.load() != epoch || !Watching()) return done("This watch scene is no longer available to join.");
+				if (!a_free) {
+					Notify("You can't get up from the seat.");
+					return done("You can't get up from the seat.");
+				}
+				Join(a_script, a_beat, std::move(done));
+			});
 			return;
 		}
 		const auto reply = [done = std::move(a_done)](std::string a_err) {

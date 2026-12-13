@@ -76,5 +76,8 @@ namespace OSV
 		// the watcher steps in (page op "join", after an end beat with then.join): the player is added to the thread (OStim's
 		// MigrateThread), the next story binds on the new player thread
 		void Join(const std::string& a_script, const std::string& a_beat, std::function<void(std::string)> a_done);
+		// a seated watch (setup.seat, SceneSeat.cpp): page op "seat" (a beat's seat fields) and "focus" ("main" | "seat")
+		bool Seat(const json& a_args, std::string& a_err);
+		bool Focus(const std::string& a_to, const std::string& a_by, std::string& a_err);
 	}
 }

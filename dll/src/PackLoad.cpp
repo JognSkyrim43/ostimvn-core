@@ -127,6 +127,26 @@ namespace OSV::Scripts::detail
 	{
 		// The types the DLL reads, checked once at load: a wrong type would throw (nlohmann) where the script is read. ""
 		// or what is wrong.
+		// a seat scene: an id, or { "M": id, "F": id } (one of them at least)
+		bool SeatSceneOk(const json& a_v)
+		{
+			if (a_v.is_string()) return true;
+			if (!a_v.is_object() || a_v.empty()) return false;
+			for (const auto& [k, v] : a_v.items())
+				if ((k != "M" && k != "F") || !v.is_string()) return false;
+			return true;
+		}
+
+		// setup.seat, or a beat's seat or focus (API 5)
+		bool UsesSeat(const json& a_sc)
+		{
+			if (a_sc.contains("setup") && a_sc["setup"].is_object() && a_sc["setup"].contains("seat")) return true;
+			if (!a_sc.contains("beats") || !a_sc["beats"].is_object()) return false;
+			for (const auto& [b, beat] : a_sc["beats"].items())
+				if (beat.is_object() && (beat.contains("seat") || beat.contains("focus"))) return true;
+			return false;
+		}
+
 		std::string BadType(const json& a_sc)
 		{
 			const auto strList = [](const json& j) { return j.is_array() && std::ranges::all_of(j, [](const json& x) { return x.is_string(); }); };
@@ -170,6 +190,17 @@ namespace OSV::Scripts::detail
 					if (t.contains("join") && !t["join"].is_boolean()) return at + "then.join is not true / false";
 				}
 				if (beat.contains("leave") && !beat["leave"].is_boolean()) return at + "leave is not true / false";
+				// a seated watch (API 5): the player's seat thread and the camera's focus
+				if (beat.contains("seat")) {
+					const auto& s = beat["seat"];
+					if (!s.is_string() && !s.is_object()) return at + "seat is not a scene or { scene, speed, climax, undress, dress }";
+					if (s.is_object()) {
+						if (s.contains("scene") && !SeatSceneOk(s["scene"])) return at + "seat.scene is not a scene id or { \"M\": id, \"F\": id }";
+						if (s.contains("speed") && !s["speed"].is_number_integer()) return at + "seat.speed is not a whole number";
+						if (s.contains("climax") && s["climax"] != "now") return at + "seat.climax is not \"now\"";
+					}
+				}
+				if (beat.contains("focus") && beat["focus"] != "main" && beat["focus"] != "seat") return at + "focus is not \"main\" or \"seat\"";
 			}
 			if (a_sc.contains("priority") && !a_sc["priority"].is_number()) return "priority is not a number";
 			if (a_sc.contains("trigger") && !(a_sc["trigger"].is_string() || strList(a_sc["trigger"]))) return "trigger is not a string or a list of strings";
@@ -198,6 +229,17 @@ namespace OSV::Scripts::detail
 				for (const auto k : { "undress", "auto", "postDialogue" })
 					if (su.contains(k) && !su[k].is_boolean()) return std::string("setup.") + k + " is not true / false";
 				if (su.contains("duration") && !su["duration"].is_number()) return "setup.duration is not a number (minutes)";
+				if (su.contains("seat")) {
+					const auto& s = su["seat"];
+					if (!s.is_object()) return "setup.seat is not an object { who, furniture, scene, radius, required, undress }";
+					for (const auto k : { "who", "furniture", "ref" })
+						if (s.contains(k) && !s[k].is_string()) return std::string("setup.seat.") + k + " is not a string";
+					if (s.contains("furniture") && s["furniture"] != "chair" && s["furniture"] != "bench" && s["furniture"] != "none")
+						return "setup.seat.furniture is not chair, bench or none";
+					if (s.contains("radius") && !s["radius"].is_number()) return "setup.seat.radius is not a number";
+					if (s.contains("required") && !s["required"].is_boolean()) return "setup.seat.required is not true / false";
+					if (s.contains("scene") && !SeatSceneOk(s["scene"])) return "setup.seat.scene is not a scene id or { \"M\": id, \"F\": id }";
+				}
 				if (su.contains("furniture")) {
 					const auto& f = su["furniture"];
 					if (!(f.is_boolean() || f.is_string() || f.is_null() || f.is_object())) return "setup.furniture is not false or { type, radius, required }";
@@ -250,6 +292,7 @@ namespace OSV::Scripts::detail
 		auto st = std::make_shared<Loaded>();
 		auto& all = st->all;
 		std::map<std::string, std::size_t> order;   // file order of every script id (packs by folder name, files by name)
+		std::map<std::string, std::int64_t> packApi;   // pack folder -> its pack.json "api" (missing: 1)
 		std::size_t n = 0;
 		std::error_code ec;
 		std::vector<std::filesystem::path> packs;
@@ -279,7 +322,7 @@ namespace OSV::Scripts::detail
 					const auto& api = meta["api"];
 					if (!api.is_number_integer() || api.get<std::int64_t>() < 1)
 						log.warn("scripts: pack {}: pack.json \"api\" {} is not a whole number >= 1; ignored", pack, api.dump());
-					else if (api.get<std::int64_t>() > a_api) {
+					else if (packApi[pack] = api.get<std::int64_t>(); api.get<std::int64_t>() > a_api) {
 						log.warn("scripts: pack {} needs API {}, this OStim VN has API {}: the pack is left out (update OStim VN)", pack,
 							api.get<std::int64_t>(), a_api);
 						st->newerApi.push_back(pack);
@@ -356,6 +399,16 @@ namespace OSV::Scripts::detail
 			if (st->off.contains(id)) continue;
 			if (const auto why = BadType(sc); !why.empty()) {
 				log.error("scripts: '{}' (pack {}): {}: the script is off", id, StrOf(sc, "pack"), why);
+				st->off[id] = "invalid";
+			}
+		}
+		// the seat and focus fields need API 5: an older pack that uses them would play without them on an older DLL
+		for (auto& [id, sc] : all.items()) {
+			if (st->off.contains(id) || !UsesSeat(sc)) continue;
+			const auto pack = StrOf(sc, "pack");
+			const auto api = packApi.contains(pack) ? packApi[pack] : 1;
+			if (api < 5) {
+				log.error("scripts: '{}' (pack {}): setup.seat, a beat's seat or focus needs \"api\": 5 in pack.json (it says {}): the script is off", id, pack, api);
 				st->off[id] = "invalid";
 			}
 		}
