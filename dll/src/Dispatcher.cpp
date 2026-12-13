@@ -107,6 +107,7 @@ namespace OSV::Dispatcher
 			} else if (op == "view") {
 				// the camera selector: "cinematic" or an actor's form id (Pov.cpp)
 				ok = Pov::Set(args.value("to", std::string()), Scene::Actors(), err);
+				if (!ok) logger::info("camera: pov: view {} refused: {}", args.value("to", std::string()), err);
 				data = { { "view", Pov::Current() } };
 			} else if (op == "join") {
 				Scene::Join(Scripts::CanonicalId(args.value("script", std::string())), args.value("beat", std::string()), [id](std::string a_err) {

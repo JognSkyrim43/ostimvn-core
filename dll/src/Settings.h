@@ -42,6 +42,8 @@ namespace OSV
 	// the overlay's own settings (the page's Settings panel = the MCM's "Overlay" page): { portraits, psize, size: "s"|"m"|"l",
 	// textBg, offerReplay, labels: null (first scenes) | true | false, lang: "auto" | code, starts, cursorKey, cursorKeyName }. Any thread.
 	json        PageSettings();
+	// the page's camera key and focus key (KeyboardEvent codes, "KeyC" / "KeyV"). Any thread
+	std::pair<std::string, std::string> StoryKeys();
 	// the page changed some (op "settings"): kept, then saved where the MCM reads them (MCM Helper's
 	// SetModSetting* when it and our MCM are installed, else Data/MCM/Settings/OStimVN.ini directly). Game thread.
 	bool        SetPageSettings(const json& a_patch, std::string& a_err);

@@ -126,6 +126,7 @@
     setView(next.id);
   }
   el.view.onclick = cycleView;
+  P.cycleView = cycleView;
 
   function renderTitle() {
     const D = window.Director;
@@ -347,14 +348,24 @@
       e.preventDefault(); e.stopPropagation();
       return;
     }
-    if (!e.shiftKey && e.code === set.viewKey && !el.view.hidden && !e.target.closest?.("input, textarea, [contenteditable]")) {
-      cycleView();
-      e.preventDefault();
-      return;
-    }
-    if (e.shiftKey || e.code !== set.focusKey || el.focus.hidden || e.target.closest?.("input, textarea, [contenteditable]")) return;
-    toggleFocus();
-    e.preventDefault();
+    if (e.shiftKey || e.target.closest?.("input, textarea, [contenteditable]")) return;
+    if (storyKey(e.code)) e.preventDefault();
+  });
+  // the camera key and the focus key, from the page's keyboard or from the game's input (the DLL's "key" event: the page
+  // has no keyboard while the cursor is off). One press reaches both when the page has the cursor: it acts once.
+  const keyAt = {};
+  function storyKey(code) {
+    const now = Date.now();
+    if (code !== set.viewKey && code !== set.focusKey) return false;
+    if (now - (keyAt[code] || 0) < 400) return true;
+    if (code === set.viewKey && !el.view.hidden) { keyAt[code] = now; cycleView(); return true; }
+    if (code === set.focusKey && !el.focus.hidden) { keyAt[code] = now; toggleFocus(); return true; }
+    return false;
+  }
+  Bridge.on("key", (d) => {
+    if (focusBinding || viewBinding || !d || typeof d.code !== "string") return;
+    if (document.activeElement?.closest?.("input, textarea, [contenteditable]")) return;
+    storyKey(d.code);
   });
   $("setPortraits").onchange = (e) => change({ portraits: e.target.checked });
   $("setOfferReplay").onchange = (e) => change({ offerReplay: e.target.checked });

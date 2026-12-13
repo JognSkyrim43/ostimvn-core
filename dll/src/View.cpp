@@ -6,6 +6,7 @@
 // Threads: JS listeners and DOM ready run on Magelight's page thread; they copy the call and post it to the game
 // thread (PostGameTask). Mod events arrive on the game thread. Every Magelight function may be called from any thread.
 // MagelightUI_API.h pulls in <Windows.h>, so it is included in this translation unit only.
+#include "KeyCodes.h"
 #include "Settings.h"
 #include "View.h"
 #include "Quests.h"
@@ -138,7 +139,7 @@ namespace OSV::View
 			const auto actionField = request.find("action");
 			if (actionField == request.end() || !actionField->is_string()) return;
 			const auto& action = actionField->get_ref<const std::string&>();
-			if (action != "read" && action != "pick" && action != "forward") return;
+			if (action != "read" && action != "pick" && action != "forward" && action != "view") return;
 			const auto requestId = request["request"];
 			const auto reply = [&](const char* a_reason, bool a_open) {
 				PlaytestReply(new std::string(json{ { "request", requestId }, { "ok", action == "read" },
@@ -280,6 +281,28 @@ namespace OSV::View
 			}
 		}
 
+		// The camera key (C) and the focus key (V) are the page's own hotkeys (panel.js), but the page hears the keyboard
+		// only while it has the cursor, and never a DirectInput key. The game's input hears them always: each press goes
+		// to the page as {type: "key", data: {code}} and the page acts on it once (a press it also heard itself counts
+		// once). The keys stay in the game's input.
+		void PassStoryKeys(RE::InputEvent* a_head)
+		{
+			if (!a_head || !Owns() || g_reviewDraft.load()) return;
+			std::pair<std::string, std::string> keys;
+			bool read = false;
+			for (auto e = a_head; e; e = e->next) {
+				const auto b = e->GetEventType() == RE::INPUT_EVENT_TYPE::kButton ? e->AsButtonEvent() : nullptr;
+				if (!b || !b->IsDown() || b->GetDevice() != RE::INPUT_DEVICE::kKeyboard) continue;
+				if (!read) keys = StoryKeys(), read = true;
+				const auto code = b->GetIDCode();
+				const char* what = code == DikOfCode(keys.first) ? "camera" : code == DikOfCode(keys.second) ? "focus" : nullptr;
+				if (!what) continue;
+				const auto& name = code == DikOfCode(keys.first) ? keys.first : keys.second;
+				logger::info("input: {} key ({}) -> the page", what, name);
+				Interop("osv_event", json{ { "type", "key" }, { "data", { { "code", name } } } }.dump());
+			}
+		}
+
 		/** our key's events are taken out of the list (and the cursor toggles on its press); the rest stay in order */
 		RE::InputEvent* TakeCursorKey(RE::InputEvent* a_head)
 		{
@@ -310,6 +333,7 @@ namespace OSV::View
 			static void Thunk(RE::BSTEventSource<RE::InputEvent*>* a_source, RE::InputEvent* const* a_events)
 			{
 				if (!a_events || !*a_events) return orig(a_source, a_events);
+				PassStoryKeys(*a_events);
 				RE::InputEvent* const head = TakeCursorKey(*a_events);
 				if (head == *a_events) return orig(a_source, a_events);
 				RE::InputEvent* const list[] = { head };   // the first event was ours (an empty list is a list holding nullptr)
@@ -330,6 +354,7 @@ namespace OSV::View
 
 			RE::BSEventNotifyControl ProcessEvent(RE::InputEvent* const* a_events, RE::BSTEventSource<RE::InputEvent*>*) override
 			{
+				if (a_events) PassStoryKeys(*a_events);
 				const auto key = GetSettings().cursorKey.load();
 				if (!a_events || key == 0 || !Owns() || (g_reviewDraft.load() && g_cursor.load())) return RE::BSEventNotifyControl::kContinue;
 				for (auto e = *a_events; e; e = e->next) {
