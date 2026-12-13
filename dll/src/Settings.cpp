@@ -358,6 +358,12 @@ namespace OSV
 			{ "cursorKey", key }, { "cursorKeyName", KeyName(key) }, { "reviewNotes", p.reviewNotes }, { "reviewKey", p.reviewKey }, { "focusKey", p.focusKey }, { "viewKey", p.viewKey } };
 	}
 
+	std::pair<std::string, std::string> StoryKeys()
+	{
+		std::scoped_lock l(g_pageLock);
+		return { g_page.viewKey, g_page.focusKey };
+	}
+
 	bool SetPageSettings(const json& a_patch, std::string& a_err)
 	{
 		if (!a_patch.is_object()) {

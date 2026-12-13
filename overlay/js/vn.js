@@ -383,6 +383,12 @@
       if (!available(forward)) return answer({ ok: false, reason: "next-not-visible" });
       forward.click();
       answer({ ok: true });
+    } else if (request.action === "view") {
+      // the camera selector's button (panel.js): the next view, as a click on it
+      const view = $("pView");
+      if (!available(view)) return answer({ ok: false, reason: "camera-button-not-visible" });
+      view.click();
+      answer({ ok: true, camera: view.dataset.label || "" });
     }
   });
 

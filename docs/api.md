@@ -935,7 +935,9 @@ For a quest start, attach a subclass of `OStimVN_Destination` to a persistent re
 On initialization and each load, call `OStimVN.SetFlag("osv.destination." + scriptId, ref.GetFormID())`
 for the exact quest start story ID. Refresh after load because the runtime index can change.
 Clear with zero. This key routes quest starts only. Direct starts and unregistered stories keep their original path.
-A missing controller fails the start. Watch stories cannot travel.
+A missing controller fails the start: OStimVN.log names why once (no such form, not a reference, or no attached script
+that extends `OStimVN_Destination`), and the story is not tried again until its flag changes or a save loads.
+OStim VN finds your subclass among the reference's attached scripts, so a parent-type cast is never needed. Watch stories cannot travel.
 
 Override `int Function TravelAndStart(string scriptId, Actor[] actors, string questRun)`.
 After travel call `OStimVN.StartAtDestination(scriptId, actors, questRun)` once, returning its thread ID.

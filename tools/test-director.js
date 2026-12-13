@@ -832,6 +832,29 @@ const STORY = {
     D.back(); await settle();
     ok(T.ops("focus").length === 1 && T.ops("focus")[0].args.to === "seat" && !T.ops("seat").length, "seat: Back restores the focus the earlier beat carried", JSON.stringify(T.calls));
   }
+  {
+    // A beat whose own scene is a clip OStim plays once (an insert): its line, OSV_Beat and clothes come with the clip's
+    // start, not after it (08 insert-frost played clothed). An undressing clip keeps the clothes for its end.
+    const T = sandbox(), D = T.D, settle = () => new Promise(setImmediate);
+    T.ctx.OSV_SCRIPTS = { ins: { title: "I", start: "a", beats: {
+      a: { scene: "S1", say: [{ text: "Ready." }], next: "b" },
+      b: { scene: "InsertClip", undress: "all", say: [{ text: "You insert." }], next: "c" },
+      c: { scene: "OStim2PUndressF", undress: { player: "all" }, say: [{ text: "Robe off." }], end: true },
+    } } };
+    D.begin(JSON.parse(JSON.stringify(T.st)), { name: "ins" });
+    await settle(); T.clear();
+    D.forward(); T.st.transition = true; T.push(); await settle();
+    ok(T.lines() === "You insert." && T.ops("event").some((c) => c.args.kind === "beat" && c.args.beat === "b") && T.ops("clothes").length === 1,
+      "clip: the line, OSV_Beat and the undress come at the clip's start", JSON.stringify(T.calls));
+    ok(!D.canForward() && !D.canBack(), "clip: Next and Back wait for the clip's end");
+    T.st.sceneId = "Idle"; T.st.transition = false; T.push(); await settle();
+    ok(D.canForward() && T.ops("clothes").length === 1, "clip: its end unlocks Next; the clothes are not sent twice");
+    T.clear();
+    D.forward(); T.st.transition = true; T.push(); await settle();
+    ok(T.lines() === "Robe off." && !T.ops("clothes").length, "undressing clip: the line shows at its start, the clothes wait", JSON.stringify(T.calls));
+    T.st.sceneId = "Idle2"; T.st.transition = false; T.push(); await settle();
+    ok(T.ops("clothes").length === 1, "undressing clip: the clothes come off at its end", JSON.stringify(T.calls));
+  }
   console.log(`${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 })().catch((e) => { console.log("FAIL " + (e && e.stack)); process.exit(1); });

@@ -62,6 +62,13 @@ The order applies before the beat's scene and follows the chosen path until anot
 A change fades through an OStim thread migration. The story and role bindings continue. A refused
 change logs a warning and leaves the order alone.
 
+**Clip beats.** When a beat's own scene is a clip OStim plays once and then leaves (a transition scene: an insert, an
+undressing), the beat starts with the clip: its lines show, its `sets` and `OSV_Beat` go out and its actor ops (`equip`,
+faces, excitement) and clothes apply while the clip plays, and Next and Back wait for the clip's end. One exception: on an
+undressing clip (a scene id with `undress` in it, such as `OStim2PUndress*` or `OARE_*Undressing*`) the beat's
+`undress` / `dress` waits for the clip's end, so the clothes come off on screen first. OStim's own transitions on the way
+to a beat's scene are waited out as before: the beat starts when its scene is reached.
+
 **Stories in a row (`then`).** An end beat's `then` (`{ story, furniture, ref, radius, fallback }`) keeps the OStim
 scene going: the same people move to the furniture (OStim's ChangeFurniture, a short fade) and the next story plays.
 The overlay shows no story for that moment, then the next one's title. Details: `docs/api.md` section 5, "Then".

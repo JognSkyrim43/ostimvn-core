@@ -186,6 +186,16 @@ namespace OSV::Quests
 			const auto args = RE::MakeFunctionArguments(std::move(a_args)...);
 			return vm->DispatchMethodCall(obj, a_fn, args, cb);
 		}
+		// Papyrus <script object>.<fn>(args) on one bound script (a destination controller), callback on the game thread
+		template <class... Args>
+		bool CallObject(RE::BSTSmartPointer<RE::BSScript::Object> a_obj, const char* a_fn, Then a_then, Args... a_args)
+		{
+			const auto vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
+			if (!vm || !a_obj) return false;
+			RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> cb{ new Callback(std::move(a_then)) };
+			const auto args = RE::MakeFunctionArguments(std::move(a_args)...);
+			return vm->DispatchMethodCall(a_obj, a_fn, args, cb);
+		}
 		json ApplyEnd(const StartDef& a_s, RE::Actor* a_actor = nullptr, const std::string& a_endBeat = {});
 		void OnStart(const StartDef& a_s, RE::Actor* a_speaker, std::uint64_t a_generation);
 		void GrantPerks();

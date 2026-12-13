@@ -123,7 +123,7 @@ Used by `ostimvn-studio/docs/recipes.md`.
 | `OA3PP_3PStandingKissF1HoldF2Hand`, `OA3PP_3PStandingKissF1` | Open Animations 3P Plus (Claude) | any, any, any | three-person story, with `OStim3PStandingMFF` as fallback |
 | `FlufyWerewolfGoodBoy-1`, `FlufyWerewolfVanhelsingHowl-1` | OCreatures - FlufyFox Animation Pack | werewolf (M), F | creature story (recipe 3). No base fallback exists |
 
-- OStim plays its own transition scenes between some of these. The Director waits them out.
+- OStim plays its own transition scenes between some of these. The Director waits them out. A beat whose own scene is such a clip starts with it (`spec/schema.md`, "Clip beats").
 - If two beats' scenes have no OStim move between them, the Director jumps. Any order in this list works.
 - Scene definitions are JSON files under `SKSE\Plugins\OStim\scenes\`, in OStim Standalone and in each animation pack
   (`<MO2 instance>\mods\<mod>\SKSE\Plugins\OStim\scenes\`). The file name is the scene id; `navigations` lists

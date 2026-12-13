@@ -75,8 +75,11 @@ const playerThread = read("dll/src/Scene.cpp").match(/bool PlayerThreadRunning\(
 // C++ regex -> harness: gate busy-player-thread (overlay inactive, player thread valid)
 ok("quest events check OStim's player thread even when its overlay is inactive",
   /Scene::PlayerThreadRunning\(\)/.test(freeForEvent) && /IsThreadValid\(g_thread->GetPlayerThreadID\(\)\)/.test(playerThread));
-// C++ regex -> harness: startflow quest-start (the start goes out as StartQuestScript with the quest token)
-ok("OSV::Quests starts stories through the shared OStimVN builder with its quest token", /CallStatic\("OStimVN", "StartQuestScript"/.test(quests));
+// C++ regex -> harness: startflow quest-start (the start goes out as StartAtDestination with the quest token, or as the
+// story's destination controller's TravelAndStart, found by its attached script and not by a Papyrus cast)
+ok("OSV::Quests starts stories through the shared OStimVN builder or the destination controller with its quest token",
+  /CallStatic\("OStimVN", "StartAtDestination"/.test(quests) && /CallObject\(controller, "TravelAndStart"/.test(quests) &&
+  /ExtendsScript\(chain, "OStimVN_Destination"\)/.test(quests));
 // C++ regex -> harness: startflow quest-start (no builder calls in the recorded output)
 ok("OSV::Quests builds no thread of its own", !/OThreadBuilder|"Create"|createThreadBuilder/.test(quests));
 // OSV::Scene (Scene.cpp and its split files), the thread's start and end, comes first
@@ -270,8 +273,8 @@ ok("the shipped PEX marks the live watch through string metadata before binding 
   compiledManaged.indexOf("Start") < compiledManaged.indexOf("SetMetaString") &&
   compiledManaged.indexOf("SetMetaString") < compiledManaged.indexOf("BindWatch"));
 const dispatch = compiled.functions.startquestscript.calls.map(call => call.name);
-ok("the shipped quest dispatcher supports both the controller and direct builder paths",
-  dispatch.includes("TravelAndStart") && dispatch.includes("StartAtDestination"));
+ok("the shipped StartQuestScript goes straight to the builder (destinations are routed by the DLL, no cast to OStimVN_Destination)",
+  !dispatch.includes("TravelAndStart") && dispatch.includes("StartAtDestination"));
 const travel = compiled.functions.travelcast.calls.map(call => call.name);
 ok("the shipped travel API checks thread ownership before moving anyone and checks 3D after travel",
   travel.includes("IsInOStim") && travel.indexOf("IsInOStim") < travel.indexOf("MoveTo") &&

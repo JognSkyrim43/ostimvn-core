@@ -1,6 +1,7 @@
 // Quests (QuestsInternal.h has the whole picture): what starts a story. The player's dialogue line, prompt or spell,
 // the story menu, the Follow me / Here / Start the scene here choices, event starts (arriving, waking up, the hour,
 // a script's event), refusals, and the run from the decided start to OStim's thread and the story's end.
+#include "DestinationRoute.h"
 #include "QuestsInternal.h"
 #include "Scenes.h"
 
@@ -30,6 +31,8 @@ namespace OSV::Quests
 		};
 		std::weak_ptr<EventLaunch> g_eventLaunch;   // held through the asynchronous story checks and StartScript
 		std::weak_ptr<EventLaunch> g_summonLaunch;
+		DestinationBackoff g_destinationBackoff;   // destinations that failed this load (DestinationRoute.h)
+		std::uint64_t      g_destinationGeneration = 0;
 		struct StoryOption
 		{
 			std::string story, version;
@@ -327,6 +330,47 @@ namespace OSV::Quests
 
 		void WatchUnbound(const std::string& a_run, std::uint64_t a_generation);   // below
 
+		// The story's destination controller (docs/api.md, "Destinations"): the script on the reference in the flag
+		// osv.destination.<story> that extends OStimVN_Destination. Not a Papyrus cast: the VM matches a bound script
+		// by its exact name, so `Game.GetForm(id) as OStimVN_Destination` is None on a ref whose script is a subclass
+		// (GO_QuietHour). Null with the reason when there is none.
+		RE::BSTSmartPointer<RE::BSScript::Object> DestinationController(std::int32_t a_flag, std::string& a_why)
+		{
+			const auto id = FormIdOfFlag(a_flag);
+			const auto form = RE::TESForm::LookupByID(id);
+			const auto ref = form ? form->As<RE::TESObjectREFR>() : nullptr;
+			if (!ref) {
+				a_why = form ? "the form is not a placed reference" : "no such form (is its plugin loaded? the mod sets the flag again after each load)";
+				return {};
+			}
+			const auto vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
+			const auto policy = vm ? vm->GetObjectHandlePolicy() : nullptr;
+			if (!policy) {
+				a_why = "the script VM is not ready";
+				return {};
+			}
+			const auto handle = policy->GetHandleForObject(ref->GetFormType(), ref);
+			std::string attached;
+			{
+				RE::BSSpinLockGuard l(vm->attachedScriptsLock);
+				const auto it = vm->attachedScripts.find(handle);
+				if (it != vm->attachedScripts.end()) {
+					const auto& scripts = it->second;
+					for (std::uint32_t i = 0; i < scripts.size(); ++i) {
+						const auto obj = scripts[i].get();
+						auto type = obj ? obj->GetTypeInfo() : nullptr;
+						if (!type) continue;
+						std::vector<std::string> chain;
+						for (; type; type = type->GetParent()) chain.emplace_back(type->GetName());
+						if (ExtendsScript(chain, "OStimVN_Destination")) return RE::BSTSmartPointer<RE::BSScript::Object>(obj);
+						attached += (attached.empty() ? "" : ", ") + chain.front();
+					}
+				}
+			}
+			a_why = "no script on the reference extends OStimVN_Destination (attached: " + (attached.empty() ? std::string("none") : attached) + ")";
+			return {};
+		}
+
 		// plays one story with the actor (and the rest of its cast near) or alone: OStimVN.StartScript; its end applies
 		// the start's end effects
 		void Play(const StartDef& a_s, const std::string& a_story, bool a_solo, RE::ActorHandle a_actor,
@@ -335,6 +379,23 @@ namespace OSV::Quests
 		{
 			if (!g_events.Accept(a_generation)) return;
 			if (g_pending) return Summon::Finish(a_refs, false);
+			// a story routed to a destination travels there first (the controller calls OStimVN.StartAtDestination)
+			RE::BSTSmartPointer<RE::BSScript::Object> controller;
+			if (const auto dest = Scripts::GetFlag("osv.destination." + a_story)) {
+				if (g_destinationGeneration != a_generation) {
+					g_destinationBackoff.Clear();
+					g_destinationGeneration = a_generation;
+				}
+				if (!g_destinationBackoff.ShouldTry(a_story, dest)) return Summon::Finish(a_refs, false);
+				std::string why = "a watch story can't travel";
+				if (!Scripts::IsWatch(a_story)) controller = DestinationController(dest, why);
+				if (!controller) {
+					if (g_destinationBackoff.Failed(a_story, dest))
+						logger::warn("quests: '{}': story {} not started: its destination {:08X} can't be used: {}. Not tried again until "
+							"osv.destination.{} changes or a save loads", a_s.id, a_story, FormIdOfFlag(dest), why, a_story);
+					return Summon::Finish(a_refs, false);
+				}
+			}
 			const auto actor = a_actor.get();
 			const auto actors = a_exact ? *a_exact : a_solo ? std::vector<RE::Actor*>{} : CastWith(a_story, actor.get());
 			const auto run = Scripts::NewRunId();
@@ -346,17 +407,20 @@ namespace OSV::Quests
 			g_pending->summons = std::move(a_refs);
 			if (a_s.holdCast) g_pending->held = HoldCast(run, actors);
 			WatchUnbound(run, a_generation);
-			const bool ok = CallStatic("OStimVN", "StartQuestScript", [run, a_story, a_launch, a_generation](const Var& t) {
+			const auto then = [run, a_story, a_launch, a_generation](const Var& t) {
 				if (!g_pending || g_pending->launch.run != run || g_pending->generation != a_generation) return;
 				const auto thread = t.IsInt() ? t.GetSInt() : -1;
 				if (thread < 0) {
 					logger::warn("quests: story {} did not start (OStimVN.log above says why)", a_story);
 					FailRun(run);
 				}
-			},
-				RE::BSFixedString(a_story), actors, RE::BSFixedString(run));
+			};
+			if (controller) logger::info("quests: story {} travels to its destination ({}.TravelAndStart)", a_story, controller->GetTypeInfo()->GetName());
+			const bool ok = controller ?
+				CallObject(controller, "TravelAndStart", then, RE::BSFixedString(a_story), actors, RE::BSFixedString(run)) :
+				CallStatic("OStimVN", "StartAtDestination", then, RE::BSFixedString(a_story), actors, RE::BSFixedString(run));
 			if (!ok) {
-				logger::error("quests: OStimVN.StartQuestScript could not be called (is Scripts/OStimVN.pex installed?)");
+				logger::error("quests: {} could not be called (is Scripts/OStimVN.pex installed?)", controller ? "TravelAndStart" : "OStimVN.StartAtDestination");
 				FailRun(run);
 			}
 		}

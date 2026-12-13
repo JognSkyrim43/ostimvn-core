@@ -37,6 +37,12 @@
   let sceneEpoch = 0;   // the thread this run began on, even if later state updates belong to another one
   let roles = {};  // { role: slot key } of the story that plays (bindCast), for a beat's undress / dress
   let sawWant = false;   // a beat's scene is a transition (an undressing scene): it was on screen, OStim moves on by itself
+  // the beat on screen started with its own scene, a clip OStim plays once (an insert, an undressing):
+  // { id, scene, wear (the beat's undress / dress, held for an undressing clip) }. Next and Back wait for its end.
+  let clip = null;
+  /** an undressing clip (OStim2PUndress*, OARE_*Undressing*) shows the clothes coming off: the beat's undress / dress
+      waits for its end. Any other clip (an insert) plays with the beat's clothes from its start */
+  const clothesAfterClip = (scene) => /undress/i.test(String(scene || ""));
   let undo = [];   // one entry per D.path step: { flag: value before the step } to restore on Back
   let scenes = []; // one entry per D.path step: the OStim scene on screen when that beat was left, so Back can return to it
   let order = [], orders = [], castOrder = []; // OStim slots by form ID, Back snapshots, stable dialogue order
@@ -237,7 +243,7 @@
   function go(id, backwards, sceneOverride, before = VN.portraitState(), previousOrder) {
     const b = beat(id);
     if (!b) return fail(id, "no beat '" + id + "' in the script");
-    D.beatId = id; readAt = 0; portraitStart = before;
+    D.beatId = id; readAt = 0; portraitStart = before; clip = null;
     let ids = previousOrder;
     if (!ids && Array.isArray(b.positions)) {
       ids = b.positions.map((role) => {
@@ -311,7 +317,10 @@
       visibleChoices = choices.filter((c) => shown.has(c));
       window.ReviewNotes?.visit(D, { beat: id });
       VN.load(lines.filter((line) => shown.has(line)), !!backwards, portraitStart);
-      if (!backwards) clothes(b);
+      if (!backwards) {
+        if (clip && clip.id === id && clothesAfterClip(clip.scene)) clip.wear = b;
+        else clothes(b);
+      }
       if (!backwards) { actorOps(b); remember(b); startSequence(id, b); seatBeat(id, b); }
       if (b.speed != null && D.st && (D.st.speed | 0) !== b.speed) Bridge.call("speed", { value: b.speed }).catch(() => {});
       if (window.Panel && Panel.st) Panel.render(Panel.st);
@@ -449,9 +458,22 @@
       return;
     }
     const playing = seq;
-    // a transition scene (OStim's undressing scenes): it plays once and OStim moves on to where it leads; the beat
-    // shows there
-    if (D.active && pending && same(st.sceneId, want) && st.transition) sawWant = true;
+    if (clip && (!st.transition || !same(st.sceneId, clip.scene))) {   // the beat's clip ended: OStim moved on
+      const c = clip;
+      clip = null;
+      if (D.active && c.wear && D.beatId === c.id) clothes(c.wear);
+      if (window.VN) VN.refresh();
+    }
+    // a transition scene (an insert, OStim's undressing scenes): it plays once and OStim moves on to where it leads.
+    // The beat starts with it (its line, sets, OSV_Beat, actor ops; its clothes unless it is an undressing clip)
+    if (D.active && pending && same(st.sceneId, want) && st.transition) {
+      sawWant = true;
+      clearTimeout(moveT);
+      log(D.name + ": " + pending.id + " ok, clip (" + (Date.now() - moveAt) + " ms)");
+      const p = pending;
+      clip = { id: p.id, scene: st.sceneId, wear: null };
+      show(p.id, p.backwards);
+    }
     const landed = D.active && pending && !st.transition && (same(st.sceneId, want) || (sawWant && !same(st.sceneId, want)));
     if (landed) {
       clearTimeout(moveT);
@@ -471,9 +493,9 @@
     if (!D.active) return Panel.canStep();
     const b = beat();
     if (endedEarly()) return !D.moving;   // Next closes the story
-    return !D.moving && !seq && !!b && (b.choices ? !visibleChoices.length : !!b.next || !!b.end) && !(D.st && D.st.auto);   // OStim's auto mode or a sequence: wait
+    return !D.moving && !seq && !clip && !!b && (b.choices ? !visibleChoices.length : !!b.next || !!b.end) && !(D.st && D.st.auto);   // OStim's auto mode or a sequence: wait
   };
-  D.canBack = function () { return D.active && !finished && !D.moving && !seq && !window.ReviewNotes?.paused() && D.path.length > 0 && !(D.st && D.st.finaleReading); };
+  D.canBack = function () { return D.active && !finished && !D.moving && !seq && !clip && !window.ReviewNotes?.paused() && D.path.length > 0 && !(D.st && D.st.finaleReading); };
   D.busy = function () { return D.active && D.moving; };
 
   D.isReplay = function () { return D.active && replaying; };
@@ -691,7 +713,7 @@
     token++;
     clearTimeout(moveT); clearInterval(autoT); moveT = 0; autoT = 0;
     const was = D.active;
-    D.active = false; D.moving = false; sawWant = false; roles = {}; D.script = null; D.beatId = ""; pending = null;
+    D.active = false; D.moving = false; sawWant = false; clip = null; roles = {}; D.script = null; D.beatId = ""; pending = null;
     visibleChoices = []; flagWrites = new Set();
     clearHistory(); exc = null; portraitStart = undefined; climaxes = {}; seq = null; seatWant = {}; seatBound = false;
     // the cast names (VN.setRoles) stay: the panel's end-of-scene line still shows them. app.js clears them when the thread ends or a scene starts.
