@@ -106,11 +106,20 @@ namespace OSV::GiverMarkers
 			const auto pc = RE::PlayerCharacter::GetSingleton();
 			const auto lists = RE::ProcessLists::GetSingleton();
 			std::vector<RE::ActorHandle> want;
-			if (GetSettings().questGiverMarkers && pc && pc->Is3DLoaded() && lists && !Scene::PlayerThreadRunning()) {
+			const bool on = GetSettings().questGiverMarkers, ready = pc && pc->Is3DLoaded() && lists, scene = Scene::PlayerThreadRunning();
+			std::size_t seen = 0;
+			if (on && ready && !scene) {
 				const auto at = pc->GetPosition();
 				for (auto& h : lists->highActorHandles)
-					if (const auto a = h.get(); a && Wanted(a.get(), at)) want.push_back(h);
+					if (const auto a = h.get(); a) {
+						++seen;
+						if (Wanted(a.get(), at)) want.push_back(h);
+					}
 			}
+			static std::string s_last;
+			const auto state = fmt::format("on {}, world {}, scene {}, {} high-process actors, {} offer", on, static_cast<bool>(ready), scene, seen, want.size());
+			if (state != s_last) logger::info("giver markers: {}", state);
+			s_last = state;
 			for (const auto& h : g_marked)
 				if (std::ranges::find(want, h) == want.end())
 					if (const auto a = h.get()) Remove(a.get());
@@ -125,6 +134,7 @@ namespace OSV::GiverMarkers
 	{
 		static std::atomic<bool> started{ false };
 		if (started.exchange(true)) return;
+		logger::info("giver markers: checking every 1.5 s");
 		std::thread([]() {
 			for (;;) {
 				std::this_thread::sleep_for(std::chrono::milliseconds(1500));
