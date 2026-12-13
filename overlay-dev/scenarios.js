@@ -290,6 +290,10 @@
       state: { sceneId: "OStim2PStandingHugMF", name: "Standing Hug [MF]", options: holdingOptions },
       lines: talk, pos: 1, labels: true,
     },
+    "scripts-failed": {
+      title: "The story list failed to load",
+      scripts: {}, state: { script: "unavailable" }, scriptsFailed: true,
+    },
     "locked-note": {
       title: "OStim locked the controls",
       state: { sceneId: "OStim2PStandingHugMF", name: "Standing Hug [MF]", options: [], locked: true },
@@ -311,6 +315,7 @@
       ReviewNotes.open();
     }
     if (!sc || sc.script) return;   // a script scenario is live: the Director plays it
+    if (sc.scriptsFailed) { Bridge.scriptsFailed = true; Bridge.emit("scriptsFailed"); }
     if (sc.test) Panel.lock(true, sc.test);
     if (sc.hidden) Panel.setHidden(true);
     VN.reset();

@@ -88,7 +88,10 @@
   }
 
   function note(st) {
-    const msg = st.locked ? "OStim has locked the controls for this scene."
+    const id = st.test || st.script;
+    const unavailable = id && window.OSV_SCRIPTS && !window.OSV_SCRIPTS[id];
+    const msg = Bridge.scriptsFailed || unavailable ? "Stories failed to load. Use Reload stories in the MCM."
+      : st.locked ? "OStim has locked the controls for this scene."
       : st.sequence ? "A sequence is playing; it moves by itself."
       : st.auto ? "OStim's auto mode is on; it moves the scene by itself." : "";
     el.note.textContent = msg; el.note.hidden = !msg;
@@ -221,8 +224,10 @@
     }
     $("setLang").querySelectorAll("[data-lang]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === set.lang)));
   }
+  Bridge.on("scriptsFailed", () => { if (P.st?.active) note(P.st); });
   Bridge.on("scripts", (scripts) => {
     if (!scripts) return; // the bridge will emit the loaded scripts after a reload
+    if (P.st?.active) note(P.st);
     renderLanguages();
     if (window.VN && VN.refresh) { VN.refresh(); renderChoices(); }
   });

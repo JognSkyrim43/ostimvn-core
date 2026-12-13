@@ -106,6 +106,64 @@ const STORY = {
 
 (async () => {
   {
+    // Drive the real bridge timers and scene events. The game thread stalls past
+    // the initial timeout while the page already knows which story to play.
+    const T = sandbox(), ctx = T.ctx, triggers = [], errors = [];
+    const settle = () => new Promise(setImmediate);
+    let load;
+    ctx.addEventListener = (type, fn) => { if (type === "load") load = fn; };
+    ctx.console.error = (msg) => errors.push(String(msg));
+    ctx.I18n.reset = () => {};
+    ctx.Panel.end = ctx.Panel.started = ctx.VN.reset = ctx.VN.setCast = () => {};
+    ctx.VN.trigger = (kind) => triggers.push(kind);
+    ctx.VN.cast = {};
+    ctx.Portraits = { reload() {} };
+    const answer = (id, data) => ctx.osv_reply(JSON.stringify({ id, ok: true, data }));
+    ctx.osv_call = (raw) => {
+      const req = JSON.parse(raw);
+      T.calls.push(req);
+      if (req.op !== "scripts") answer(req.id, req.op === "ready" ? T.st : {});
+    };
+    for (const file of ["bridge.js", "app.js"]) vm.runInContext(fs.readFileSync(path.join(ROOT, "overlay/js", file), "utf8"), ctx);
+    const advance = async (ms) => { T.tick(ms); await settle(); };
+    load();
+    await advance(150);
+    T.st.script = "rain";
+    ctx.Bridge.emit("start", T.st);
+    await advance(5000);
+    ctx.Bridge.emit("node", T.st);
+    await advance(500);
+    ok(!triggers.length && !T.D.active && T.ops("scripts").length === 2 && !T.ops("ready").length,
+      "startup: no generic lines or false ready while retrying the timed-out story list");
+    const catalog = { rain: STORY };
+    answer(T.ops("scripts")[1].id, catalog);
+    await settle();
+    answer(T.ops("scripts")[0].id, {});
+    await settle();
+    ok(T.lines() === "Hi." && T.ops("event").filter((c) => c.args.kind === "start").length === 1 &&
+      T.ops("ready").length === 1 && ctx.OSV_SCRIPTS.rain && !errors.length,
+      "startup: the waiting story starts once and a late reply cannot erase it", errors);
+    ctx.Bridge.emit("scripts");
+    await settle();
+    for (const ms of [5000, 500, 10000, 1500, 20000, 60000]) await advance(ms);
+    ok(ctx.Bridge.scriptsFailed && ctx.OSV_SCRIPTS.rain && T.ops("scripts").length === 5 &&
+      T.ops("log").filter((c) => c.args.level === "error").length === 1,
+      "reload: bounded retries report failure once and preserve the working catalog");
+    ctx.Bridge.emit("scripts");
+    await settle();
+    // Another change arrives before the first refresh replies. Never publish that stale list.
+    const published = [];
+    ctx.Bridge.on("scripts", (data) => { if (data) published.push(data); });
+    ctx.Bridge.emit("scripts");
+    answer(T.ops("scripts").at(-1).id, { stale: STORY });
+    await settle();
+    ok(!published.length && ctx.OSV_SCRIPTS.rain, "reload: an overlapping change supersedes the outstanding reply");
+    answer(T.ops("scripts").at(-1).id, {});
+    await settle();
+    ok(!ctx.Bridge.scriptsFailed && !ctx.OSV_SCRIPTS.rain && T.D.active,
+      "reload: a valid empty catalog clears failure without stopping the running story");
+  }
+  {
     const T = sandbox();
     // Delayed migration must precede a move. The new NPC order must not transfer a role's actions.
     T.st.actors.push({ formId: 42, excitement: 12, climaxes: 0 });

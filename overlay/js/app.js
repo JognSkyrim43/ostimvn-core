@@ -22,15 +22,22 @@
     return testLoad;
   }
 
+  // A bound story can arrive while the bridge is retrying. Keep the panel usable,
+  // but never substitute generic dialogue or repeatedly start an unknown script.
+  function missingStory(st) {
+    const id = st?.test || st?.script;
+    return id && !window.OSV_SCRIPTS?.[id];
+  }
+
   function onState(st, kind) {
     if (!st) return;
     if (st.web) Api.setBase(st.web);   // the DLL's local web server (portraits, the Characters page)
     Director.onState(st);
     // a script bound after the start (OStimVN.Start, Play): play it now
-    if (kind !== "start" && st.active && !st.test && st.script && !Director.active && st.script !== Director.lastScript) Director.begin(st);
+    if (kind !== "start" && st.active && !st.test && st.script && !missingStory(st) && !Director.active && st.script !== Director.lastScript) Director.begin(st);
     if (window.VN) VN.setCast(st);
     Panel.render(st);
-    const quiet = Director.active || kind === "start";
+    const quiet = Director.active || missingStory(st) || kind === "start";
     if (!quiet && last && st.active) {
       if (kind === "node" || st.sceneId !== last.sceneId) VN.trigger("node");
       else if ((st.speed | 0) !== (last.speed | 0)) VN.trigger((st.speed | 0) > (last.speed | 0) ? "faster" : "slower");
@@ -56,7 +63,13 @@
     Panel.end();
     Panel.started();
     onState(st, "start");
-    const start = ++starts;
+    starts++;
+    if (!missingStory(st)) play(st);
+    window.ReviewNotes?.refresh();
+  }
+
+  function play(st) {
+    const start = starts;
     if (st.test && window.Test) Test.run(st.test);
     else if (st.test) loadTest().then((ok) => {
       if (start !== starts) return;   // the scene ended or another one started meanwhile
@@ -64,17 +77,16 @@
       else if (!Director.begin(st)) VN.trigger("start");   // no test.js (the player file)
     });
     else if (!Director.begin(st)) VN.trigger("start");
-    window.ReviewNotes?.refresh();
   }
 
   Bridge.on("start", begin);
   Bridge.on("node", (st) => onState(st, "node"));
   Bridge.on("state", (st) => onState(st, "state"));
   Bridge.on("end", (d) => {
+    const scripted = Director.active || missingStory(last);
     last = null; starts++;
-    const scripted = Director.active;
     if (window.Test && Test.running) Test.cancel("the scene ended");
-    if (scripted && Director.st && Director.st.watch && (!d || d.completed !== false)) Director.completeFromThread();
+    if (Director.active && Director.st && Director.st.watch && (!d || d.completed !== false)) Director.completeFromThread();
     Director.stop();
     if (!scripted) VN.trigger("end");
     VN.setRoles({});   // the thread is over: the tabs fall back to the game's names
@@ -94,7 +106,10 @@
     Portraits.reload(["player"].concat(VN.cast.ids || []));
   });
   Bridge.on("scripts", (scripts) => {
-    if (scripts && last && last.active) Portraits.reload(["player"].concat(VN.cast.ids || []));
+    if (!scripts || !last?.active) return;
+    const id = last.test || last.script;
+    if (id && scripts[id] && !Director.active && id !== Director.lastScript) play(last);
+    Portraits.reload(["player"].concat(VN.cast.ids || []));
   });
   Bridge.on("cursor", (d) => {
     const note = document.getElementById("pNote");
@@ -170,7 +185,7 @@
 
   Bridge.on("bridgeReady", () => {
     Bridge.call("ready").then((st) => {
-      if (st && st.active && !VN.history.length) begin(st);
+      if (st && st.active && !last?.active) begin(st);
       else if (st && st.active) onState(st, "state");
     }).catch((e) => console.warn("ready:", e.message));
   });

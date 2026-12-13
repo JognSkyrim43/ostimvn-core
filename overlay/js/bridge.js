@@ -45,12 +45,12 @@
     });
   }
 
-  async function call(op, args) {
+  async function call(op, args, timeout = 5000) {
     if (Bridge.mock) return Bridge.mock.call(op, args || {});
     if (!studio) await waitBound(10000);
     return new Promise((resolve, reject) => {
       const id = nextId++;
-      const t = setTimeout(() => { pending.delete(id); reject(new Error(op + ": no answer")); }, 5000);
+      const t = setTimeout(() => { pending.delete(id); reject(new Error(op + ": no answer")); }, timeout);
       pending.set(id, { resolve, reject, t });
       if (studio) window.parent.postMessage({ osv: "call", id, op, args: args || {} }, location.origin);
       else window.osv_call(JSON.stringify({ id, op, args: args || {} }));
@@ -265,10 +265,10 @@
     return all;
   }
 
-  /** the scripts: from the DLL in game, from the preview server in a browser (none from a file:// page) */
-  async function loadScripts() {
+  /** Preview scripts from the Studio host or its server (none from a file:// page). */
+  async function previewScripts() {
     try {
-      if (inGame() || studio) return (await call("scripts")) || {};
+      if (studio) return (await call("scripts")) || {};
       const scenario = (window.OSV_SCENARIOS || {})[new URLSearchParams(location.search).get("scenario")];
       if (scenario?.scripts) return scenario.scripts;
       const r = await fetch("/api/scripts");
@@ -280,21 +280,60 @@
   function loadScript(src) {
     return new Promise((resolve) => { const s = document.createElement("script"); s.src = src; s.onload = s.onerror = resolve; document.head.appendChild(s); });
   }
-  // the DLL resolved the fallback scenes (first game load): take the scripts again
-  Bridge.on("scripts", async (d) => {
-    if (d !== undefined || !(inGame() || studio)) return;   // our own emit below carries the scripts
-    window.OSV_SCRIPTS = await loadScripts();
+  // Magelight posts calls to the game thread. During startup it can take longer than the
+  // normal five seconds to service the queue. Only retry this read, never scene actions.
+  async function gameScripts() {
+    const delays = [0, 500, 1500];
+    for (const [i, delay] of delays.entries()) {
+      if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+      try {
+        const scripts = await call("scripts", {}, 5000 * (2 ** i));
+        if (!scripts || typeof scripts !== "object" || Array.isArray(scripts)) throw new Error("invalid script list");
+        Bridge.log("scripts: loaded " + Object.keys(scripts).length + " scripts on attempt " + (i + 1));
+        return scripts;
+      } catch (e) {
+        if (i === delays.length - 1) {
+          const msg = "Story list failed after " + delays.length + " attempts (" + e.message + "). Use Reload stories in the MCM.";
+          console.error(msg);
+          Bridge.log(msg, "error");
+          return null;
+        }
+      }
+    }
+  }
+
+  // A pairing check or MCM reload can arrive during startup. Read again before publishing
+  // so a reply from before the change cannot overwrite the new list.
+  let loading, reload;
+  async function refreshScripts() {
+    let scripts;
+    do {
+      reload = false;
+      scripts = inGame() && !studio ? await gameScripts() : await previewScripts();
+    } while (reload);
+    loading = null;
+    Bridge.scriptsFailed = !scripts;
+    if (!scripts) {
+      emit("scriptsFailed");   // keep the previous catalog, if any
+      return;
+    }
+    window.OSV_SCRIPTS = scripts;
     if (window.I18n) I18n.reset();
-    emit("scripts", window.OSV_SCRIPTS);
+    emit("scripts", scripts);
+  }
+
+  Bridge.on("scripts", (d) => {
+    if (d !== undefined || !(inGame() || studio)) return;   // our own emit carries the scripts
+    if (loading) reload = true;
+    else loading = refreshScripts();
   });
 
   window.addEventListener("load", () => {
     setTimeout(async () => {
       const name = new URLSearchParams(location.search).get("scenario");
       if (!inGame() && !studio && name) await loadScript("dev/scenarios.js");
-      window.OSV_SCRIPTS = await loadScripts();
-      if (window.I18n) I18n.reset();
-      emit("scripts", window.OSV_SCRIPTS);
+      if (!loading) loading = refreshScripts();
+      await loading;
       if (studio) document.documentElement.classList.add("studio");
       else if (!inGame()) { Bridge.mock = makeMock(); document.documentElement.classList.add("mock"); }
       emit("bridgeReady", { mock: !!Bridge.mock });
