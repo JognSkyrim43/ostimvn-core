@@ -208,14 +208,14 @@ ok("replay checks the original cast and placement before stopping the VN follow 
 ok("replay checks the live slot order and confirms the opening warp before admitting the rehearsal",
   /OpeningCandidateFits\(a_inCurrentThread, c.actors == a_actors/.test(scripts) &&
   /StartSceneOf\(\*st, a_id\), who, true, false, true\)/.test(scripts) &&
-  /if \(!JumpToNode\(opening, why, a_have, a_have\)\)/.test(replay) && /AddTask\(confirm\)/.test(replay) &&
+  /if \(!JumpToNode\(opening, why, a_have\)\)/.test(replay) && /AddTask\(confirm\)/.test(replay) &&
   /Lower\(landed.value\("sceneId", std::string\(\)\)\) != Lower\(opening\)[\s\S]*done\(false, "placement"\)[\s\S]*g_replaying = true/.test(replay));
 // C++ regex -> in game: replay on furniture (OStim calls, not separable)
 ok("replay resolves the live furniture reference and forwards its type through the warp guard",
   /DispatchStaticCall\("OThread", "GetFurniture", args, cb\)/.test(replay) &&
   /DispatchStaticCall\("OFurniture", "GetFurnitureType", args, cb\)/.test(scene) &&
-  /JumpToNode\(opening, why, a_have, a_have\)/.test(replay) &&
-  /a_liveFurniture \? a_liveFurniture : Scenes::FurnitureOf\(cur\)/.test(scene));
+  /JumpToNode\(opening, why, a_have\)/.test(replay) &&
+  /FurnitureFit::Refusal\(\*want, a_threadFurniture, running,/.test(scene));
 // C++ regex -> in game: replay with privacy on (Bystanders, not separable)
 ok("replay reacquires eligible bystander privacy only after admission and releases it on thread end",
   /g_replaying = true;\s*g_replayCast.clear\(\);\s*Bystanders::Tick\(g_script\)/.test(replay) &&

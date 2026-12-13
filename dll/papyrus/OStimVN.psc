@@ -168,9 +168,15 @@ int Function StartQuestScript(string scriptId, Actor[] actors, string questRun) 
 	endif
 	if useType != ""
 		; one line per start: where the story plays (docs/api.md section 5, "Furniture")
-		string where = "on the floor: no free " + useType + " within " + FurnitureRadius(version) + " on this floor"
+		string where = "on the floor: no free " + useType + " in sight within " + FurnitureRadius(version) + " on this floor"
 		if furnitureRequired
 			where = "no " + useType + " within " + FurnitureRadius(version)
+		elseif !furnitureRef
+			; OStim's own pick (nearest free, walls not counted), to tell a bed out of sight from no bed at all
+			ObjectReference hidden = OFurniture.FindFurnitureOfType(useType, FurnitureSearchCenter(ordered), FurnitureRadius(version), 96.0)
+			if hidden
+				where = where + " (" + OFurniture.GetFurnitureType(hidden) + " " + hidden + " is out of sight)"
+			endif
 		endif
 		if furnitureRef
 			where = "on " + actualType + " " + furnitureRef
@@ -303,18 +309,37 @@ ObjectReference Function FindFurnitureNear(string type, Actor[] actors, float ra
 	return FindFurnitureNearOnFloor(type, actors, radius, 0.0)
 EndFunction
 
-; FindFurnitureNear within sameFloor height of that actor (0.0: any height).
+; FindFurnitureNear within sameFloor height of that actor (0.0: any height). With sameFloor > 0 (the optional bed,
+; "Snap to nearby bed if free") only furniture that actor can see counts (FurnitureInSight): the radius alone reaches
+; through walls into the next room. The nearest one in sight of the type that is free (not in use or reserved, not in
+; a scene) wins.
 ObjectReference Function FindFurnitureNearOnFloor(string type, Actor[] actors, float radius, float sameFloor) global
-	ObjectReference center = Game.GetPlayer()
+	Actor center = FurnitureSearchCenter(actors)
+	if sameFloor <= 0.0
+		return OFurniture.FindFurnitureOfType(type, center, radius, sameFloor)
+	endif
+	ObjectReference[] seen = FurnitureInSight(center, radius, sameFloor)
 	int i = 0
-	while i < actors.Length
-		if actors[i] && actors[i] != Game.GetPlayer()
-			center = actors[i]
-			i = actors.Length
+	while i < seen.Length
+		ObjectReference ref = seen[i]
+		if ref && OFurniture.IsChildOf(type, OFurniture.GetFurnitureType(ref)) && !ref.IsFurnitureInUse() && OFurniture.GetSceneID(ref) < 0
+			return ref
 		endif
 		i += 1
 	endwhile
-	return OFurniture.FindFurnitureOfType(type, center, radius, sameFloor)
+	return None
+EndFunction
+
+; The furniture search's center: the first of the actors that is not the player, or the player.
+Actor Function FurnitureSearchCenter(Actor[] actors) global
+	int i = 0
+	while i < actors.Length
+		if actors[i] && actors[i] != Game.GetPlayer()
+			return actors[i]
+		endif
+		i += 1
+	endwhile
+	return Game.GetPlayer()
 EndFunction
 
 ; ---------------------------------------------------------------------------------------------------------------------
@@ -386,6 +411,9 @@ string Function PickVersion(string scriptId, Actor[] actors, bool includePlayer 
 string Function PickVersionExcept(string scriptId, Actor[] actors, bool includePlayer, string exceptIds) global native
 ; One line in OStimVN.log (Documents\My Games\Skyrim Special Edition\SKSE).
 Function Log(string msg) global native
+; Furniture center can see (a clear line from its eyes, no wall or door on the way) within radius and, with sameFloor
+; > 0, within that height of it, nearest first. Any furniture: check its OStim type and that it is free yourself.
+ObjectReference[] Function FurnitureInSight(Actor center, float radius, float sameFloor = 0.0) global native
 
 ; Characters by id ("Skyrim.esm|0A2C8E", as on the Characters page) within radius of the player.
 Actor[] Function NearbyCharacters(string[] characterIds, float radius = 2000.0) global native
