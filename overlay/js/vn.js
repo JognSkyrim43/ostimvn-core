@@ -83,14 +83,16 @@
   const SENTENCE = /[^.!?…。！？]*(?:[.!?…。！？]+["'»”’)\]]*)?\s*/g;
   const WORD = /\s*\S+\s*/g;
   const CHAR = /[\s\S]/g;
-  let measurer = null, pageKey = "";
+  let measurer = null, pageKey = "", pageCache = null;
   /** split text into pages that each fit in MAX_LINES lines of the text box as it is now (width, text size) */
   function paginate(text, narrator) {
     const w = el.text.clientWidth;
     if (!w || !text) return [text];   // not laid out (the overlay is hidden): one page, measured again next time
     const cs = getComputedStyle(el.text);
     const key = w + "|" + cs.fontSize + "|" + narrator + "|" + text;
-    if (key === pageKey) return pages;
+    // its own result, not render()'s `pages` (that is [""] while no line shows: a story that opens with the line the last
+    // one stopped on showed an empty text box until the next line)
+    if (key === pageKey && pageCache) return pageCache.slice();
     if (!measurer) { measurer = document.createElement("p"); measurer.setAttribute("aria-hidden", "true"); el.box.appendChild(measurer); }
     measurer.className = "say measure" + (narrator ? " narrator" : "");
     measurer.style.width = w + "px";
@@ -113,6 +115,7 @@
       if (!out.length) out = [text];
     }
     pageKey = key;
+    pageCache = out.slice();
     return out;
   }
   VN.paginate = paginate;

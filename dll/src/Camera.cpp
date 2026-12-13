@@ -14,6 +14,7 @@
 
 #include "Settings.h"
 #include "Camera.h"
+#include "CameraZoom.h"
 #include "Scene.h"
 
 namespace OSV::Camera
@@ -159,10 +160,18 @@ namespace OSV::Camera
 			bool freeRotationEnabled;
 		};
 
+		// the third-person zoom (Improved Camera's first person switch) as it was before a watch changed it for COC
+		struct ZoomView
+		{
+			float target, current, saved;
+			bool  third;   // the camera was in third person then
+		};
+
 		struct CameraSettings
 		{
 			std::optional<float> fovBefore;
 			std::optional<float> freeSpeedBefore;
+			std::optional<ZoomView> zoomBefore;   // handed off only: put back after the player's scene (a join)
 		};
 		CameraSettings g_handedOffSettings;
 
@@ -355,8 +364,19 @@ namespace OSV::Camera
 				improved ? ", Improved Camera on" : "", cam->GetRuntimeData2().worldFOV);
 		}
 
+		void ApplyZoom(const ZoomView& a_zoom)
+		{
+			const auto cam = RE::PlayerCamera::GetSingleton();
+			if (const auto tp = cam ? ThirdPersonSlot(cam) : nullptr) {
+				tp->targetZoomOffset = a_zoom.target;
+				tp->currentZoomOffset = a_zoom.current;
+				tp->savedZoomOffset = a_zoom.saved;
+			}
+		}
+
 		void RestoreSettings(const CameraSettings& a_settings)
 		{
+			if (a_settings.zoomBefore) ApplyZoom(*a_settings.zoomBefore);
 			if (a_settings.fovBefore) {
 				if (const auto cam = RE::PlayerCamera::GetSingleton()) cam->GetRuntimeData2().worldFOV = *a_settings.fovBefore;
 			}
@@ -401,6 +421,59 @@ namespace OSV::Camera
 			if (const auto controls = RE::PlayerControls::GetSingleton(); controls && changes.enabledPovScript) controls->data.povScriptMode = false;
 		}
 
+		// ---- Improved Camera's first person and COC's watch (CameraZoom.h)
+		std::optional<ZoomView> g_zoomOrig;   // the player's zoom before this watch (noted before the seat starts)
+		bool                    g_zoomSet = false;   // the zoom was changed for COC: put back at the end
+
+		bool IcLoaded() { return GetModuleHandleW(L"ImprovedCameraSE.dll") != nullptr || GetModuleHandleW(L"ImprovedCamera.dll") != nullptr; }
+
+		float MinZoom()
+		{
+			const auto s = RE::GetINISetting("fMinCurrentZoom:Camera");
+			return s ? s->data.f : -0.2f;
+		}
+
+		void NoteZoom()
+		{
+			if (g_zoomOrig || REL::Module::IsVR()) return;
+			const auto cam = RE::PlayerCamera::GetSingleton();
+			if (const auto tp = cam ? ThirdPersonSlot(cam) : nullptr)
+				g_zoomOrig = ZoomView{ tp->targetZoomOffset, tp->currentZoomOffset, tp->savedZoomOffset, cam->IsInThirdPerson() };
+		}
+
+		// before COC's watch is asked for: a zoom Improved Camera's first person lets go of. True when it changed now
+		// (Improved Camera needs a moment to let go). Only in third person: from first person COC switches by itself.
+		bool CocZoomReady()
+		{
+			if (REL::Module::IsVR() || !IcLoaded()) return false;
+			const auto cam = RE::PlayerCamera::GetSingleton();
+			const auto tp = ThirdPerson(cam);
+			if (!tp || cam->IsInFreeCameraMode()) return false;
+			NoteZoom();
+			std::optional<float> own;
+			if (g_zoomOrig && g_zoomOrig->third) own = g_zoomOrig->target;
+			const auto zoom = detail::CocWatchZoom(tp->targetZoomOffset, tp->currentZoomOffset, MinZoom(), own);
+			if (!zoom) return false;
+			logger::info("camera: watch: the zoom ({:.2f}, saved {:.2f}) is under Improved Camera's first-person limit ({:.2f}); set to {:.2f} so Cinematic OStim Camera can film",
+				tp->targetZoomOffset, tp->savedZoomOffset, MinZoom() + detail::kIcLimitOffset, *zoom);
+			tp->targetZoomOffset = tp->currentZoomOffset = tp->savedZoomOffset = *zoom;
+			g_zoomSet = true;
+			return true;
+		}
+
+		// the watch ends: the player's own zoom back (after the player's scene, when one takes over)
+		void CocZoomBack(bool a_handOff)
+		{
+			const auto orig = std::exchange(g_zoomOrig, std::nullopt);
+			if (!std::exchange(g_zoomSet, false) || !orig) return;
+			if (a_handOff) {
+				g_handedOffSettings.zoomBefore = orig;
+				return;
+			}
+			ApplyZoom(*orig);
+			logger::info("camera: the player's zoom put back ({:.2f})", orig->target);
+		}
+
 		// press the Watch "key" until the cinematic camera films this thread (it needs the thread registered, and the scene near)
 		void CocTry(std::uint64_t a_seq, std::uint32_t a_thread, int a_attempt)
 		{
@@ -421,8 +494,14 @@ namespace OSV::Camera
 					return;
 				}
 				g_wtoggled = true;
-				CocVoid("WatchToggle");   // films the scene most in front within its range; stops another one it was filming
-				After(800, [a_seq, a_thread, a_attempt]() { CocTry(a_seq, a_thread, a_attempt + 1); });
+				const auto toggle = [a_seq, a_thread, a_attempt]() {
+					if (g_wseq != a_seq) return;
+					CocVoid("WatchToggle");   // films the scene most in front within its range; stops another one it was filming
+					After(800, [a_seq, a_thread, a_attempt]() { CocTry(a_seq, a_thread, a_attempt + 1); });
+				};
+				// COC's watch gives up at once while Improved Camera's first person holds the camera: zoom out first, wait
+				if (CocZoomReady()) After(500, toggle);
+				else toggle();
 			});
 		}
 
@@ -513,8 +592,126 @@ namespace OSV::Camera
 			return a_angle;
 		}
 
-		// main: over the seated player's shoulder, aimed at the middle of the NPCs. front: the player from in front.
-		// Third person: the orbit (freeRotation) and zoom; OStim's free camera: its position and rotation. Set once.
+		// ---- the main shot without COC: the free camera beside or above the seated player, aimed at the NPCs, at a spot
+		// with a clear line of sight (a third-person orbit can't leave the player's back: in game the seated body and a
+		// pillar hid the NPCs)
+		bool IsCast(RE::Actor* a_actor)
+		{
+			for (const auto actor : Scene::Actors())
+				if (actor == a_actor) return true;
+			return false;
+		}
+
+		// one line through the Havok world (COC's LOS filter, src/Camera/Space.cpp). a_toCast: the line ends at the NPCs,
+		// so a hit on one of them is a clear view and a hit on the player blocks it; other actors are looked past.
+		// nullopt: no answer (no world, a failed pick)
+		std::optional<bool> ClearLine(const RE::NiPoint3& a_from, const RE::NiPoint3& a_to, bool a_toCast)
+		{
+			const auto pc = RE::PlayerCharacter::GetSingleton();
+			const auto cell = pc ? pc->GetParentCell() : nullptr;
+			const auto world = cell ? cell->GetbhkWorld() : nullptr;
+			const float scale = RE::bhkWorld::GetWorldScale();
+			if (!world || !std::isfinite(scale) || scale <= 0.0f) return std::nullopt;
+			const auto delta = a_to - a_from;
+			const float full = delta.Length();
+			if (!std::isfinite(full)) return std::nullopt;
+			if (full < 1.0f) return true;
+			const auto unit = delta / full;
+			float travelled = 0.0f;
+			for (int i = 0; i < 8; ++i) {
+				if (travelled >= full) return true;
+				const auto from = a_from + unit * travelled;
+				RE::bhkPickData pick{};
+				pick.rayInput.from = RE::hkVector4{ from.x * scale, from.y * scale, from.z * scale, 0.0f };
+				pick.rayInput.to = RE::hkVector4{ a_to.x * scale, a_to.y * scale, a_to.z * scale, 0.0f };
+				pick.rayInput.filterInfo.filter = static_cast<std::uint32_t>(RE::COL_LAYER::kLOS) | (1u << 16);
+				world->PickObject(pick);
+				const float f = pick.rayOutput.hitFraction;
+				if (pick.pickFailed || !std::isfinite(f) || f < 0.0f || f > 1.0f) return std::nullopt;
+				if (!pick.rayOutput.HasHit()) return true;
+				const auto ref = RE::TESHavokUtilities::FindCollidableRef(*pick.rayOutput.rootCollidable);
+				const auto actor = ref ? ref->As<RE::Actor>() : nullptr;
+				if (!actor) return false;   // a wall, a pillar, furniture
+				if (a_toCast && actor->IsPlayerRef()) return false;
+				if (a_toCast && IsCast(actor)) return true;
+				travelled += (full - travelled) * f + 2.0f;   // past this actor, then on
+			}
+			return false;
+		}
+
+		bool EnterFreeCamera(RE::PlayerCamera* a_cam)
+		{
+			if (a_cam->IsInFreeCameraMode()) return true;
+			a_cam->ToggleFreeCameraMode(false);
+			if (!a_cam->IsInFreeCameraMode()) return false;
+			g_watchChanges.enteredFreeCamera = true;
+			if (const auto map = RE::ControlMap::GetSingleton()) {
+				map->PushInputContext(kFreeCameraContext);
+				g_watchChanges.pushedFreeContext = true;
+			}
+			return true;
+		}
+
+		void PlaceFree(RE::PlayerCamera* a_cam, const RE::NiPoint3& a_at, const RE::NiPoint3& a_look)
+		{
+			if (!a_cam->IsInFreeCameraMode()) return;
+			const auto free = static_cast<RE::FreeCameraState*>(a_cam->currentState.get());
+			const auto look = a_look - a_at;
+			free->translation = a_at;
+			free->rotation.x = std::atan2(-look.z, std::hypot(look.x, look.y));
+			free->rotation.y = std::atan2(look.x, look.y);
+		}
+
+		// the spot for the main shot: the first with a clear line to the NPCs, from near the player outwards
+		bool MainShotFree(RE::PlayerCamera* a_cam, const RE::NiPoint3& a_head, const RE::NiPoint3& a_cast, const RE::NiPoint3& a_dir, float a_planar)
+		{
+			struct Spot
+			{
+				const char*  name;
+				RE::NiPoint3 at;
+			};
+			const RE::NiPoint3 right{ a_dir.y, -a_dir.x, 0.0f }, up{ 0.0f, 0.0f, 1.0f };
+			std::vector<Spot> spots{
+				{ "beside the right shoulder", a_head + a_dir * 25.0f + right * 50.0f + up * 35.0f },
+				{ "beside the left shoulder", a_head + a_dir * 25.0f - right * 50.0f + up * 35.0f },
+				{ "above the player", a_head + a_dir * 20.0f + up * 85.0f },
+				{ "behind and above the player", a_head - a_dir * 50.0f + right * 35.0f + up * 75.0f },
+			};
+			if (a_planar > 300.0f) {
+				spots.push_back({ "a third of the way to them", a_head + a_dir * (a_planar * 0.35f) + right * 35.0f + up * 40.0f });
+				spots.push_back({ "halfway to them", a_head + a_dir * (a_planar * 0.5f) - right * 35.0f + up * 45.0f });
+			}
+			if (a_planar > 450.0f) spots.push_back({ "near them", a_cast - a_dir * 200.0f + right * 50.0f + up * 20.0f });
+			if (!EnterFreeCamera(a_cam)) return false;
+			const Spot* pick = nullptr;
+			bool        known = true;
+			for (const auto& spot : spots) {
+				const auto inside = ClearLine(a_head, spot.at, false);   // the camera isn't inside a wall
+				const auto sight = inside && *inside ? ClearLine(spot.at, a_cast, true) : inside;
+				if (!sight) {
+					known = false;
+					break;
+				}
+				if (*sight) {
+					pick = &spot;
+					break;
+				}
+			}
+			const auto& use = pick ? *pick : spots.front();
+			PlaceFree(a_cam, use.at, a_cast);
+			// once more a frame later: a camera state that was just entered may set itself up on its first update
+			After(50, [at = use.at, cast = a_cast, seq = g_wseq]() {
+				if (g_wseq != seq || g_wmode != WMode::Shoulder) return;
+				if (const auto cam = RE::PlayerCamera::GetSingleton()) PlaceFree(cam, at, cast);
+			});
+			if (!known) logger::info("camera: seat: the NPCs from {} ({:.0f} units away; no line-of-sight check here)", use.name, use.at.GetDistance(a_cast));
+			else if (pick) logger::info("camera: seat: the NPCs from {} ({:.0f} units away, a clear view)", use.name, use.at.GetDistance(a_cast));
+			else logger::warn("camera: seat: no clear view of the NPCs from {} spots; {} it is ({:.0f} units away)", spots.size(), use.name, use.at.GetDistance(a_cast));
+			return true;
+		}
+
+		// main: the NPCs, from beside or above the seated player (MainShotFree; a third-person orbit over the shoulder
+		// where the free camera can't be used). front: the player from in front. Set once on each switch.
 		void SeatShot(bool a_front)
 		{
 			if (REL::Module::IsVR()) return;
@@ -540,6 +737,11 @@ namespace OSV::Camera
 			const bool aimable = !a_front && count > 0.0f && planar >= 1.0f;
 			if (!a_front && !aimable) logger::warn("camera: seat: no NPC to aim at; the shot looks ahead of the player");
 			const RE::NiPoint3 dir = aimable ? RE::NiPoint3{ toCast.x / planar, toCast.y / planar, 0.0f } : ahead;
+			if (aimable) {
+				g_wmode = WMode::Shoulder;
+				if (MainShotFree(cam, head, cast, dir, planar)) return;
+				logger::warn("camera: seat: the free camera could not be used; over the shoulder in third person");
+			}
 			if (cam->IsInFreeCameraMode()) {
 				const auto free = static_cast<RE::FreeCameraState*>(cam->currentState.get());
 				const RE::NiPoint3 right{ dir.y, -dir.x, 0.0f };
@@ -573,12 +775,21 @@ namespace OSV::Camera
 	void SeatClaim(std::function<void(bool)> a_done)
 	{
 		g_cocOwner = CocOwner::None;
-		if (!CocRoute()) return a_done(true);
+		// the player's zoom before the seat's start changes it (put back when the watch ends, if COC's watch needed another)
+		if (!g_zoomSet) {
+			g_zoomOrig.reset();
+			NoteZoom();
+		}
+		// Claimed in every WatchCamera mode: without the claim COC's own script films the seat as the player's scene
+		// (WatchCamera ostim / off showed the seated player). Only the COC route hands it on (focus main: let go for the
+		// watch; focus seat: given to COC as OStim's).
+		if (!CocLoaded()) return a_done(true);
 		CocThen("ClaimScene", [done = std::move(a_done)](RE::BSScript::Variable a_r) {
 			const bool held = a_r.IsBool() && a_r.GetBool();
 			if (held) {
 				g_cocOwner = CocOwner::Ours;
-				logger::info("camera: seat: Cinematic OStim Camera's scene claimed for OStimVN (its own script leaves the seat alone)");
+				logger::info("camera: seat: Cinematic OStim Camera's scene claimed for OStimVN (its own script leaves the seat alone{})",
+					CocRoute() ? "" : "; held while seated, WatchCamera is not cinematic");
 			} else {
 				logger::warn("camera: seat: Cinematic OStim Camera refused the claim ({}); it may film the seat until the seat runs",
 					a_r.IsBool() ? "another framework owns the player's scene" : "the call failed");
@@ -606,6 +817,7 @@ namespace OSV::Camera
 				via = "coc";
 				SeatViewBack();
 				g_wmode = WMode::None;
+				CocZoomReady();   // Improved Camera lets go during the wait below (CocTry checks again before each try)
 				// The seat's start reached COC's script before it bound here (a Papyrus round trip later); a second more
 				// for a busy VM. Then nobody owns COC's scene, and its watch path can film the NPC thread.
 				const int wait = g_cocOwner == CocOwner::Ours ? 1000 : 0;
@@ -626,6 +838,8 @@ namespace OSV::Camera
 				});
 			} else {
 				via = "shoulder";
+				if (g_cocOwner != CocOwner::Ours && CocLoaded())
+					logger::warn("camera: seat: Cinematic OStim Camera's scene is not held by OStimVN ({}); it may film the seat", g_cocOwner == CocOwner::OStim ? "OStim owns it" : "no owner");
 				SeatShot(false);
 			}
 		} else if (coc && !a_seatScene.empty()) {
@@ -707,6 +921,7 @@ namespace OSV::Camera
 		if (!thread) {
 			// Join may be refused after its camera teardown queued a stop. Clear the handoff without cancelling that stop.
 			if (!joining) g_wrejoin = false;
+			if (!g_zoomSet) g_zoomOrig.reset();
 			return;
 		}
 		++g_wseq;
@@ -721,10 +936,12 @@ namespace OSV::Camera
 			if (!g_handedOffSettings.fovBefore) g_handedOffSettings.fovBefore = g_watchChanges.settings.fovBefore;
 			if (!g_handedOffSettings.freeSpeedBefore) g_handedOffSettings.freeSpeedBefore = g_watchChanges.settings.freeSpeedBefore;
 			g_watchChanges = {};
+			CocZoomBack(true);
 			logger::info("camera: watch ended ({}); handed off to the player scene", a_why);
 			return;
 		}
 		RestoreWatchView();
+		CocZoomBack(joining);   // a join: after the player's scene, as COC films that one
 		if (toggled) CocStopIfFilming(g_wseq, thread, 2);
 		logger::info("camera: watch ended ({}): {}", a_why, mode == WMode::Cinematic ? "cinematic camera" : mode == WMode::OStim ? "OStim's scene camera put back" :
 			mode == WMode::Shoulder || mode == WMode::Front ? "the seat's shot put back" : "no camera of ours was on");
@@ -733,14 +950,14 @@ namespace OSV::Camera
 	void RestoreHandedOffSettings()
 	{
 		const auto settings = std::exchange(g_handedOffSettings, {});
-		if (!settings.fovBefore && !settings.freeSpeedBefore) return;
+		if (!settings.fovBefore && !settings.freeSpeedBefore && !settings.zoomBefore) return;
 		RestoreSettings(settings);
 		logger::info("camera: restored pre-watch settings after the player scene");
 	}
 
 	void RestoreAfterPlayerScene(std::function<bool()> a_isStillIdle)
 	{
-		if (!g_handedOffSettings.fovBefore && !g_handedOffSettings.freeSpeedBefore) return;
+		if (!g_handedOffSettings.fovBefore && !g_handedOffSettings.freeSpeedBefore && !g_handedOffSettings.zoomBefore) return;
 		// OStim closes the old player thread before its migration delay (500 ms by default).
 		// A replacement can inherit the old thread's saved settings, so let it claim the camera first.
 		constexpr int migrationGraceMs = 1500;

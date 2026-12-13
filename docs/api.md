@@ -825,17 +825,27 @@ Rules
 - **Focus.** The page has a focus button and a key (`KeyV` by default, rebindable in the page's settings; it works while
   the page has the cursor). The player's switch holds until the next beat that sets `focus`.
 - **Camera.** With Cinematic OStim Camera, `main` films the watch thread (`WatchToggle`) and `seat` films the seat
-  thread as a normal player scene. Without it (or with `WatchCamera` `ostim` / `off`), `main` is a shot over the
-  player's shoulder toward the cast and `seat` is a front shot of the player.
-- **Cinematic OStim Camera.** COC films every player scene that starts. To keep the watch filmed, OStim VN holds COC's scene
-  claim while the seat starts and releases it once the seat runs, then points COC at the watch. On `focus: "seat"` it hands
-  COC the seat as an OStim scene; on `focus: "main"` it takes it back. (Holding the claim for the whole watch, as first
-  planned, makes COC's own watch logic treat the player as busy and stop filming the watch.)
+  thread as a normal player scene. Without it (or with `WatchCamera` `ostim` / `off`, or when COC doesn't start), `main`
+  is a free-camera shot of the cast from beside or above the seated player: the first of a few spots (each shoulder,
+  above, behind and above, then closer to the cast) with a clear line of sight to the cast is used. `seat` is a front
+  shot of the player.
+- **Cinematic OStim Camera.** COC films every player scene that starts. OStim VN claims COC's scene for itself before the
+  seat starts, in every `WatchCamera` mode, so COC never films the seat on its own. With `auto` / `cinematic` the claim
+  is released once the seat runs and COC is pointed at the watch. On `focus: "seat"` it hands COC the seat as an OStim
+  scene; on `focus: "main"` it takes it back. (Holding the claim for the whole watch makes COC's own watch logic treat
+  the player as busy and stop filming the watch.) With `ostim` / `off` the claim holds while the player sits.
+- **Improved Camera.** The seat's start (and any OStim player scene) leaves the third-person zoom at Improved Camera's
+  first person, and COC's watch won't start then. Before it asks COC to watch, OStim VN sets the zoom past that limit
+  (the player's own third-person zoom, else 0.35) and puts the player's zoom back when the watch ends.
+- **Speed.** A seat `speed` is OStim's speed index in the seat's scene (0 is the first). Past the scene's last speed the
+  last one is used and the log says so (`speed 1 is past the last speed of ...`). With a `scene` in the same beat the
+  speed is set once that scene runs.
 - **Climax.** The climax guard moves to the seat thread while it runs: the seat does not end on a climax, `"climax": "now"`
   in a beat's `seat` makes the player climax, and the story goes on.
-- **Endings.** Leave, end, a lost sight, load and combat stop the seat thread too and stand the player up. A join waits
-  for the seat to close, then joins as from a standing watch. If OStim ends the seat thread mid-story (the player got
-  up), the story goes on as a standing watch.
+- **Endings.** Leave, end, a lost sight, load and combat stop the seat thread too and stand the player up. A fight ends
+  any watch, seated or not, also when OStim has already ended the seat for it. A join waits for the seat to close, then
+  joins as from a standing watch. If OStim ends the seat thread mid-story outside a fight (the player got up), the story
+  goes on as a standing watch.
 - **Log.** `OStimVN.log` has `seat: found ...`, `seat: start: ...`, `seat: bound: ...`, `seat: beat <id>: ...`, `focus: main|seat (by the player|story)`
   and `camera: focus main|seat via coc|shoulder|front`.
 - **Dev test.** `tests/packs/ostimvn-dev/osvdev-watch-seat.json`: `OSVCall watch osvdev-watch-seat` (Lydia and Aela,

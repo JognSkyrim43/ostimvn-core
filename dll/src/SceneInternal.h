@@ -239,6 +239,7 @@ namespace OSV::Scene
 			std::string   scene;            // the seat's scene now (OStim's spelling)
 			std::string   focus = "main";   // what the camera shows: "main" (the NPCs) or "seat" (the player)
 			std::string   closeWhy;
+			std::optional<int> pendingSpeed;   // a beat's speed that waits for its own scene change (the seat's next node)
 			std::chrono::steady_clock::time_point startAt;
 			// a seat that was cancelled while OStim was starting it: its start is ours and is stopped, never taken for
 			// another mod's scene (it would end the watch)
@@ -254,7 +255,7 @@ namespace OSV::Scene
 		bool SeatHolds(std::uint32_t a_id);              // thread a_id is our seat (running, starting or closing)
 		bool SeatTeardown(const char* a_why);            // the watch ends: the seat stops. True when thread 0 was our seat
 		void SeatStand(const char* a_why, std::function<void(bool)> a_then);   // the player gets up (a join), then a_then
-		void SeatTick();                                 // each watch poll: combat
+		void SeatTick();                                 // each watch poll: a fight ends the watch (seated or not)
 		void SeatReset();                                // a game loads: OStim closes the threads; nothing is called
 		json SeatJson();                                 // state.seat for the page
 		// shared with SceneSwap.cpp: a seat scene (an id or {M, F}) for a sex; undress / dress an actor (OActor)

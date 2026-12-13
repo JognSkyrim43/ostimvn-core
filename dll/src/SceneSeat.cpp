@@ -200,6 +200,17 @@ namespace OSV::Scene
 				NoSeat("OFurniture.FindFurnitureOfType could not be called", true);
 		}
 
+		// a seat speed: OStim's speeds are indices into the scene's list (0 = the first); past the last one OStim refuses it,
+		// so the last one is set and the log says so
+		std::string SetSeatSpeed(int a_want)
+		{
+			const int max = std::max(0, g_thread->GetMaxSpeed(0));
+			const int speed = std::clamp(a_want, 0, max);
+			if (g_thread->SetSpeed(0, speed) != TA::APIResult::OK) return "speed " + std::to_string(a_want) + " refused by OStim";
+			if (speed == a_want) return "speed " + std::to_string(speed);
+			return fmt::format("speed {} is past the last speed of {} ({}): {}", a_want, Str(g_thread->GetCurrentSceneID(0)), max, speed);
+		}
+
 		void Bound(std::uint32_t a_id)
 		{
 			g_seat.phase = SeatPhase::Bound;
@@ -345,8 +356,15 @@ namespace OSV::Scene
 				logger::info("seat: ended ({})", g_seat.closeWhy);
 				return true;
 			}
-			logger::warn("seat: the seat scene ended while the watch runs (scene {}); you stand and watch on", g_seat.scene);
 			Camera::SeatEnd(true);
+			if (const auto pc = RE::PlayerCharacter::GetSingleton(); pc && pc->IsInCombat() && Watching()) {
+				// OStim ends the player's scene in a fight before our poll sees it: the watch ends as for any fight
+				logger::info("seat: the seat scene ended in a fight (scene {})", g_seat.scene);
+				Notify("A fight breaks out. You stop watching.");
+				TeardownWatch("a fight started", false, true, false);
+				return true;
+			}
+			logger::warn("seat: the seat scene ended while the watch runs (scene {}); you stand and watch on", g_seat.scene);
 			if (Watching()) {
 				Camera::WatchBegin(g_seat.watchThread);
 				Push("seat ended", true);
@@ -363,6 +381,9 @@ namespace OSV::Scene
 					g_seat.scene = scene;
 					logger::info("seat: scene -> {}", scene);
 				}
+				// the beat's speed, now that a scene runs again (a navigation can pass through a transition first)
+				if (g_seat.pendingSpeed && !g_thread->IsTransition(a_id))
+					logger::info("seat: {}", SetSeatSpeed(*std::exchange(g_seat.pendingSpeed, std::nullopt)));
 				Push("seat node", true);
 			}
 			return true;
@@ -434,7 +455,7 @@ namespace OSV::Scene
 
 		void SeatTick()
 		{
-			if (g_seat.phase == SeatPhase::None) return;
+			// every watch, whatever the seat's phase: OStim may have ended the seat for the fight already (SeatEnded)
 			const auto pc = RE::PlayerCharacter::GetSingleton();
 			if (pc && pc->IsInCombat()) {
 				Notify("A fight breaks out. You stop watching.");
@@ -511,9 +532,16 @@ namespace OSV::Scene
 				done.push_back(std::string(nav ? "navigate " : "jump ") + spelled);
 			}
 		}
+		g_seat.pendingSpeed.reset();
 		if (const auto it = a_args.find("speed"); it != a_args.end() && it->is_number_integer()) {
-			const auto speed = std::clamp(it->get<int>(), 0, std::max(0, g_thread->GetMaxSpeed(0)));
-			if (g_thread->SetSpeed(0, speed) == TA::APIResult::OK) done.push_back("speed " + std::to_string(speed));
+			// the speeds are read from the scene running now: after a scene change in the same beat, the speed waits for
+			// the seat's next node (SeatNode)
+			if (!done.empty()) {
+				g_seat.pendingSpeed = it->get<int>();
+				done.push_back("speed " + std::to_string(it->get<int>()) + " once the new scene runs");
+			} else {
+				done.push_back(SetSeatSpeed(it->get<int>()));
+			}
 		}
 		if (a_args.value("climax", std::string()) == "now") {
 			RE::Actor* pc = RE::PlayerCharacter::GetSingleton();
