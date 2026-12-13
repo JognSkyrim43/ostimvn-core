@@ -77,6 +77,53 @@ int Function StartManaged(int builderID, string scriptId, string extraMetadata, 
 	return threadId
 EndFunction
 
+; Move a player cast before starting a story or after its thread has released everyone.
+; Slot zero is the player. The owner keeps one persistent return marker per slot.
+; A failed move may be partial. Keep the markers and call again with returning = true.
+bool Function TravelCast(Actor[] cast, ObjectReference[] marks, bool returning = false) global
+	if !cast || !marks || cast.Length == 0 || cast.Length != marks.Length || cast[0] != Game.GetPlayer() || !marks[0]
+		return false
+	endif
+	Cell destination = marks[0].GetParentCell()
+	if !destination
+		return false
+	endif
+	int i = 0
+	while i < cast.Length
+		Actor who = cast[i]
+		if who
+			if !marks[i] || marks[i].GetParentCell() != destination || OActor.IsInOStim(who)
+				return false
+			endif
+			if !returning && (who.GetParentCell() != cast[0].GetParentCell() || who.IsDead() || who.IsDisabled() || who.IsInCombat() || who.GetSitState() || who.GetSleepState() || !who.Is3DLoaded())
+				return false
+			endif
+		endif
+		i += 1
+	endwhile
+	; Move the player last so the destination loads with the rest of the cast.
+	i = cast.Length
+	while i > 0
+		i -= 1
+		if cast[i]
+			cast[i].MoveTo(marks[i])
+		endif
+	endwhile
+	int retries = 60
+	while retries > 0
+		i = 0
+		while i < cast.Length && (!cast[i] || (cast[i].GetParentCell() == destination && (returning || cast[i].Is3DLoaded())))
+			i += 1
+		endwhile
+		if i == cast.Length
+			return true
+		endif
+		Utility.Wait(0.1)
+		retries -= 1
+	endwhile
+	return false
+EndFunction
+
 ; Build the thread from the script's own `setup` (positions, dominant, furniture, undress, auto) and start it, with the
 ; player. scriptId is a story (its version that fits the actors plays; they are ordered for it) or one version.
 ; A watch story ("watch": true, docs/api.md section 12) is an NPC-only scene the player watches: actors are its NPCs
@@ -115,6 +162,22 @@ EndFunction
 
 ; Internal entry point for the quest engine.
 int Function StartQuestScript(string scriptId, Actor[] actors, string questRun) global
+	if questRun != ""
+		int refId = GetFlag("osv.destination." + scriptId)
+		if refId
+			OStimVN_Destination controller = Game.GetForm(refId) as OStimVN_Destination
+			if !controller || IsWatchScript(scriptId)
+				Log("Missing or invalid destination for " + scriptId)
+				return -1
+			endif
+			return controller.TravelAndStart(scriptId, actors, questRun)
+		endif
+	endif
+	return StartAtDestination(scriptId, actors, questRun)
+EndFunction
+
+; Complete a pending start without dispatching its travel hook again.
+int Function StartAtDestination(string scriptId, Actor[] actors, string questRun) global
 	string why = CheckScript(scriptId, actors)
 	if why != ""
 		Log("OStimVN.StartScript(" + scriptId + "): can't play: " + why)

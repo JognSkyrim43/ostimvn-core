@@ -908,3 +908,34 @@ Rules
 Limits (v1): a thread OStim ends (combat, death, the NPCs leaving the cell) ends the story outside the scripted finale fallback.
 Studio's `new_story` / `would_play` / `find_scenes` do not yet take NPC-only casts
 (use `edit_story` with `"set": {"watch": true, "cast": {...}}`; the checker validates it).
+
+## Travel before a player story
+
+`bool OStimVN.TravelCast(Actor[] cast, ObjectReference[] marks, bool returning = false)`
+is latent. Put the player first. Supply equal array lengths and a distinct marker per participant
+in one destination cell. Empty partner slots are skipped. Before travel, move separate persistent
+return markers to each actor and keep them in a saved quest or reference script.
+
+Entry requires a loaded, living, standing cast together in one cell and out of combat. Both directions
+refuse actors in OStim. Partners move first. Entry waits up to six seconds for the cell and 3D.
+Call StartScript with only the partners after success. Its requirements run at destination.
+Check location and booking eligibility at source.
+
+False can mean partial travel. On failure, cancellation, load or thread release, use the same
+cast and original markers with returning true. Retry until true. Return checks the cell even for dead
+actors and skips the 3D requirement. The owner handles followers and stops its own thread if necessary.
+Travel creates no story result or Back entry.
+
+In game, test a solo round trip, two separate return headings, an occupied actor (no movement),
+a failed start after travel and a save reloaded at destination. Check controls and positions on return.
+
+For a quest start, attach a subclass of `OStimVN_Destination` to a persistent reference.
+On initialization and each load, call `OStimVN.SetFlag("osv.destination." + scriptId, ref.GetFormID())`
+for the exact quest start story ID. Refresh after load because the runtime index can change.
+Clear with zero. This key routes quest starts only. Direct starts and unregistered stories keep their original path.
+A missing controller fails the start. Watch stories cannot travel.
+
+Override `int Function TravelAndStart(string scriptId, Actor[] actors, string questRun)`.
+After travel call `OStimVN.StartAtDestination(scriptId, actors, questRun)` once, returning its thread ID.
+Preserve actor order and the run token for version selection and quest effects. Return -1 on failure.
+Keep dialogue before dispatch. A pending quest launch has a watchdog, so never wait for user input here.

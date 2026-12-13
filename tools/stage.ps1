@@ -84,6 +84,8 @@ function Use-Pex([string]$name, [string]$psc, [string[]]$candidates) {
 $apiPex = @(Join-Path $root "dll\papyrus\OStimVN.pex")
 if (-not $Release) { $apiPex += Join-Path $root "out\papyrus\Scripts\OStimVN.pex" }
 Use-Pex "OStimVN" (Join-Path $root "dll\papyrus\OStimVN.psc") $apiPex
+Use-Pex "OStimVN_Destination" (Join-Path $root "dll\papyrus\OStimVN_Destination.psc") @(Join-Path $root "dll\papyrus\OStimVN_Destination.pex")
+if (-not (Test-Path (Join-Path $pexDir "OStimVN_Destination.pex"))) { throw "Missing destination API" }
 
 # the MCM (data\): OStimVN.esp (ESL, quest OSV_MCMQuest, made with houseCARL), MCM Helper's config, the MCM script.
 # Compile data\Source\Scripts\OStimVN_MCM.psc with houseCARL compile_script (import_dirs = dll\papyrus;dll\papyrus\stubs,
