@@ -1,10 +1,23 @@
 # Changelog
 
+## 0.15.0
+
+- Changed: Version number now matches OStim VN Studio.
+- Added: Actors can swap places mid-scene, for example a sub/dom swap. Give a beat `positions` with the cast in the new slot order (`["lydia", "player"]`); the order holds until another beat changes it, and Back restores it.
+- Added: Quest starts and story endings can summon actors by base form, with optional conjuration effects (API 4). A start can use the summoned actors in its cast. Temporary summons are dismissed after the story and cleaned up when loading an unfinished run. Watch stories that summon creatures need Studio 0.14.1 or newer.
+- Changed: Studio uses the defining plugin for character IDs, so actors like Lydia work in summon watch stories even when another plugin overrides them.
+- Changed: During your story scene, quest markers on the cast are hidden and load doors stay closed. The normal camera returns after the scene if free camera is still on.
+- Changed: The actor tabs keep the story's cast names through the last line. SkyrimNet memories use those names for the other actors and format lists of three or more actors correctly.
+- Changed: Summons wait for 3D and AI before configuring the actor and use the actor-value interface for the running Skyrim version.
+- Fixed: The story list loads on the first scene after starting the game, without a Reload. If reading it fails, the panel says so and keeps the last good list.
+- Changed: The dev installer detects stale staging files, including when the DLL was built outside the checkout. Use `-Force` to skip the check.
+- Changed: The GPL text is in `LICENSE` and the existing permissions for story mods are in `LICENSE-EXCEPTIONS.md`.
+
 ## 0.14.0
 
 - Actors can swap places mid-scene, for example a sub/dom swap. Give a beat `positions` with the cast in the new slot order (`["lydia", "player"]`); the order holds until another beat changes it, and Back restores it.
 - The story list loads on the first scene after starting the game, without a Reload. If reading it fails, the panel says so and keeps the last good list.
-- Quest starts and story endings can summon actors by base form, with optional conjuration effects (API 4). A start can use the summoned actors in its cast. Temporary summons are dismissed after the story and cleaned up when loading an unfinished run. Watch stories that summon creatures need Studio 0.14.1.
+- Quest starts and story endings can summon actors by base form, with optional conjuration effects (API 4). A start can use the summoned actors in its cast. Temporary summons are dismissed after the story and cleaned up when loading an unfinished run. Watch stories that summon creatures need Studio 0.14.1 or newer.
 - Studio uses the defining plugin for character IDs, so actors like Lydia work in summon watch stories even when another plugin overrides them.
 - The actor tabs keep the story's cast names through the last line. SkyrimNet memories use those names for the other actors and format lists of three or more actors correctly.
 - During your story scene, quest markers on the cast are hidden and load doors stay closed. The normal camera returns after the scene if free camera is still on.
