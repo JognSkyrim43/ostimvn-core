@@ -18,6 +18,8 @@ namespace OSV
 		bool BindRun(const std::string& a_run, std::uint64_t a_epoch, const std::string& a_script,
 			const std::vector<RE::ActorHandle>& a_cast);
 		void StopStoryEscort();
+		// a Talk to start's [VN] line would show in this actor's dialogue now (its quest runs, its conditions pass). Game thread
+		bool OffersTalkStart(RE::Actor* a_actor);
 		void ReleaseStoryEscort(const std::vector<RE::ActorHandle>& a_cast, const RE::ActorHandle& a_speaker = {});
 		bool SelectRunScript(const std::string& a_run, const std::string& a_script);
 		bool CanStartRun(const std::string& a_run, const std::string& a_script);

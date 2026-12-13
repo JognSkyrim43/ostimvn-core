@@ -1355,6 +1355,15 @@ namespace OSV::Quests
 
 	void StopStoryEscort() { StopFollowing(); }
 
+	bool OffersTalkStart(RE::Actor* a_actor)
+	{
+		const auto data = Snapshot();
+		if (!data || !a_actor) return false;
+		for (const auto& [info, s] : data->starts)
+			if (!s.interact && s.on.empty() && TopicAllows(*data, s, a_actor)) return true;
+		return false;
+	}
+
 	void ReleaseStoryEscort(const std::vector<RE::ActorHandle>& a_cast, const RE::ActorHandle& a_speaker)
 	{
 		if (!g_escort) return;
