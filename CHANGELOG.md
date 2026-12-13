@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Added: With Cinematic OStim Camera, a story that moves from standing to lying (or kneeling) gets a new shot half a second later, instead of the old shot staring at the ceiling for 6-12 seconds. Needs a Cinematic OStim Camera build with `CutNow` (sent upstream); older builds work as before. MCM: Story options > New camera shot when the pose changes.
+- Added: With Survival Mode (also Survival Mode Improved and Starfrost) you don't get colder during OStim VN's scenes. Warming up still counts. MCM: Story options > Keep warm during scenes.
+- Added: A small marker floats above people near you who offer a [VN] story topic right now. MCM: Story options > Marker over story givers.
+
 ## 0.16.0
 
 - Added: Story mods can move the cast to another place before a story starts (`OStimVN.TravelCast`, docs/api.md "Travel before a player story"), and bring them back after. The College's love room uses it.

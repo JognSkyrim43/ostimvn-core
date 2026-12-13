@@ -27,6 +27,13 @@ namespace OSV
 		bool          devCommands = false;  // [Dev] Commands = 1: OSVTest and the VN automation hooks (Test.cpp)
 		bool          skyrimNetMemory = true;   // a finished story tells SkyrimNet what happened (SkyrimNet.cpp; nothing without SkyrimNet)
 		bool          skyrimNetAuto = true;     // ... with a generic line when the story has no "memory" of its own
+		// Cinematic OStim Camera: a new shot this long after OStim VN's scene moves to another kind of pose (standing,
+		// kneeling / sitting, lying), so the camera doesn't keep the old framing (Camera.cpp, Reframe; needs COC's CutNow)
+		bool          cameraReframe = true;
+		std::uint32_t cameraReframeMs = 500;
+		bool          sceneWarmth = true;       // survival mods: the player doesn't get colder during OStim VN's scenes (Warmth.cpp)
+		bool          questGiverMarkers = true;   // a small marker above NPCs who offer a [VN] start topic now (GiverMarkers.cpp)
+		std::string   questGiverMarkerModel = "ostimvn\\heartmarker_spin.nif";   // a path under meshes; a vanilla glow when it isn't installed
 	};
 	Settings&   GetSettings();
 	void        LoadSettings();

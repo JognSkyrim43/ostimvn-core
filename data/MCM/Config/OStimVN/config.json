@@ -203,6 +203,33 @@
           }
         },
         {
+          "id": "bCameraReframe:Stories",
+          "text": "New camera shot when the pose changes",
+          "type": "toggle",
+          "help": "With Cinematic OStim Camera: when a story moves from standing to lying (or kneeling), the camera cuts to a new shot half a second later instead of keeping the old framing. Needs a Cinematic OStim Camera build that has CutNow.",
+          "valueOptions": {
+            "sourceType": "ModSettingBool"
+          }
+        },
+        {
+          "id": "bSceneWarmth:Stories",
+          "text": "Keep warm during scenes",
+          "type": "toggle",
+          "help": "With Survival Mode: you don't get colder while an OStim VN scene runs, even undressed outdoors. Warming up still works.",
+          "valueOptions": {
+            "sourceType": "ModSettingBool"
+          }
+        },
+        {
+          "id": "bQuestGiverMarkers:Stories",
+          "text": "Marker over story givers",
+          "type": "toggle",
+          "help": "A small marker above people who offer a [VN] story topic right now.",
+          "valueOptions": {
+            "sourceType": "ModSettingBool"
+          }
+        },
+        {
           "type": "empty"
         },
         {

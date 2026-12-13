@@ -119,13 +119,26 @@ There are two places, and they show the same values: change one and the other fo
   - **Story options:** installed and currently playing stories, **Reload stories**, **Follow me before a story**,
     **Camera for watch stories**, and two bystander settings. **Keep bystanders away in private scenes** is off by
     default. **Bystander radius** controls how far the mod looks for nearby NPCs (500–2500 game units, default 1500).
-    **SkyrimNet**: **Tell SkyrimNet what happened** and **Auto summary when the story has none** (below).
+    **New camera shot when the pose changes**, **Keep warm during scenes** and **Marker over story givers** (all on;
+    below). **SkyrimNet**: **Tell SkyrimNet what happened** and **Auto summary when the story has none** (below).
   - **Developer:** how much goes to the log, the web port of the Characters page (needs a restart) and its address,
     and the version of `OStimVN.dll`.
 
 **The cursor key** (default **Left Alt**, like OStim Prism's): while the overlay shows, one press gives the mouse to the
 camera, the next brings the cursor back. Then it does nothing else in the game. After you switch to OStim's own
 interface (the **OStim** button), the key is left to Prism.
+
+### Camera, warmth and story givers
+
+- **New camera shot when the pose changes:** with Cinematic OStim Camera, when a story moves from standing to lying (or
+  kneeling, or back), the camera cuts to a new shot half a second later instead of keeping the old one for several
+  seconds. This needs a Cinematic OStim Camera build that has `CutNow`; with older builds the camera changes the
+  shot on its own clock, as before.
+- **Keep warm during scenes:** with Survival Mode (also with Survival Mode Improved and Starfrost), you don't get
+  colder while an OStim VN scene runs, even undressed in the snow. Warming up at a fire still counts. Frostfall and
+  SunHelm aren't covered.
+- **Marker over story givers:** a small marker floats above people near you who have a [VN] story topic for you
+  right now. It goes away once the topic is gone (the story played, or its time or place no longer fits).
 
 ### Private stories
 
@@ -215,4 +228,6 @@ The log is `Documents\My Games\Skyrim Special Edition\SKSE\OStimVN.log`.
 - `LogLevel`: how much goes to `OStimVN.log`;
 - `PollMs`: how often the panel refreshes while a scene runs (milliseconds);
 - `SkyrimNetMemory`, `SkyrimNetAutoMemory`: the two SkyrimNet settings (1 on, 0 off; the MCM's win);
+- `CameraReframe` (and `CameraReframeDelayMs`, default 500), `SceneWarmth`, `QuestGiverMarkers`: the three settings
+  above (the MCM's win); `QuestGiverMarkerModel`: the marker's model, a path under `meshes`;
 - `[Dev] Commands`: developer console commands; leave it at 0.
