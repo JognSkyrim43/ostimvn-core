@@ -9,6 +9,8 @@
 #include "IdIndex.h"
 #include "RunResult.h"
 
+#include <format>
+
 namespace OSV::Papyrus
 {
 	namespace
@@ -165,6 +167,78 @@ namespace OSV::Papyrus
 			});
 		}
 
+		// A clear line from a_eye to the middle of a_ref's 3D: a havok ray on the line-of-sight layer (walls, doors and
+		// other statics block it). An actor on the way (the cast) doesn't count: the ray goes on past it. The ref itself,
+		// or a hit within a short step of the target point (clutter on the mattress), counts as seen.
+		bool InSight(RE::bhkWorld& a_world, const RE::NiPoint3& a_eye, RE::TESObjectREFR* a_ref, std::string& a_blocker)
+		{
+			const auto root = a_ref->Get3D();
+			if (!root) {
+				a_blocker = "not loaded";
+				return false;
+			}
+			const auto target = root->worldBound.center;
+			const auto scale = RE::bhkWorld::GetWorldScale();
+			auto from = a_eye;
+			for (int step = 0; step < 6; ++step) {
+				const auto span = target - from;
+				const auto length = span.Length();
+				if (length < 24.0f) return true;
+				RE::bhkPickData pick{};
+				pick.rayInput.from = RE::hkVector4(from.x * scale, from.y * scale, from.z * scale, 0.0f);
+				pick.rayInput.to = RE::hkVector4(target.x * scale, target.y * scale, target.z * scale, 0.0f);
+				pick.rayInput.filterInfo.SetCollisionLayer(RE::COL_LAYER::kLOS);
+				{
+					RE::BSReadLockGuard lock(a_world.worldLock);
+					a_world.PickObject(pick);
+				}
+				if (!pick.rayOutput.HasHit()) return true;
+				const auto fraction = pick.rayOutput.hitFraction;
+				if (length * (1.0f - fraction) <= 24.0f) return true;
+				const auto hit = pick.rayOutput.rootCollidable ? RE::TESHavokUtilities::FindCollidableRef(*pick.rayOutput.rootCollidable) : nullptr;
+				if (hit == a_ref) return true;
+				if (!hit || !hit->As<RE::Actor>()) {
+					a_blocker = hit ? std::format("{:08X} at {:.0f}", hit->GetFormID(), length * fraction) : std::format("collision at {:.0f}", length * fraction);
+					return false;
+				}
+				from = from + span * (fraction + 40.0f / length);   // on past the actor
+			}
+			a_blocker = "actors";
+			return false;
+		}
+
+		// Furniture a_center can see (OStimVN.psc FindFurnitureNearOnFloor, the optional bed search): references whose
+		// base is furniture within a_radius and, with a_sameFloor > 0, within that height of a_center, nearest first, each
+		// with a clear line from a_center's eyes (InSight). A radius alone reaches through walls into the next room. The
+		// script then checks OStim's furniture type and that it is free.
+		std::vector<RE::TESObjectREFR*> FurnitureInSight(Tag*, RE::Actor* a_center, float a_radius, float a_sameFloor)
+		{
+			return Safe<std::vector<RE::TESObjectREFR*>>("FurnitureInSight", {}, [&] {
+				std::vector<RE::TESObjectREFR*> out;
+				const auto tes = RE::TES::GetSingleton();
+				const auto cell = a_center ? a_center->GetParentCell() : nullptr;
+				const auto world = cell ? cell->GetbhkWorld() : nullptr;
+				if (!tes || !world || a_radius <= 0.0f) return out;
+				const auto origin = a_center->GetPosition();
+				const auto height = a_center->GetHeight();
+				const RE::NiPoint3 eye{ origin.x, origin.y, origin.z + (height > 0.0f ? height * 0.9f : 110.0f) };
+				std::vector<std::pair<float, RE::TESObjectREFR*>> seen;
+				tes->ForEachReferenceInRange(a_center, a_radius, [&](RE::TESObjectREFR* a_ref) {
+					const auto base = a_ref ? a_ref->GetBaseObject() : nullptr;
+					if (!base || !base->Is(RE::FormType::Furniture) || a_ref->IsDisabled() || a_ref->IsDeleted()) return RE::BSContainer::ForEachResult::kContinue;
+					const auto pos = a_ref->GetPosition();
+					if (a_sameFloor > 0.0f && std::fabs(pos.z - origin.z) > a_sameFloor) return RE::BSContainer::ForEachResult::kContinue;
+					std::string blocker;
+					if (InSight(*world, eye, a_ref, blocker)) seen.emplace_back(origin.GetSquaredDistance(pos), a_ref);
+					else logger::info("furniture search: {:08X} at {:.0f} out of sight of {:08X} ({})", a_ref->GetFormID(), origin.GetDistance(pos), a_center->GetFormID(), blocker);
+					return RE::BSContainer::ForEachResult::kContinue;
+				});
+				std::ranges::sort(seen, {}, &std::pair<float, RE::TESObjectREFR*>::first);
+				for (const auto& [_, ref] : seen) out.push_back(ref);
+				return out;
+			});
+		}
+
 		bool SetupFlag(Tag*, RE::BSFixedString a_id, RE::BSFixedString a_key, bool a_default)
 		{
 			return Safe("SetupFlag", a_default, [&] {
@@ -269,6 +343,7 @@ namespace OSV::Papyrus
 			a_vm->RegisterFunction("StartSceneFitsFurniture", c, StartSceneFitsFurniture);
 			a_vm->RegisterFunction("FurnitureType", c, FurnitureType);
 			a_vm->RegisterFunction("FurnitureRadius", c, FurnitureRadius);
+			a_vm->RegisterFunction("FurnitureInSight", c, FurnitureInSight);
 			a_vm->RegisterFunction("RequiredFurniture", c, RequiredFurniture);
 			a_vm->RegisterFunction("SetupFlag", c, SetupFlag);
 			a_vm->RegisterFunction("CastIds", c, CastIds);

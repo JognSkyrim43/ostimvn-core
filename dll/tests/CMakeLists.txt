@@ -37,6 +37,7 @@ endfunction()
 
 osv_test(bystanders osv-bystander-test Bystanders.cpp)
 osv_test(scene-fallback osv-scene-fallback-test SceneFallback.cpp)
+osv_test(furniture-fit osv-furniture-fit-test FurnitureFit.cpp)
 osv_test(id-index osv-id-index-test IdIndex.cpp)
 osv_test(quest-follow osv-quest-follow-test QuestFollow.cpp JSON)
 osv_test(run-result osv-run-result-test RunResult.cpp JSON)

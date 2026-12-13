@@ -348,9 +348,9 @@ slots (the Studio's "Who" panel sets it per actor: Dom / Sub / Any); unset `furn
 Every beat's `scene` must fit the furniture the thread runs on, by OStim's furniture types (`furniture types/*.json`,
 `supertype`): a scene fits when the thread's furniture is the scene's type or a subtype of it. So a bed scene needs
 `furniture: { "type": "bed" }` (a single bed, double bed or bedroll all take "bed" scenes; a "doublebed" scene needs a
-double bed); standing scenes also play on a bed ("bed" is a child of "none"), not on a chair. The Director refuses a
-jump into a scene whose furniture doesn't fit the running scene's
-(`OStimVN.log`: `jump -> <id> refused: scene <id> is for a bed, the running scene has no furniture`); the story then
+double bed, and a single bed doesn't take it); standing scenes also play on a bed ("bed" is a child of "none"), not on
+a chair. The Director refuses a jump (and a prop fallback) into a scene whose furniture doesn't fit the thread's
+(`OStimVN.log`: `jump -> <id> refused: scene <id> is for a doublebed, the thread is on a singlebed`); the story then
 stops with "The scene could not move on", like any failed jump. The Studio's checker warns about such beats.
 
 **Snap to nearby bed if free** (the Studio's Story → Scene setup → Furniture checkbox) is optional furniture:
@@ -358,13 +358,19 @@ stops with "The scene could not move on", like any failed jump. The Studio's che
 `StartScript` starts the story on it, and OStim places furniture-less scenes (lying, kneeling, on all fours) on the
 mattress; otherwise the same opening plays on the floor where the actors stand, and nothing else changes:
 
-- The search starts at the first actor who is not the player (else the player). OStim returns the nearest free bed:
-  not disabled, not in use and not in another scene; single beds, double beds and bedrolls all count. Optional
-  furniture is searched on the same floor only (within 96 units of height, as OStim's own bed search), so a bed
-  upstairs or in the cellar isn't taken. Required furniture keeps the plain radius.
+- The search starts at the first actor who is not the player (else the player). The nearest free bed wins: not
+  disabled, not in use or reserved and not in another scene; single beds, double beds and bedrolls all count.
+  Optional furniture is searched on the same floor only (within 96 units of height, as OStim's own bed search) and
+  only in sight of that actor (a clear line from their eyes to the bed, no wall or door on the way), so a bed
+  upstairs, in the cellar or in the next room isn't taken. Required furniture keeps the plain radius.
+- A bed an NPC has reserved may be skipped: the game marks a bed in use while someone's AI plans to sleep or sit
+  there, sometimes for minutes with nobody on it, and OStim doesn't take such a bed.
 - `OStimVN.log` has one line per start with the outcome:
   `OStimVN.StartScript(<story>): furniture bed, radius 512.000000: on doublebed [ObjectReference < (0001A2B3)>]; opening <scene>`
-  or `...: on the floor: no free bed within 512.000000 on this floor; opening <scene>`.
+  or `...: on the floor: no free bed in sight within 512.000000 on this floor; opening <scene>`, which ends with
+  `(singlebed [ObjectReference < (0005EDA7)>] is out of sight)` when a free bed is in range behind a wall; the
+  `furniture search: <ref> at <distance> out of sight of <actor> (<what blocks it>)` lines above it name what blocked
+  each piece of furniture.
 - Every beat must work on both. A standing scene plays standing on the mattress when a bed was found. A scene that
   needs a bed can't play on the floor: the Director refuses the jump (`jump -> <id> refused: scene <id> is for a
   bed, the thread has no furniture`) and the story stops. When the opening needs a bed and none is free,

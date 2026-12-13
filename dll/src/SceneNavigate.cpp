@@ -1,6 +1,7 @@
 // OSV::Scene: moving the running thread to a scene (navigation, a straight jump, the prop fallbacks of a beat) and
 // replaying a finished story in it.
 #include "SceneInternal.h"
+#include "FurnitureFit.h"
 
 namespace OSV::Scene
 {
@@ -96,9 +97,8 @@ namespace OSV::Scene
 	// condition check). Used by the Director when the current scene has no move that lands in a script beat's scene.
 	// OStim's jump checks nothing (ChangeNode): a scene with another actor count is refused here (the extra actor would
 	// keep its old animation, or a slot would stay empty), and so is one whose slot types (npc, a creature type) don't
-	// match the actors' (once the scene files are read), or that needs other furniture than the running scene. Pairing versions are checked against the scenes at load.
-	static bool JumpToNode(const std::string& a_sceneId, std::string& a_err,
-		const std::optional<std::string>& a_liveFurniture = std::nullopt, const std::optional<std::string>& a_threadFurniture = std::nullopt)
+	// match the actors' (once the scene files are read), or that needs other furniture than the thread has. Pairing versions are checked against the scenes at load.
+	static bool JumpToNode(const std::string& a_sceneId, std::string& a_err, const std::optional<std::string>& a_threadFurniture)
 	{
 		if (!Ready(a_err)) return false;
 		// the actor count from the scene files (Scenes.cpp); OStim's GetSceneInfo leaves Node::numActors unset (0) in
@@ -125,22 +125,15 @@ namespace OSV::Scene
 			}
 		}
 		// furniture, as OStim offers moves (GetNavigationOptions): the thread's furniture type must be the scene's type or
-		// a subtype of it ("doublebed" takes "bed" and standing ("none") scenes; no furniture takes no bed scene). The
-		// running scene's type stands in when the thread's own type is unknown: refused only when neither type is a child
-		// of the other (a doublebed thread in a "bed" scene may still jump to a "doublebed" one). A thread known to have
-		// no furniture (an optional bed that wasn't free at the start) takes no scene on furniture, whatever plays now.
+		// a subtype of it (FurnitureFit.h). The thread's own type decides whenever it is known: the running scene can't
+		// tell a singlebed thread from a doublebed one (or from none) while a standing scene plays. Only when it is
+		// unknown does the running scene's type stand in, loosely.
 		if (const auto want = Scenes::FurnitureOf(a_sceneId)) {
-			const auto cur = CurrentScene(g_threadId.load());
-			const auto have = a_liveFurniture ? a_liveFurniture : Scenes::FurnitureOf(cur);
-			const auto none = [](const std::string& a_type) { return a_type.empty() || Lower(a_type) == "none"; };
-			if (a_threadFurniture && none(*a_threadFurniture) && !none(*want)) {
-				a_err = "scene " + a_sceneId + " is for a " + *want + ", the thread has no furniture";
-				logger::warn("jump -> {} refused: {}", a_sceneId, a_err);
-				return false;
-			}
-			if (have && !Scenes::FurnitureChildOf(*have, *want) && !Scenes::FurnitureChildOf(*want, *have)) {
-				a_err = "scene " + a_sceneId + (want->empty() ? " is for no furniture" : " is for a " + *want) + ", the running scene " +
-				        (have->empty() ? "has no furniture" : "is on a " + *have);
+			const auto running = a_threadFurniture ? std::nullopt : Scenes::FurnitureOf(CurrentScene(g_threadId.load()));
+			const auto why = FurnitureFit::Refusal(*want, a_threadFurniture, running,
+				[](const std::string& a_type, const std::string& a_of) { return Scenes::FurnitureChildOf(a_type, a_of); });
+			if (!why.empty()) {
+				a_err = "scene " + a_sceneId + why;
 				logger::warn("jump -> {} refused: {}", a_sceneId, a_err);
 				return false;
 			}
@@ -154,12 +147,10 @@ namespace OSV::Scene
 		return true;
 	}
 
-	bool Jump(const std::string& a_sceneId, std::string& a_err, bool a_propFallback)
+	bool Jump(const std::string& a_sceneId, std::string& a_err, bool /*a_propFallback*/)
 	{
-		// the thread's live furniture: a story that snapped to a bed and one that started on the floor play the same
-		// standing scenes, so the running scene can't tell them apart (it decides the rest, as before)
-		const auto live = RunningFurniture();
-		return JumpToNode(a_sceneId, a_err, a_propFallback ? live : std::nullopt, live);
+		// the thread's live furniture decides every jump, a prop fallback's too (FurnitureFit.h)
+		return JumpToNode(a_sceneId, a_err, RunningFurniture());
 	}
 
 	bool Replaying() { return g_replaying; }
@@ -236,7 +227,7 @@ namespace OSV::Scene
 					done(true, landed);
 				};
 				if (opening.empty() || Lower(current.value("sceneId", std::string())) == Lower(opening)) return confirm();
-				if (!JumpToNode(opening, why, a_have, a_have)) return done(false, "placement");
+				if (!JumpToNode(opening, why, a_have)) return done(false, "placement");
 				// OStim queued the node change on the SKSE task queue. Confirm after it runs.
 				SKSE::GetTaskInterface()->AddTask(confirm);
 			}) };

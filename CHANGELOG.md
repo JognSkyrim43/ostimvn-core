@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Added: Stories can start on a nearby bed. With "Snap to nearby bed if free" on (Studio: Story → Scene setup → Furniture), the story starts on the nearest free bed or bedroll within the radius (default 512, same floor only), and lying and kneeling scenes play on the mattress. With no free bed, the same scene plays on the floor where you stand. Off by default; existing stories don't change.
+- Added: Stories can start on a nearby bed. With "Snap to nearby bed if free" on (Studio: Story → Scene setup → Furniture), the story starts on the nearest free bed or bedroll within the radius (default 512, same floor, in sight: not through a wall), and lying and kneeling scenes play on the mattress. With no free bed, the same scene plays on the floor where you stand. Off by default; existing stories don't change.
 - Changed: A story that started on the floor can't jump to a scene that needs a bed; the log says why. Before, the jump went through with no bed under the actors.
 - Fixed: Watch stories no longer end with a generic line that talks as if the player was in the scene.
 - Added: Watch stories can have a climax before the end and then go on, for example to an afterglow scene where the couple lies together and talks. This needs OStim Standalone 7.5.2a. On other OStim versions, if OStim ends the scene after the climax, the text stays on screen and Next closes the story.
