@@ -21,4 +21,6 @@ namespace OSV::Summon
 	void Load(SKSE::SerializationInterface* a_save, std::uint32_t a_version, std::uint32_t a_length);
 	void Revert();
 	void OnGameLoaded();
+	// the desired XY on a walkable navmesh triangle near its height (null when none is near)
+	std::optional<RE::NiPoint3> OnNavmesh(RE::TESObjectCELL* a_cell, RE::NiPoint3 a_pos);
 }

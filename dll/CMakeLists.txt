@@ -146,6 +146,7 @@ add_commonlibsse_plugin(${PROJECT_NAME}
 		src/SceneNavigate.cpp
 		src/SceneStart.cpp
 		src/SceneSeat.cpp
+		src/SeatChair.cpp
 		src/SceneSwap.cpp
 		src/SceneWatch.cpp
 		src/Bystanders.cpp

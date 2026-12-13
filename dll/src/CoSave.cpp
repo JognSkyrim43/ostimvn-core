@@ -17,6 +17,7 @@ namespace OSV::Scripts
 		constexpr std::uint32_t kSummons = 'SUMN';
 		constexpr std::uint32_t kRunSequence = 'RUNS';
 		constexpr std::uint32_t kWatchPoses = 'WTCH';
+		constexpr std::uint32_t kSeatChair = 'SCHR';
 		constexpr std::uint32_t kVersion = 1;
 
 		void Save(SKSE::SerializationInterface* a_intfc)
@@ -24,6 +25,7 @@ namespace OSV::Scripts
 			Transform::Save(a_intfc, kTransforms, kVersion);
 			Summon::Save(a_intfc, kSummons);
 			Scene::SaveWatchPoses(a_intfc, kWatchPoses);
+			Scene::SaveSeatChair(a_intfc, kSeatChair);
 			std::scoped_lock l(g_lock);
 			const auto lastRun = g_runSequence.Last();
 			a_intfc->WriteRecord(kRunSequence, kVersion, &lastRun, sizeof(lastRun));
@@ -67,7 +69,12 @@ namespace OSV::Scripts
 			Transform::Revert();
 			Summon::Revert();
 			Scene::RevertWatchPoses();
+			Scene::RevertSeatChair();
 			while (a_intfc->GetNextRecordInfo(type, version, length)) {
+				if (type == kSeatChair) {
+					Scene::LoadSeatChair(a_intfc, version, length);
+					continue;
+				}
 				if (type == kWatchPoses) {
 					Scene::LoadWatchPoses(a_intfc, version, length);
 					continue;
@@ -116,6 +123,7 @@ namespace OSV::Scripts
 			Transform::Revert();
 			Summon::Revert();
 			Scene::RevertWatchPoses();
+			Scene::RevertSeatChair();
 			std::scoped_lock l(g_lock);
 			g_flags.clear();
 			g_choices.clear();

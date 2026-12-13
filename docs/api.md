@@ -816,6 +816,7 @@ switches the camera between the NPCs (`focus: "main"`) and the player (`focus: "
 | `setup.seat.scene` | The seat's scene: an id, or `{ "M": id, "F": id }` picked by the player's sex. Needed unless `furniture` is `none`. |
 | `setup.seat.undress` | `false` / `true` / `"top"` / `"bottom"` / a list of slots: undresses the player once seated. |
 | `setup.seat.required` | `true`: no free seat ends the story with a message. Default `false`: the player stays standing (a corner message, "You stay standing."), and the story plays as a plain watch. |
+| `setup.seat.summon` | `true`: no free chair or bench near, so a chair is conjured between the player and the cast (a spell flash and sound) and the player sits on it. When nobody sits on it any more (the seat ends; after a swap, when the one who took it gets up) it fades out and is deleted. A save made meanwhile keeps it; loading that save removes it. Default `false`. Use `furniture: "none"` for a story where the player always stands. |
 | beat `seat` | `{ "scene", "speed", "climax": "now", "undress", "dress" }` for the seat thread. A string is short for `{ "scene" }`. The scene carries forward to later beats (and is sent again when the seat binds late); speed, climax, undress and dress happen once. |
 | beat `focus` | `"main"` or `"seat"`. Carries forward. Default `main`: the story opens on the NPCs. |
 
@@ -852,7 +853,7 @@ Rules
   any watch, seated or not, also when OStim has already ended the seat for it. A join waits for the seat to close, then
   joins as from a standing watch. If OStim ends the seat thread mid-story outside a fight (the player got up), the story
   goes on as a standing watch.
-- **Log.** `OStimVN.log` has `seat: found ...`, `seat: start: ...`, `seat: bound: ...`, `seat: beat <id>: ...`, `focus: main|seat (by the player|story)`
+- **Log.** `OStimVN.log` has `seat: found ...`, `seat: conjured a chair ...`, `seat: the conjured chair ... is gone`, `seat: start: ...`, `seat: bound: ...`, `seat: beat <id>: ...`, `focus: main|seat (by the player|story)`
   and `camera: focus main|seat via coc|shoulder|front`.
 - **Dev test.** `tests/packs/ostimvn-dev/osvdev-watch-seat.json`: `OSVCall watch osvdev-watch-seat` (Lydia and Aela,
   a chair near; focus switches by beat, a seat climax, leave, and a join to `osvdev-watch-seat-join`).

@@ -28,6 +28,11 @@ namespace OSV
 		void SaveWatchPoses(SKSE::SerializationInterface* a_intfc, std::uint32_t a_type);
 		void LoadWatchPoses(SKSE::SerializationInterface* a_intfc, std::uint32_t a_version, std::uint32_t a_length);
 		void RevertWatchPoses();
+		// a conjured seat chair in a save (SeatChair.cpp): deleted when that save loads
+		void SaveSeatChair(SKSE::SerializationInterface* a_save, std::uint32_t a_type);
+		void LoadSeatChair(SKSE::SerializationInterface* a_save, std::uint32_t a_version, std::uint32_t a_length);
+		void RevertSeatChair();
+		void SeatChairLoaded();
 		void RestoreWatchPoses();
 		bool IntendedSexOnly();                           // OStim's MCM setting: actors only take slots of their own sex
 		// the actor's sex as OStim fills slots (Trait/Condition.cpp ActorCondition::create): 'M', 'F', or 'B' (both: a

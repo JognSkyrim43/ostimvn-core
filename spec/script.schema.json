@@ -280,7 +280,8 @@
                 "radius": { "type": "number", "exclusiveMinimum": 0, "default": 1500 },
                 "scene": { "$ref": "#/$defs/seatScene" },
                 "undress": { "oneOf": [{ "type": "boolean" }, { "$ref": "#/$defs/clothesWhat" }] },
-                "required": { "type": "boolean", "default": false, "description": "true: no free seat ends the story; false: the player stands and watches" }
+                "required": { "type": "boolean", "default": false, "description": "true: no free seat ends the story; false: the player stands and watches" },
+                "summon": { "type": "boolean", "default": false, "description": "no free chair or bench near: conjure a chair between the player and the cast (removed when the seat ends)" }
               },
               "additionalProperties": false
             },

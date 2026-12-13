@@ -111,6 +111,7 @@ namespace OSV::Scene
 			g_seat.phase = SeatPhase::None;
 			++g_seat.seq;
 			Camera::SeatEnd(true);
+			ReleaseSeatChair();
 			if (required) {
 				logger::warn("seat: {}; the story needs the seat (setup.seat.required): the watch ends", a_why);
 				Notify("There's no free seat to watch from.");
@@ -180,9 +181,16 @@ namespace OSV::Scene
 		void Search(std::uint64_t a_seq, std::vector<std::string> a_types, std::size_t a_i, RE::FormID a_mainFurniture)
 		{
 			if (!Current(a_seq)) return;
-			if (a_i >= a_types.size()) return NoSeat("no free seat nearby", true);
 			const auto cast = Actors();
 			RE::TESObjectREFR* center = cast.empty() ? static_cast<RE::TESObjectREFR*>(RE::PlayerCharacter::GetSingleton()) : cast.front();
+			if (a_i >= a_types.size()) {
+				// setup.seat.summon: no free seat near, a chair is conjured for the player
+				if (g_seat.setup.value("summon", false)) {
+					if (const auto chair = SummonSeatChair(center)) return Claim(a_seq, chair, "chair");
+					logger::warn("seat: a chair could not be conjured");
+				}
+				return NoSeat("no free seat nearby", true);
+			}
 			const float radius = std::min(static_cast<float>(g_seat.setup.value("radius", static_cast<double>(kSeatRadius))),
 				static_cast<float>(GetSettings().watchDistance));
 			const auto type = a_types[a_i];
@@ -352,6 +360,7 @@ namespace OSV::Scene
 			const bool closing = g_seat.phase == SeatPhase::Closing;
 			g_seat.phase = SeatPhase::None;
 			++g_seat.seq;
+			ReleaseSeatChair();
 			if (closing) {
 				logger::info("seat: ended ({})", g_seat.closeWhy);
 				return true;
@@ -396,6 +405,7 @@ namespace OSV::Scene
 
 		bool SeatTeardown(const char* a_why)
 		{
+			ReleaseSeatChair();   // it waits until nobody sits on it
 			switch (g_seat.phase) {
 			case SeatPhase::None:
 			case SeatPhase::Closing:

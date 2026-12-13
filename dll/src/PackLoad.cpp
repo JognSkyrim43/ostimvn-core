@@ -237,13 +237,14 @@ namespace OSV::Scripts::detail
 				if (su.contains("duration") && !su["duration"].is_number()) return "setup.duration is not a number (minutes)";
 				if (su.contains("seat")) {
 					const auto& s = su["seat"];
-					if (!s.is_object()) return "setup.seat is not an object { who, furniture, scene, radius, required, undress }";
+					if (!s.is_object()) return "setup.seat is not an object { who, furniture, scene, radius, required, summon, undress }";
 					for (const auto k : { "who", "furniture", "ref" })
 						if (s.contains(k) && !s[k].is_string()) return std::string("setup.seat.") + k + " is not a string";
 					if (s.contains("furniture") && s["furniture"] != "chair" && s["furniture"] != "bench" && s["furniture"] != "none")
 						return "setup.seat.furniture is not chair, bench or none";
 					if (s.contains("radius") && !s["radius"].is_number()) return "setup.seat.radius is not a number";
 					if (s.contains("required") && !s["required"].is_boolean()) return "setup.seat.required is not true / false";
+					if (s.contains("summon") && !s["summon"].is_boolean()) return "setup.seat.summon is not true / false";
 					if (s.contains("scene") && !SeatSceneOk(s["scene"])) return "setup.seat.scene is not a scene id or { \"M\": id, \"F\": id }";
 				}
 				if (su.contains("furniture")) {
