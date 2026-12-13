@@ -107,6 +107,8 @@ namespace
 			case SKSE::MessagingInterface::kPostLoadGame:
 				if (a_msg->type == SKSE::MessagingInterface::kPostLoadGame && a_msg->data)
 					OSV::Summon::OnGameLoaded();
+				if (a_msg->type == SKSE::MessagingInterface::kPostLoadGame && a_msg->data)
+					OSV::Scene::SeatChairLoaded();
 				// The quest and its aliases can be present in the destination save without an SKSE co-save.
 				OSV::Bystanders::Release();
 				// OStim knows every scene now: swap in fallbacks for missing animation packs; the page reloads the scripts

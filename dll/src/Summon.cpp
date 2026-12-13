@@ -35,39 +35,6 @@ namespace OSV::Summon
 			}).detach();
 		}
 
-		// Project the desired XY onto a walkable triangle near the anchor's floor.
-		std::optional<RE::NiPoint3> OnNavmesh(RE::TESObjectCELL* a_cell, RE::NiPoint3 a_pos)
-		{
-			if (!a_cell) return std::nullopt;
-			const auto meshes = a_cell->GetRuntimeData().navMeshes;
-			if (!meshes) return std::nullopt;
-			std::optional<RE::NiPoint3> best;
-			float height = 64.0f;
-			using Flags = RE::BSNavmeshTriangle::TriangleFlag;
-			for (const auto& mesh : meshes->navMeshes) {
-				if (!mesh || mesh->IsDeleted()) continue;
-				for (const auto& tri : mesh->triangles) {
-					if (tri.triangleFlags.any(Flags::kDeleted, Flags::kWater) ||
-						std::ranges::any_of(tri.vertices, [&](auto v) { return v >= mesh->vertices.size(); })) continue;
-					const auto p = mesh->vertices[tri.vertices[0]].location;
-					const auto u = mesh->vertices[tri.vertices[1]].location - p;
-					const auto v = mesh->vertices[tri.vertices[2]].location - p;
-					const auto q = a_pos - p;
-					const auto det = u.x * v.y - u.y * v.x;
-					if (std::abs(det) < 0.001f) continue;
-					const auto s = (q.x * v.y - q.y * v.x) / det;
-					const auto t = (u.x * q.y - u.y * q.x) / det;
-					if (s < 0.0f || t < 0.0f || s + t > 1.0f) continue;
-					const auto z = p.z + s * u.z + t * v.z;
-					if (const auto dz = std::abs(z - a_pos.z); dz < height) {
-						best = RE::NiPoint3{ a_pos.x, a_pos.y, z + 4.0f };
-						height = dz;
-					}
-				}
-			}
-			return best;
-		}
-
 		RE::NiPoint3 Position(RE::Actor* a_anchor, std::size_t a_index)
 		{
 			const auto origin = a_anchor->GetPosition();
@@ -201,6 +168,39 @@ namespace OSV::Summon
 			}
 			a_work->done(std::move(a_work->refs), {});
 		}
+	}
+
+	// Project the desired XY onto a walkable triangle near the anchor's floor.
+	std::optional<RE::NiPoint3> OnNavmesh(RE::TESObjectCELL* a_cell, RE::NiPoint3 a_pos)
+	{
+		if (!a_cell) return std::nullopt;
+		const auto meshes = a_cell->GetRuntimeData().navMeshes;
+		if (!meshes) return std::nullopt;
+		std::optional<RE::NiPoint3> best;
+		float height = 64.0f;
+		using Flags = RE::BSNavmeshTriangle::TriangleFlag;
+		for (const auto& mesh : meshes->navMeshes) {
+			if (!mesh || mesh->IsDeleted()) continue;
+			for (const auto& tri : mesh->triangles) {
+				if (tri.triangleFlags.any(Flags::kDeleted, Flags::kWater) ||
+					std::ranges::any_of(tri.vertices, [&](auto v) { return v >= mesh->vertices.size(); })) continue;
+				const auto p = mesh->vertices[tri.vertices[0]].location;
+				const auto u = mesh->vertices[tri.vertices[1]].location - p;
+				const auto v = mesh->vertices[tri.vertices[2]].location - p;
+				const auto q = a_pos - p;
+				const auto det = u.x * v.y - u.y * v.x;
+				if (std::abs(det) < 0.001f) continue;
+				const auto s = (q.x * v.y - q.y * v.x) / det;
+				const auto t = (u.x * q.y - u.y * q.x) / det;
+				if (s < 0.0f || t < 0.0f || s + t > 1.0f) continue;
+				const auto z = p.z + s * u.z + t * v.z;
+				if (const auto dz = std::abs(z - a_pos.z); dz < height) {
+					best = RE::NiPoint3{ a_pos.x, a_pos.y, z + 4.0f };
+					height = dz;
+				}
+			}
+		}
+		return best;
 	}
 
 	void Spawn(const json& a_value, const std::string& a_pack, const std::string& a_start, Done a_done)

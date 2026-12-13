@@ -260,6 +260,11 @@ namespace OSV::Scene
 		json SeatJson();                                 // state.seat for the page
 		// shared with SceneSwap.cpp: a seat scene (an id or {M, F}) for a sex; undress / dress an actor (OActor)
 		std::string PickSeatScene(const json& a_scene, char a_sex);
+		// a conjured chair (SeatChair.cpp, setup.seat.summon): placed between the player and the cast; released once
+		// nobody sits on it any more (the seat, then a swap's leaver)
+		RE::TESObjectREFR* SummonSeatChair(RE::TESObjectREFR* a_center);
+		bool IsSeatChairConjured(RE::TESObjectREFR* a_ref);
+		void ReleaseSeatChair();
 		bool SeatClothes(RE::Actor* a_actor, const json& a_value, bool a_dress);
 
 		// ---- swap places at the end of a seated watch (SceneSwap.cpp; docs/api.md section 12, "Swap places")

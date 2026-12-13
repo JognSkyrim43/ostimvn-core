@@ -39,12 +39,14 @@
 #include "Settings.h"
 #include "View.h"
 #include "Scene.h"
+#include "Pov.h"
 #include "ReviewNotes.h"
 #include "Scripts.h"
 #include "Quests.h"
 #include "Web.h"
 #include "Test.h"
 #include "Dispatcher.h"
+#include "Pov.h"
 
 namespace OSV::Dispatcher
 {
@@ -102,6 +104,10 @@ namespace OSV::Dispatcher
 			} else if (op == "focus") {
 				ok = Scene::Focus(args.value("to", std::string()), args.value("by", std::string("beat")), err);
 				data = { { "focus", args.value("to", std::string()) } };
+			} else if (op == "view") {
+				// the camera selector: "cinematic" or an actor's form id (Pov.cpp)
+				ok = Pov::Set(args.value("to", std::string()), Scene::Actors(), err);
+				data = { { "view", Pov::Current() } };
 			} else if (op == "join") {
 				Scene::Join(Scripts::CanonicalId(args.value("script", std::string())), args.value("beat", std::string()), [id](std::string a_err) {
 					const bool ok = a_err.empty();

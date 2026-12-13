@@ -139,7 +139,14 @@
     return {
       call(op, a) {
         switch (op) {
-          case "ready": case "state": return Promise.resolve(JSON.parse(JSON.stringify(st)));
+          case "ready": case "state":
+            // the camera selector (Pov.cpp): the cinematic view and each actor's eyes, in a player scene
+            if (!st.watch) { st.views = [{ id: "cinematic", name: "Cinematic" }].concat((st.actors || []).map((x) => ({ id: String(x.formId), name: x.name, player: !!x.player }))); st.view = st.view || "cinematic"; }
+            return Promise.resolve(JSON.parse(JSON.stringify(st)));
+          case "view":
+            if (st.watch || !(st.views || []).some((v) => v.id === a.to)) return Promise.reject(new Error("that actor isn't in the scene"));
+            st.view = a.to; console.log("mock view", a.to);
+            return Promise.resolve({ view: a.to });
           case "scripts": return Promise.resolve(window.OSV_SCRIPTS || {});
           case "play": st.script = a.script || ""; st.offers = []; setTimeout(() => push("state"), 50); return Promise.resolve({});
           case "chain": {   // the DLL's chain step, roughly: the next story (its id as is) plays in the same scene
