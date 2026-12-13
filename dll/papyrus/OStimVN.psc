@@ -160,19 +160,10 @@ int Function StartWatchNearby(string scriptId, float radius = 2000.0) global
 	return StartWatch(scriptId, actors)
 EndFunction
 
-; Internal entry point for the quest engine.
+; Direct starts. Quest starts come from the DLL (QuestStarts.cpp Play): it calls StartAtDestination, or a story's
+; destination controller (osv.destination.<story>) by its own script, not by a cast here: the VM finds a bound script
+; only by its exact name, so `Game.GetForm(id) as OStimVN_Destination` is None on a ref whose script is a subclass.
 int Function StartQuestScript(string scriptId, Actor[] actors, string questRun) global
-	if questRun != ""
-		int refId = GetFlag("osv.destination." + scriptId)
-		if refId
-			OStimVN_Destination controller = Game.GetForm(refId) as OStimVN_Destination
-			if !controller || IsWatchScript(scriptId)
-				Log("Missing or invalid destination for " + scriptId)
-				return -1
-			endif
-			return controller.TravelAndStart(scriptId, actors, questRun)
-		endif
-	endif
 	return StartAtDestination(scriptId, actors, questRun)
 EndFunction
 
