@@ -36,6 +36,10 @@ int main()
 	if (DestinationThreadState(0, false, true, kThreadStartWait) != T::kEnded) return 19;   // OStim dropped the start
 	if (DestinationThreadState(-1, false, true, seconds(1)) != T::kEnded) return 20;
 	if (DestinationThreadState(4, false, true, seconds(1)) != T::kEnded) return 21;   // an NPC thread that ended
+	// P bug 1: a beat's migration stops thread 0 and builds it again ~0.5 s later; the story still plays in between
+	if (DestinationThreadState(0, false, false, seconds(0), true, std::chrono::milliseconds(400)) != T::kRunning) return 25;
+	if (DestinationThreadState(0, false, false, seconds(0), true, kThreadRebuildWait) != T::kEnded) return 26;   // never came back
+	if (DestinationThreadState(-1, false, false, seconds(0), true, seconds(0)) != T::kEnded) return 27;
 
 	// R2 bug B: a booked story whose chair or bed is at its destination was refused where the booking fired (no-Chair).
 	// It checks all but furniture before the travel; stories without a destination and watch stories check it all.

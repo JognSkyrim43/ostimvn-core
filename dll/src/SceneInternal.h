@@ -111,6 +111,10 @@ namespace OSV::Scene
 		inline std::mutex            g_requestLock;
 		inline PendingRequest        g_request;             // guarded by g_requestLock
 		PendingRequest PendingCopy();
+		// OStimVN.ThreadState (VM threads) while a beat migrates the story's thread (Positions): the thread being rebuilt
+		// (-1 none) and since when, in steady-clock ms. Set before MigrateThread, cleared when its callback runs here.
+		inline std::atomic<std::int32_t> g_rebuildThread{ -1 };
+		inline std::atomic<long long>    g_rebuildSinceMs{ 0 };
 		inline std::vector<WatchActorPose> g_watchPoses;
 		inline std::vector<WatchActorPose> g_loadedWatchPoses;
 		struct JoinState { bool on = false; std::string run; std::uint64_t epoch = 0; };

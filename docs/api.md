@@ -954,4 +954,6 @@ To know when the story is over (and the cast goes home), poll `int OStimVN.Threa
 `OThread.IsRunning`: 1 the thread runs, 0 it is still starting, -1 it ended or never started. OStim gives the player's
 thread ID 0 at once and registers the thread only after the cast leaves dialogue and its fade (a booking from a
 conversation: about two seconds), so `OThread.IsRunning(0)` is false at first. A start that OStim never takes counts
-as ended after 30 s. Log who ends a visit and why with `OStimVN.Log`.
+as ended after 30 s. While a beat moves the cast to other slots, OStim stops the thread and builds it again; that
+gap reads 1 (the story still plays). Leave only when two polls about a second apart both read -1. Log who ends a visit
+and why with `OStimVN.Log`.

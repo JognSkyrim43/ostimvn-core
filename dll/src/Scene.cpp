@@ -863,6 +863,7 @@ namespace OSV::Scene
 		const auto speed = g_thread->GetCurrentSpeed(old);
 		using Completion = std::function<void(std::int32_t)>;
 		auto* ctx = new Completion([=](std::int32_t next) {
+			g_rebuildThread = -1;
 			if (!g_swapping || a_epoch != Epoch()) return;
 			g_swapping = false;
 			if (next < 0) return refuse("OStim migration failed");
@@ -893,6 +894,8 @@ namespace OSV::Scene
 			a_done(true);
 		});
 		g_swapping = true;
+		g_rebuildSinceMs = NowMs();
+		g_rebuildThread = static_cast<std::int32_t>(old);   // OStimVN.ThreadState: the story still plays while OStim rebuilds it
 		// OStim calls back even on synchronous refusal, possibly under its thread lock.
 		g_thread->MigrateThread(old, ids.data(), count, [](std::int32_t next, void* context) {
 			const std::unique_ptr<Completion> finish(static_cast<Completion*>(context));
@@ -1134,6 +1137,7 @@ namespace OSV::Scene
 		g_climaxThread = Climax::ThreadBoundary();
 		Bystanders::Release();
 		ForgetHeadGear();
+		g_rebuildThread = -1;
 		g_storyLifetime = {};
 		g_playingRun.clear();
 		g_playingCast.clear();
