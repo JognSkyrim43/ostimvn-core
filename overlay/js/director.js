@@ -285,7 +285,10 @@
       });
       return;
     }
-    const target = (!backwards || b.scenePropMissing) && sceneOverride !== undefined ? sceneOverride : b.scene || sceneOverride || "";
+    let target = (!backwards || b.scenePropMissing) && sceneOverride !== undefined ? sceneOverride : b.scene || sceneOverride || "";
+    // Back puts no clothes back on, so it doesn't replay an undressing clip: it returns to where that clip led (the
+    // scene on screen when the beat was left), or stays put when the beat was left during the clip
+    if (backwards && sceneOverride !== undefined && clothesAfterClip(target)) target = clothesAfterClip(sceneOverride) ? "" : sceneOverride || "";
     moveForBeat(id, backwards, target);
   }
 

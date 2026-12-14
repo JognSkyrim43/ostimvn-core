@@ -869,6 +869,23 @@ const STORY = {
     D.forward(); await settle(); T.st.transition = true; T.push(); await settle();
     ok(T.ops("frame").map((c) => c.args.why).join() === "transition", "frame: an undressing clip is a transition, not a choice or effect page", JSON.stringify(T.ops("frame")));
   }
+  {
+    // Back to an undressing beat: the actors stay as undressed as they are, so its clip doesn't play again
+    const T = sandbox(), D = T.D, settle = () => new Promise(setImmediate);
+    T.ctx.OSV_SCRIPTS = { bk: { title: "B", start: "a", beats: {
+      a: { scene: "OARE_StandingUndressingFemaleTop", say: [{ text: "Unfasten." }], next: "b" },
+      b: { scene: "S2", undress: "all", say: [{ text: "Answer." }], end: true },
+    } } };
+    T.st.sceneId = "OARE_StandingUndressingFemaleTop"; T.st.transition = true;
+    D.begin(JSON.parse(JSON.stringify(T.st)), { name: "bk" });
+    await settle(); T.push();
+    T.st.sceneId = "Idle"; T.st.transition = false; T.push(); await settle();
+    D.forward(); await settle(); T.push(); await settle(); T.clear();
+    D.back(); await settle(); T.push(); await settle();
+    const moves = T.calls.filter((c) => c.op === "jump" || c.op === "navigate").map((c) => c.args.sceneId);
+    ok(T.lines() === "Unfasten." && moves.join() === "Idle" && !T.ops("clothes").length,
+      "back: an undressing beat returns to where its clip led, without replaying it", JSON.stringify(T.calls));
+  }
   console.log(`${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 })().catch((e) => { console.log("FAIL " + (e && e.stack)); process.exit(1); });
