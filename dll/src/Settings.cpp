@@ -165,6 +165,8 @@ namespace OSV
 			if (key == "camerareframe" || key == "bcamerareframe") return set(s.cameraReframe, ParseBool(a_val, s.cameraReframe));
 			if (key == "camerareframedelayms") return set(s.cameraReframeMs, std::clamp(ParseUInt(a_val, s.cameraReframeMs), 0u, 5000u));
 			if (key == "scenewarmth" || key == "bscenewarmth") return set(s.sceneWarmth, ParseBool(a_val, s.sceneWarmth));
+			if (key == "povfocus" || key == "bpovfocus") return set(s.povFocus, ParseBool(a_val, s.povFocus));
+			if (key == "povfocussettlems") return set(s.povFocusSettleMs, std::clamp(ParseUInt(a_val, s.povFocusSettleMs), 50u, 3000u));
 			if (key == "hideheadfirstperson" || key == "bhideheadfirstperson") return set(s.hideHeadFirstPerson, ParseBool(a_val, s.hideHeadFirstPerson));
 			if (key == "questgivermarkers" || key == "bquestgivermarkers") return set(s.questGiverMarkers, ParseBool(a_val, s.questGiverMarkers));
 			if (key == "questgivermarkermodel") return set(s.questGiverMarkerModel, a_val);
