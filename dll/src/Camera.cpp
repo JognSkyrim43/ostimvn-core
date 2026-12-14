@@ -14,6 +14,7 @@
 
 #include "Settings.h"
 #include "Camera.h"
+#include "Framing.h"
 #include "Pov.h"
 #include "CameraZoom.h"
 #include "Scene.h"
@@ -1012,6 +1013,7 @@ namespace OSV::Camera
 	void Init()
 	{
 		Pov::Init();
+		Framing::Init();
 		static Sink sink;
 		if (const auto src = SKSE::GetModCallbackEventSource()) {
 			src->AddEventSink(&sink);
@@ -1021,6 +1023,7 @@ namespace OSV::Camera
 
 	void Tick(std::uint32_t a_thread)
 	{
+		Framing::Tick();
 		if (!g_running.exchange(true) || g_thread.load() != a_thread) {
 			g_thread = a_thread;
 			g_last = g_kept = {};
@@ -1106,6 +1109,8 @@ namespace OSV::Camera
 
 	void SceneEnd()
 	{
+		Framing::SceneEnd();
+		EndPlacement::Cancel();
 		Pov::SceneEnd();
 		g_pose = 0;
 		++g_reframeSeq;

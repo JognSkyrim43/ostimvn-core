@@ -513,6 +513,9 @@ namespace OSV::Pov
 		}
 	}
 
+	void PauseCinematic(std::function<void()> a_then) { CocPause(std::move(a_then)); }
+	void ResumeCinematic(const std::vector<RE::Actor*>& a_actors, const std::string& a_sceneId) { CocResume(a_actors, a_sceneId); }
+
 	void SceneEnd()
 	{
 		g_wantPlayerHide = false;
