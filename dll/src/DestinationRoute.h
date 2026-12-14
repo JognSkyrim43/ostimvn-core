@@ -52,11 +52,18 @@ namespace OSV
 
 	// a_running: OStim has the thread. a_requestWaits: OStim VN's start request waits for OStim's thread (read BEFORE
 	// a_running: the bind clears it once OStim has the thread). a_waited: since that request was made.
+	// a_rebuilding: OStim VN migrates or rebuilds this very thread for the story (a beat's positions: OStim stops the old
+	// thread and builds the new one after its migration delay; IsThreadValid is false in between), for a_rebuildFor.
+	// The story still plays (P bug 1: Quiet Hour read the gap as "over" and ended 03b, 07 and 15 early). A rebuild that
+	// never calls back stops counting after kThreadRebuildWait.
+	inline constexpr std::chrono::seconds kThreadRebuildWait{ 10 };
 	inline DestinationThread DestinationThreadState(std::int32_t a_thread, bool a_running, bool a_requestWaits,
-		std::chrono::steady_clock::duration a_waited)
+		std::chrono::steady_clock::duration a_waited, bool a_rebuilding = false,
+		std::chrono::steady_clock::duration a_rebuildFor = {})
 	{
 		if (a_thread < 0) return DestinationThread::kEnded;
 		if (a_running) return DestinationThread::kRunning;
+		if (a_rebuilding && a_rebuildFor < kThreadRebuildWait) return DestinationThread::kRunning;
 		// only a player thread is registered late (OStim's player thread id is 0); an NPC thread runs when its id is given
 		if (a_thread == 0 && a_requestWaits && a_waited < kThreadStartWait) return DestinationThread::kStarting;
 		return DestinationThread::kEnded;

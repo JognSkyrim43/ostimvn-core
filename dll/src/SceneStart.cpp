@@ -155,7 +155,14 @@ namespace OSV::Scene
 			}
 		}
 		const bool running = a_thread >= 0 && g_thread && g_thread->IsThreadValid(static_cast<std::uint32_t>(a_thread));
-		return static_cast<int>(DestinationThreadState(a_thread, running, waits, waited));
+		const bool rebuilding = !running && a_thread >= 0 && g_rebuildThread.load() == a_thread;
+		const auto rebuildFor = rebuilding ? std::chrono::steady_clock::now().time_since_epoch() - std::chrono::milliseconds(g_rebuildSinceMs.load())
+										   : std::chrono::steady_clock::duration{};
+		const auto state = DestinationThreadState(a_thread, running, waits, waited, rebuilding, rebuildFor);
+		if (rebuilding)
+			logger::info("ThreadState({}): the story's thread is being migrated for a beat ({} ms): {}", a_thread,
+				std::chrono::duration_cast<std::chrono::milliseconds>(rebuildFor).count(), state == DestinationThread::kEnded ? "gave up, over" : "still plays");
+		return static_cast<int>(state);
 	}
 
 	// the page's Play button: a story id; the version that fits this thread's actors (in OStim's slot order) plays
