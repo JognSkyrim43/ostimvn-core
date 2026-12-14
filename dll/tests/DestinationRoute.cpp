@@ -25,5 +25,16 @@ int main()
 	if (!b.Failed("s", 0x0A000801)) return 14;
 	b.Clear();
 	if (!b.ShouldTry("s", 0x0A000801)) return 15;
+
+	// R recheck F4: a booked visit's player thread is id 0 before OStim registers it (dialogue close + fade, ~2 s);
+	// the visit must not read that as "ended". It does end when the thread ends, the start is dropped or waits too long.
+	using std::chrono::seconds;
+	using T = DestinationThread;
+	if (DestinationThreadState(0, false, true, seconds(2)) != T::kStarting) return 16;
+	if (DestinationThreadState(0, true, false, seconds(2)) != T::kRunning) return 17;
+	if (DestinationThreadState(0, false, false, seconds(2)) != T::kEnded) return 18;   // ran and ended, or never bound
+	if (DestinationThreadState(0, false, true, kThreadStartWait) != T::kEnded) return 19;   // OStim dropped the start
+	if (DestinationThreadState(-1, false, true, seconds(1)) != T::kEnded) return 20;
+	if (DestinationThreadState(4, false, true, seconds(1)) != T::kEnded) return 21;   // an NPC thread that ended
 	return 0;
 }

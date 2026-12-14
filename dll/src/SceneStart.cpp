@@ -2,6 +2,8 @@
 // button, and a story's `then` (Chain: the same thread moves on to the next story).
 #include "SceneInternal.h"
 
+#include "DestinationRoute.h"
+
 namespace OSV::Scene
 {
 	namespace
@@ -86,6 +88,7 @@ namespace OSV::Scene
 		req.run = a_questRun.empty() ? Scripts::NewRunId() : a_questRun;
 		req.questRun = a_questRun;
 		req.generation = LoadGeneration();
+		req.since = std::chrono::steady_clock::now();
 		// the cast as StartScript bound it (OrderActors), checked against the actors OStim really starts (Decide)
 		if (const auto last = Scripts::LastPick(script)) {
 			req.roles = FormIds(last->roles);
@@ -119,6 +122,23 @@ namespace OSV::Scene
 		std::scoped_lock l(g_requestLock);
 		if (a_run.empty() || a_run != g_request.run) return;
 		g_request = {};
+	}
+
+	// a Papyrus native (VM thread). The request is read before OStim's thread: binding takes the request and then OStim
+	// has the thread, so no moment reads as neither.
+	int ThreadState(std::int32_t a_thread)
+	{
+		bool waits = false;
+		auto waited = std::chrono::steady_clock::duration::max();
+		{
+			std::scoped_lock l(g_requestLock);
+			if (!g_request.run.empty() && g_request.generation == LoadGeneration() && g_request.since != std::chrono::steady_clock::time_point{}) {
+				waits = true;
+				waited = std::chrono::steady_clock::now() - g_request.since;
+			}
+		}
+		const bool running = a_thread >= 0 && g_thread && g_thread->IsThreadValid(static_cast<std::uint32_t>(a_thread));
+		return static_cast<int>(DestinationThreadState(a_thread, running, waits, waited));
 	}
 
 	// the page's Play button: a story id; the version that fits this thread's actors (in OStim's slot order) plays

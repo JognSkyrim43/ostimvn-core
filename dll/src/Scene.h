@@ -65,6 +65,8 @@ namespace OSV
 		void StartRefused(const std::string& a_script, const std::string& a_questRun, const std::string& a_why);
 		std::string SetPendingScript(const std::string& a_script, const std::string& a_questRun);
 		void ClearPendingScript(const std::string& a_run);
+		// OStimVN.ThreadState: 1 OStim runs the thread, 0 OStim VN's start of it still waits for OStim, -1 ended (DestinationRoute.h)
+		int ThreadState(std::int32_t a_thread);
 		bool Play(const std::string& a_script, std::string& a_err);      // the running thread plays it (the page's Play button)
 		// a story reached an end beat with `then` (docs/api.md section 5, "Then"): the same thread moves to that furniture
 		// (OStim's ChangeFurniture, via Papyrus OStimVN.ChainMove) and plays the next story, else its fallback, else stops
