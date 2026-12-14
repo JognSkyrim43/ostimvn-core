@@ -1493,6 +1493,20 @@ namespace OSV::Quests
 		Scripts::SendRunEnd(script, run, -1.0f);
 	}
 
+	void RefusedAtDestination(const std::string& a_run, const std::string& a_script, const std::string& a_why, const std::string& a_notice)
+	{
+		const auto dest = Scripts::GetFlag("osv.destination." + a_script);
+		if (dest && !Scripts::IsWatch(a_script)) {
+			// once per story and flag value: the booking keeps firing, and every try would send the player there and back
+			if (g_destinationBackoff.Failed(a_script, dest)) {
+				logger::warn("quests: story {} refused at its destination {:08X}: {}. Not tried again until osv.destination.{} "
+					"changes or a save loads", a_script, FormIdOfFlag(dest), a_why, a_script);
+				if (!a_notice.empty()) Notify(a_notice);
+			}
+		}
+		FailRun(a_run);
+	}
+
 	void AbortBoundRun(std::uint64_t a_epoch)
 	{
 		if (!g_pending || !a_epoch || g_pending->launch.sceneEpoch != a_epoch) return;

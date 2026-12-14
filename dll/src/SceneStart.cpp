@@ -62,6 +62,17 @@ namespace OSV::Scene
 		return why;
 	}
 
+	namespace
+	{
+		std::string RefusalNoticeFor(const std::string& a_why)
+		{
+			const auto game = RE::GetINISetting("sLanguage:General");
+			const auto name = game && game->GetType() == RE::Setting::Type::kString ? game->GetString() : nullptr;
+			const auto& text = OverlayLanguage::RefusalStrings(PageSettings().value("lang", "auto"), FoldId(name ? name : ""));
+			return OverlayLanguage::RefusalNotice(text, a_why);
+		}
+	}
+
 	void StartRefused(const std::string& a_script, const std::string& a_questRun, const std::string& a_why)
 	{
 		logger::warn("start guard: '{}' refused after {} s: {}", a_script, StartGuard::kWaitMs / 1000, a_why);
@@ -69,12 +80,18 @@ namespace OSV::Scene
 		if (!a_questRun.empty()) SKSE::GetTaskInterface()->AddTask([a_questRun] { Quests::FailRun(a_questRun); });
 		if (const auto vm = RE::BSScript::Internal::VirtualMachine::GetSingleton()) {
 			RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> none;
-			const auto game = RE::GetINISetting("sLanguage:General");
-			const auto name = game && game->GetType() == RE::Setting::Type::kString ? game->GetString() : nullptr;
-			const auto& text = OverlayLanguage::RefusalStrings(PageSettings().value("lang", "auto"), FoldId(name ? name : ""));
-			const auto args = RE::MakeFunctionArguments(RE::BSFixedString(OverlayLanguage::RefusalNotice(text, a_why)));
+			const auto args = RE::MakeFunctionArguments(RE::BSFixedString(RefusalNoticeFor(a_why)));
 			vm->DispatchStaticCall("Debug", "Notification", args, none);
 		}
+	}
+
+	void DestinationRefused(const std::string& a_script, const std::string& a_questRun, const std::string& a_why)
+	{
+		if (a_questRun.empty()) return;
+		// a Papyrus native (VM thread): Quests' start state and the backoff are the game thread's
+		SKSE::GetTaskInterface()->AddTask([a_script, a_questRun, a_why, notice = RefusalNoticeFor(a_why)] {
+			Quests::RefusedAtDestination(a_questRun, a_script, a_why, notice);
+		});
 	}
 
 	// a Papyrus native (OStimVN.Start), on a VM thread: builds the request, swaps it in under g_requestLock, and queues

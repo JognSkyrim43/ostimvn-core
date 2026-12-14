@@ -172,11 +172,13 @@ EndFunction
 ; -1 it ended or never started. Poll this, not OThread.IsRunning, to know when a visit's story is over.
 int Function ThreadState(int threadId) global native
 
-; Complete a pending start without dispatching its travel hook again.
+; Complete a pending start without dispatching its travel hook again. A story routed to a destination had all but its
+; furniture checked before the travel; the full check (furniture near the cast) runs here, after it.
 int Function StartAtDestination(string scriptId, Actor[] actors, string questRun) global
 	string why = CheckScript(scriptId, actors)
 	if why != ""
 		Log("OStimVN.StartScript(" + scriptId + "): can't play: " + why)
+		DestinationRefused(scriptId, questRun, why)   ; a destination's run: logged and notified once, then backs off
 		return -1
 	endif
 	string version = FurnishedVersion(scriptId, actors)   ; the version that plays, its required furniture near
@@ -513,6 +515,7 @@ string Function SetPendingScript(string scriptId, string questRun) global native
 string Function StartBlocker(string scriptId) global native
 ; the start gave up waiting: logs, fails the quest run and shows a message
 Function StartRefused(string scriptId, string questRun, string why) global native
+Function DestinationRefused(string scriptId, string questRun, string why) global native
 Function ClearPendingScript(string runId) global native
 string Function CheckScriptGame(string scriptId, Actor[] actors) global native
 Actor[] Function OrderActors(string scriptId, Actor[] actors, bool includePlayer) global native
