@@ -65,7 +65,6 @@ namespace OSV::Framing
 			bool        on = false;
 			bool        enteredFree = false;
 			bool        pushedContext = false;
-			bool        coc = false;   // Cinematic OStim Camera was paused for it
 			std::string beat;
 		};
 		Held                          g_held;
@@ -199,7 +198,7 @@ namespace OSV::Framing
 			free->rotation.y = std::atan2(look.x, look.y);
 		}
 
-		void Shoot(std::uint64_t a_seq, bool a_coc)
+		void Shoot(std::uint64_t a_seq)
 		{
 			if (a_seq != g_seq) return;
 			const auto cam = RE::PlayerCamera::GetSingleton();
@@ -280,13 +279,11 @@ namespace OSV::Framing
 				cam->ToggleFreeCameraMode(false);
 				if (!cam->IsInFreeCameraMode()) {
 					logger::warn("camera: framing: the free camera could not be entered; the view is left as it is");
-					if (a_coc) Pov::ResumeCinematic(actors, Scene::CurrentSceneId());
 					return;
 				}
 				entered = true;
 			}
 			g_held.on = true;
-			g_held.coc = a_coc;
 			g_held.enteredFree = entered;
 			if (entered) {
 				if (const auto map = RE::ControlMap::GetSingleton()) {
@@ -295,8 +292,7 @@ namespace OSV::Framing
 				}
 			}
 			Place(cam, use.at, look);
-			// again a few frames later: a camera state that was just entered sets itself up on its first update, and a
-			// paused Cinematic OStim Camera leaves its own free camera on its next frame (its natives only record a request)
+			// again a few frames later: a camera state that was just entered sets itself up on its first update
 			for (const int ms : { 50, 250, 600 }) {
 				After(ms, [seq = a_seq, at = use.at, look]() {
 					if (seq != g_seq || !g_held.on) return;
@@ -347,14 +343,23 @@ namespace OSV::Framing
 				logger::info("camera: framing: {}: {} in the player's own first-person view; left alone ({})", where, FrameCheck::Name(verdict), detail);
 				return;
 			}
+			// a transition moves heads about by itself: taking the camera then reads as a lost camera
+			if (a_why == "transition") {
+				logger::info("camera: framing: {}: {} ({}; {}); a transition: the camera is left alone", where, FrameCheck::Name(verdict), StateName(cam), detail);
+				return;
+			}
 			g_actedThisPage = true;
 			CocFilming([a_seq, where, verdict, detail](bool a_coc) {
 				if (a_seq != g_seq) return;
 				const auto c = RE::PlayerCamera::GetSingleton();
-				logger::info("camera: framing: {}: {} ({}{}; {}); the story shot for this page", where, FrameCheck::Name(verdict), StateName(c),
-					a_coc ? ", Cinematic OStim Camera filming: paused for the page" : "", detail);
-				if (!a_coc) return Shoot(a_seq, false);
-				Pov::PauseCinematic([a_seq]() { Shoot(a_seq, true); });
+				if (a_coc) {   // its camera is never taken from it: a new shot when this build can be asked for one
+					const bool asked = Camera::CutNow("framing");
+					logger::info("camera: framing: {}: {} ({}; {}); Cinematic OStim Camera is filming: {}", where, FrameCheck::Name(verdict),
+						StateName(c), detail, asked ? "asked it for a new shot" : "left alone (no CutNow in this build)");
+					return;
+				}
+				logger::info("camera: framing: {}: {} ({}; {}); the story shot for this page", where, FrameCheck::Name(verdict), StateName(c), detail);
+				Shoot(a_seq);
 			});
 		}
 
@@ -397,8 +402,7 @@ namespace OSV::Framing
 		if (!g_held.on) return;
 		const auto held = std::exchange(g_held, {});
 		LeaveFree(held);
-		if (held.coc) Pov::ResumeCinematic(Scene::Actors(), Scene::CurrentSceneId());
-		logger::info("camera: framing: the story shot ends ({}){}", a_why, held.coc ? "; Cinematic OStim Camera films again" : "");
+		logger::info("camera: framing: the story shot ends ({})", a_why);
 	}
 
 	void Tick()
@@ -420,7 +424,7 @@ namespace OSV::Framing
 		g_lastPage.clear();
 		if (g_held.on) {
 			const auto held = std::exchange(g_held, {});
-			LeaveFree(held);   // COC's hold is Pov's: Pov::SceneEnd lets it go
+			LeaveFree(held);
 			logger::info("camera: framing: the story shot ends (the scene ended)");
 		}
 	}

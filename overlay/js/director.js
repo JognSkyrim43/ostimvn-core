@@ -285,7 +285,10 @@
       });
       return;
     }
-    const target = (!backwards || b.scenePropMissing) && sceneOverride !== undefined ? sceneOverride : b.scene || sceneOverride || "";
+    let target = (!backwards || b.scenePropMissing) && sceneOverride !== undefined ? sceneOverride : b.scene || sceneOverride || "";
+    // Back puts no clothes back on, so it doesn't replay an undressing clip: it returns to where that clip led (the
+    // scene on screen when the beat was left), or stays put when the beat was left during the clip
+    if (backwards && sceneOverride !== undefined && clothesAfterClip(target)) target = clothesAfterClip(sceneOverride) ? "" : sceneOverride || "";
     moveForBeat(id, backwards, target);
   }
 
@@ -324,8 +327,11 @@
       if (!backwards) { actorOps(b); remember(b); startSequence(id, b); seatBeat(id, b); }
       if (b.speed != null && D.st && (D.st.speed | 0) !== b.speed) Bridge.call("speed", { value: b.speed }).catch(() => {});
       // a page the view must show the actors on (a choice prompt, the end panel, an effect, a transition clip): the DLL
-      // checks the camera a moment later (Framing.cpp). Every page says so, so the last page's shot ends here
-      const why = visibleChoices.length ? "choice" : b.end ? "end" : b.sets && Object.keys(b.sets).length ? "effect" : clip && clip.id === id ? "transition" : "";
+      // checks the camera a moment later (Framing.cpp). Every page says so, so the last page's shot ends here.
+      // "transition" is only logged: any clip still playing, unless it is a choice or end page; an undressing clip always
+      const playing = !!clip && clip.id === id;
+      const why = playing && clothesAfterClip(clip.scene) ? "transition" : visibleChoices.length ? "choice" : b.end ? "end"
+        : playing ? "transition" : b.sets && Object.keys(b.sets).length ? "effect" : "";
       if (!isWatch()) Bridge.call("frame", { beat: id, why, visit: D.visited, sceneEpoch }).catch(() => {});
       if (window.Panel && Panel.st) Panel.render(Panel.st);
     });

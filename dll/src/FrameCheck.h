@@ -6,8 +6,10 @@
 // of the camera and on the screen with a margin (not on the very edge). A verdict is drawn from what each actor shows:
 //  - the camera is inside an actor (a bone nearer than kInside), except the player's own head in a first-person view,
 //    or inside / behind a wall (a line from the actors to the camera is blocked: from inside a wall a ray sees nothing)
-//  - every partner's head must be in frame with a clear line (the face is what the page's text talks to)
+//  - every partner's head must be in frame (the face is what the page's text talks to)
 //  - the player (third person or a free camera) must show the head or the chest
+// "In frame but hidden" (no clear line) is no fault: arms and clothes cross a face in ordinary animations. It only goes
+// to the log.
 // Placement: candidate spots around the player, nearest first, filtered by the game side (ground, walls, actors).
 
 #include <algorithm>
@@ -47,7 +49,7 @@ namespace OSV::FrameCheck
 		float nearestBone = 1e9f;   // the camera's distance to the nearest of the actor's bones
 	};
 
-	enum class Verdict { Good, InsideActor, Walled, PartnerHidden, PlayerHidden, NoActors };
+	enum class Verdict { Good, InsideActor, Walled, PartnerOut, PlayerOut, NoActors };
 
 	inline const char* Name(Verdict a_v)
 	{
@@ -55,8 +57,8 @@ namespace OSV::FrameCheck
 		case Verdict::Good: return "good";
 		case Verdict::InsideActor: return "the camera is inside an actor";
 		case Verdict::Walled: return "the camera is inside or behind a wall";
-		case Verdict::PartnerHidden: return "a partner's face is out of frame or hidden";
-		case Verdict::PlayerHidden: return "the player is out of frame or hidden";
+		case Verdict::PartnerOut: return "a partner's face is out of frame";
+		case Verdict::PlayerOut: return "the player is out of frame";
 		default: return "no actors";
 		}
 	}
@@ -70,10 +72,10 @@ namespace OSV::FrameCheck
 		for (const auto& a : a_actors)
 			if (a.nearestBone < kInside && !(a.player && a_firstPerson)) return Verdict::InsideActor;
 		for (const auto& a : a_actors)
-			if (!a.player && !(a.headInView && a.headClear)) return Verdict::PartnerHidden;
+			if (!a.player && !a.headInView) return Verdict::PartnerOut;
 		if (!a_firstPerson)
 			for (const auto& a : a_actors)
-				if (a.player && !((a.headInView && a.headClear) || (a.chestInView && a.chestClear))) return Verdict::PlayerHidden;
+				if (a.player && !(a.headInView || a.chestInView)) return Verdict::PlayerOut;
 		return Verdict::Good;
 	}
 

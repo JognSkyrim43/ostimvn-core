@@ -32,8 +32,9 @@
 //   event {script, kind, beat, choice, completed, sceneEpoch} -> story lifetime and quest ModEvents (kind start / beat /
 //                                choice / back / end / endbeat: a watch story is on an end beat, so its thread ending counts as completed)
 //   frame {beat, why, visit, sceneEpoch} -> a choice prompt, the end panel, an effect beat or a transition clip is on the
-//                                page: the view is checked a moment later and our story shot replaces one that shows
-//                                none of the actors, for this page (Framing.cpp)
+//                                page: the view is checked a moment later; for one that shows none of the actors, Cinematic
+//                                OStim Camera is asked for a new shot, or without it our story shot replaces it for this
+//                                page; a transition is only logged (Framing.cpp)
 //   log {level, msg}          -> one line in OStimVN.log
 //   menu {token, story}       -> the story menu of a quest start (QuestStarts.cpp): the story the player picked, "" = closed
 //   settings {set?}           -> the overlay's own settings (Settings.cpp PageSettings); with `set` (a partial object)

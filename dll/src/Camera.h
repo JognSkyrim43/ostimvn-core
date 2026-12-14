@@ -39,6 +39,9 @@ namespace OSV
 		// OStim VN's scene is at this scene now (its start, each node change; game thread): a move to another pose class
 		// asks Cinematic OStim Camera for a new shot a moment later (CameraReframe)
 		void PoseChanged(std::uint32_t a_thread, const std::string& a_sceneId);
+		// asks Cinematic OStim Camera for a new shot now; false without it or in a build with no CutNow (game thread).
+		// a_from: who asks, for the log
+		bool CutNow(std::string a_from);
 		// the player's own story scene ended (not a watch): when a free camera is still on a moment later (OStim's end
 		// turns its own off; a camera mod's can stay, aimed at a wall while the page's last line lingers), turn it off
 		// so the player's normal camera is back. a_isStillIdle: no new scene meanwhile.
