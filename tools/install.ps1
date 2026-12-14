@@ -4,6 +4,9 @@
 # (modlist.txt, MO2 closed, backup first; see the workspace CLAUDE.md).
 # Refuses a stale stage (overlay, data, packs, Papyrus or the DLL changed since tools\stage.ps1 ran), because it would
 # install old files and still say INSTALLED. -Force skips that check.
+# Also refuses with less than 3 GB free on the mod folder's drive. No mod files are backed up (rollback = stage and
+# install an older commit). With "backups" set, an install into the instance first snapshots its modlist.txt,
+# plugins.txt, loadorder.txt and ModOrganizer.ini there; with "changelog" set, it logs the installed commit.
 # usage: tools\install.ps1 [-Stage <folder>] [-ModDir <folder>] [-Force]
 param(
 	[string]$Stage = (Join-Path $PSScriptRoot "..\stage"),
@@ -27,6 +30,34 @@ if (-not $Force) {
 	}
 }
 if (Get-Process SkyrimSE -ErrorAction SilentlyContinue) { throw "Skyrim is running: OStimVN.dll is in use" }
+$ModDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ModDir)
+$drive = [IO.Path]::GetPathRoot($ModDir)
+$free = ([IO.DriveInfo]$drive).AvailableFreeSpace
+if ($free -lt 3GB) {
+	throw ("Install refused: only {0:N1} GB free on {1} (at least 3 GB is needed). Free some space and run again; nothing was installed." -f ($free / 1GB), $drive)
+}
+
+# only an install into the configured instance changes it: snapshot the profile lists and ModOrganizer.ini first
+$inInstance = $cfg.mo2 -and $cfg.mods -and $ModDir.StartsWith([IO.Path]::GetFullPath($cfg.mods).TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)
+$snapshot = ""
+if ($inInstance -and $cfg.backups) {
+	$snapshot = Join-Path $cfg.backups ("{0}-core-install" -f (Get-Date -Format 'yyyyMMdd-HHmmss'))
+	New-Item -ItemType Directory -Force $snapshot | Out-Null
+	$profiles = Join-Path $cfg.mo2 "profiles"
+	if (Test-Path -LiteralPath $profiles) {
+		foreach ($p in Get-ChildItem -LiteralPath $profiles -Directory) {
+			foreach ($name in "modlist.txt", "plugins.txt", "loadorder.txt") {
+				$file = Join-Path $p.FullName $name
+				if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { continue }
+				$to = Join-Path $snapshot "profiles\$($p.Name)"
+				New-Item -ItemType Directory -Force $to | Out-Null
+				Copy-Item -LiteralPath $file -Destination $to
+			}
+		}
+	}
+	$ini = Join-Path $cfg.mo2 "ModOrganizer.ini"
+	if (Test-Path -LiteralPath $ini) { Copy-Item -LiteralPath $ini -Destination $snapshot }
+}
 
 New-Item -ItemType Directory -Force $ModDir | Out-Null
 foreach ($sub in "SKSE", "Magelight", "OStimVN", "Scripts", "MCM", "Source", "Interface") {
@@ -42,3 +73,11 @@ if (-not (Test-Path $meta)) {
 	"[General]`r`ngameName=SkyrimSE`r`nmodid=0`r`nversion=$ver`r`ninstalled=true`r`ncomments=OStim VN dev build: dialogue and scene panel over OStim scenes (installed by tools\install.ps1).`r`n" | Set-Content -Encoding utf8 $meta
 }
 Write-Host "INSTALLED $ModDir"
+if ($inInstance -and $cfg.changelog) {
+	$commit = & git -C $cfg.root rev-parse --short HEAD
+	if (-not $commit) { $commit = "unknown" }
+	elseif (& git -C $cfg.root status --porcelain --untracked-files=no) { $commit = "$commit+uncommitted" }
+	$entry = "`n- {0} - OStim VN core installed (tools\install.ps1), commit {1}, into {2}." -f (Get-Date -Format 'yyyy-MM-dd HH:mm'), $commit, $ModDir
+	if ($snapshot) { $entry += " Profile snapshot: $snapshot." }
+	[IO.File]::AppendAllText($cfg.changelog, "$entry Rollback: install an older commit.`n", (New-Object Text.UTF8Encoding($false)))
+}
