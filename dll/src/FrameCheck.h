@@ -107,6 +107,20 @@ namespace OSV::FrameCheck
 		return out;
 	}
 
+	// One step of the after-story watch (EndPlacement.cpp Step), once a second for kWindow after OStim's end. The first
+	// step notes the spot. A move between steps with the player's own movement keys held: the player walks, their spot
+	// is theirs. Any other move (OStim's get-up, a destination's return trip, a MoveTo settling onto the floor): the new
+	// spot is checked once it holds still. The P playtest: every scripted move of 8 to 300 units counted as walking, so
+	// no story end was ever checked.
+	inline constexpr float kStill = 8.0f;   // moved less than this between steps: the player stands
+	enum class PlaceStep { kPrime, kCheck, kSettling, kPlayerWalks, kChecked };
+	inline PlaceStep NextPlaceStep(bool a_primed, bool a_checked, bool a_otherCell, float a_moved, bool a_movementKeys)
+	{
+		if (!a_primed) return PlaceStep::kPrime;
+		if (a_otherCell || a_moved >= kStill) return a_movementKeys && !a_otherCell ? PlaceStep::kPlayerWalks : PlaceStep::kSettling;
+		return a_checked ? PlaceStep::kChecked : PlaceStep::kCheck;
+	}
+
 	// the height of triangle a-b-c above the point's x, y (planar barycentric), when the point lies on it
 	inline std::optional<float> TriangleZ(const Vec& a_p, const Vec& a_a, const Vec& a_b, const Vec& a_c)
 	{

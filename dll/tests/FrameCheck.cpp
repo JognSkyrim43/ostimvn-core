@@ -34,5 +34,14 @@ int main()
 	const auto z = TriangleZ({ 25, 25, 0 }, { 0, 0, 0 }, { 100, 0, 0 }, { 0, 100, 100 });
 	if (!z || std::abs(*z - 25.0f) > 0.01f) return 23;
 	if (TriangleZ({ 80, 80, 0 }, { 0, 0, 0 }, { 100, 0, 0 }, { 0, 100, 100 })) return 24;
+
+	// P bug 2: a scripted move (the Quiet Hour return, OStim's get-up) is not the player walking; it is checked once still
+	using S = PlaceStep;
+	if (NextPlaceStep(false, false, false, 0.0f, false) != S::kPrime) return 25;
+	if (NextPlaceStep(true, false, false, 2.0f, false) != S::kCheck) return 26;
+	if (NextPlaceStep(true, false, false, 26.0f, false) != S::kSettling) return 27;    // was "walks": never checked
+	if (NextPlaceStep(true, true, true, 900.0f, false) != S::kSettling) return 28;     // a teleport after a check: again
+	if (NextPlaceStep(true, false, false, 40.0f, true) != S::kPlayerWalks) return 29;
+	if (NextPlaceStep(true, true, false, 1.0f, false) != S::kChecked) return 30;
 	return 0;
 }

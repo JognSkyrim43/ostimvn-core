@@ -10,8 +10,6 @@ namespace OSV::EndPlacement
 		constexpr int   kFirstMs = 1500;      // after OStim's end: its own repositioning and redress are done
 		constexpr int   kStepMs = 1000;
 		constexpr int   kWindowMs = 30000;    // a destination's return trip comes within this
-		constexpr float kTeleport = 300.0f;   // a jump this far between steps (or another cell): a teleport
-		constexpr float kWalking = 8.0f;      // moved this far between steps: the player walks on their own
 		constexpr float kStepUp = 32.0f;      // a spot's floor this much above or below the player's: not the same floor
 
 		std::uint64_t g_seq = 0;
@@ -93,11 +91,24 @@ namespace OSV::EndPlacement
 			return base && base->Is(RE::FormType::Furniture);
 		}
 
-		// the player stands in another actor or faces a wall: moved to a free spot facing the partner. True when moved.
-		bool Fix(const std::vector<RE::ActorHandle>& a_partners)
+		enum class Fixed { kMoved, kFree, kLeft, kNotNow };
+
+		// the player stands in another actor or faces a wall: moved to a free spot facing the partner. kNotNow: the
+		// player can't be checked yet (sitting, lying, getting up); the next step tries again.
+		Fixed Fix(const std::vector<RE::ActorHandle>& a_partners, bool a_logWait)
 		{
 			const auto pc = RE::PlayerCharacter::GetSingleton();
-			if (!pc || !pc->Is3DLoaded() || pc->IsInCombat() || pc->GetSitSleepState() != RE::SIT_SLEEP_STATE::kNormal || pc->IsOnMount()) return false;
+			if (!pc) return Fixed::kLeft;
+			if (pc->IsInCombat() || pc->IsOnMount()) {
+				logger::info("placement: the player is {}; not moved", pc->IsInCombat() ? "in combat" : "on a mount");
+				return Fixed::kLeft;
+			}
+			if (!pc->Is3DLoaded() || pc->GetSitSleepState() != RE::SIT_SLEEP_STATE::kNormal) {
+				if (a_logWait)
+					logger::info("placement: the player is not standing yet ({}); checked again in a second",
+						!pc->Is3DLoaded() ? "not loaded" : fmt::format("sit/sleep state {}", static_cast<int>(pc->GetSitSleepState())));
+				return Fixed::kNotNow;
+			}
 			const auto at = pc->GetPosition();
 			const float height = std::max(pc->GetHeight(), 100.0f);
 			const auto actors = NearActors(pc);
@@ -110,8 +121,8 @@ namespace OSV::EndPlacement
 			const auto wall = Ray::ClearTo(chest, chest + ahead * FrameCheck::kWallAhead, nullptr, {});
 			const bool facingWall = wall && !*wall;
 			if (!inside && !facingWall) {
-				logger::info("placement: after the story the player stands free");
-				return false;
+				logger::info("placement: after the story the player stands free ({} actors near); nothing to do", actors.size());
+				return Fixed::kFree;
 			}
 			RE::Actor* partner = nullptr;
 			float      nearest = 1e9f;
@@ -168,7 +179,7 @@ namespace OSV::EndPlacement
 			const std::string why = inside ? fmt::format("stood inside {} ({:.0f} units)", Name(inside), inside->GetPosition().GetDistance(at)) : std::string("faced a wall");
 			if (!spot) {
 				logger::warn("placement: after the story the player {}; no free spot within {} units ({}), left as is", why, 185, tris.empty() ? "no navmesh here" : "navmesh");
-				return false;
+				return Fixed::kLeft;
 			}
 			float face = yaw;
 			if (partner) {
@@ -179,35 +190,79 @@ namespace OSV::EndPlacement
 			pc->SetAngle({ pc->GetAngleX(), pc->GetAngleY(), face });
 			logger::info("placement: after the story the player {}; moved {:.0f} units to a free spot ({}){}", why, spot->GetDistance(at),
 				tris.empty() ? "floor found by rays" : "on the navmesh", partner ? fmt::format(", facing {}", Name(partner)) : std::string());
-			return true;
+			return Fixed::kMoved;
 		}
 
 		struct Watch
 		{
 			RE::NiPoint3       last;
 			RE::TESObjectCELL* cell = nullptr;
-			bool               checked = false;   // the spot the player is at now was checked (or the player walks on their own)
 			bool               primed = false;    // the first step only notes where OStim's end left the player
+			bool               checked = false;   // the spot the player is at now was checked
+			bool               busyLogged = false;
+			bool               waitLogged = false;
+			int                checks = 0;
 		};
+
+		// the player's own movement keys: a move with these held is the player walking, not a script moving them
+		bool MovementKeys(RE::PlayerCharacter* a_pc)
+		{
+			const auto st = a_pc->AsActorState();
+			return st && (st->actorState1.movingBack || st->actorState1.movingForward || st->actorState1.movingLeft || st->actorState1.movingRight);
+		}
 
 		void Step(std::uint64_t a_seq, std::vector<RE::ActorHandle> a_partners, std::function<bool()> a_idle, long long a_left, Watch a_w)
 		{
-			if (a_seq != g_seq || a_left <= 0 || !a_idle()) return;
+			if (a_seq != g_seq) {
+				logger::debug("placement: watch replaced (a newer scene end or a new scene)");
+				return;
+			}
+			if (!a_idle()) {
+				logger::info("placement: a new scene started; the after-story watch stops");
+				return;
+			}
+			if (a_left <= 0) {
+				logger::info("placement: the after-story watch is over ({} s, {} check(s))", kWindowMs / 1000, a_w.checks);
+				return;
+			}
 			const auto pc = RE::PlayerCharacter::GetSingleton();
 			if (!pc) return;
-			if (!Busy() && pc->Is3DLoaded()) {
+			if (Busy() || !pc->Is3DLoaded()) {
+				if (!a_w.busyLogged) logger::info("placement: waiting: {}", !pc->Is3DLoaded() ? "the player is not loaded" : "the game is paused or loading");
+				a_w.busyLogged = true;
+			} else {
+				a_w.busyLogged = false;
 				const auto pos = pc->GetPosition();
 				const auto cell = pc->GetParentCell();
 				const float moved = pos.GetDistance(a_w.last);
-				if (!a_w.primed) {
+				using S = FrameCheck::PlaceStep;
+				switch (FrameCheck::NextPlaceStep(a_w.primed, a_w.checked, cell != a_w.cell, moved, MovementKeys(pc))) {
+				case S::kPrime:
 					a_w.primed = true;
-				} else if (cell != a_w.cell || moved > kTeleport) {
-					a_w.checked = false;   // a teleport: the new spot is checked once it settles
-				} else if (moved > kWalking) {
-					a_w.checked = true;    // the player walks: their own spot, not ours to change
-				} else if (!a_w.checked) {
-					a_w.checked = true;
-					if (Fix(a_partners)) return;
+					break;
+				case S::kPlayerWalks:
+					logger::info("placement: the player walks on their own ({:.0f} units); their spot is theirs, the watch stops", moved);
+					return;
+				case S::kSettling:
+					logger::info("placement: the player was moved {} ({:.0f} units); checked once they stand still", cell != a_w.cell ? "to another cell" : "by a script", moved);
+					a_w.checked = false;
+					a_w.waitLogged = false;
+					break;
+				case S::kCheck:
+					switch (Fix(a_partners, !a_w.waitLogged)) {
+					case Fixed::kMoved:
+						return;
+					case Fixed::kNotNow:
+						a_w.waitLogged = true;
+						break;
+					default:
+						a_w.checked = true;
+						++a_w.checks;
+						break;
+					}
+					break;
+				case S::kChecked:
+					break;
 				}
 				a_w.last = pos;
 				a_w.cell = cell;
@@ -223,7 +278,10 @@ namespace OSV::EndPlacement
 		const auto seq = ++g_seq;
 		const auto pc = RE::PlayerCharacter::GetSingleton();
 		if (!pc || REL::Module::IsVR()) return;
-		Watch w{ pc->GetPosition(), pc->GetParentCell(), false, false };
+		Watch w;
+		w.last = pc->GetPosition();
+		w.cell = pc->GetParentCell();
+		logger::info("placement: the story scene ended; the player's spot is checked in {} ms ({} partner(s))", kFirstMs, a_partners.size());
 		After(kFirstMs, [seq, partners = std::move(a_partners), idle = std::move(a_isStillIdle), w]() mutable {
 			Step(seq, std::move(partners), std::move(idle), kWindowMs, w);
 		});
