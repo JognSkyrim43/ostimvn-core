@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added: `OStimVN.ThreadState(threadId)` for story mods that move the cast (docs/api.md "Travel before a player story"): 1 the story runs, 0 it is still starting, -1 it is over. A story booked in a conversation starts about two seconds after travel, and `OThread.IsRunning` says false until then.
 - Added: A camera selector on the panel (and the C key): the cinematic view, or the view from any actor's eyes, yours included. The camera follows their head and hides their own head, hair and headgear. Creatures with a head bone work too. Cinematic OStim Camera pauses meanwhile and takes the scene back after. The choice holds for the scene.
 - Fixed: With Improved Camera's first person, the panel's view was from inside your own head (hair, teeth, helmet). While the panel shows, your head is hidden now. MCM: Story options > Hide your head in first person.
 - Added: A seated watch can conjure a chair when no free chair or bench is near (`setup.seat.summon`); it fades away when nobody sits on it any more. Studio sets it in the seat row, next to the "no furniture, stand" option.

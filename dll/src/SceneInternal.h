@@ -98,6 +98,7 @@ namespace OSV::Scene
 			std::string   run;          // the request's ID ("" = no pending request)
 			std::string   questRun;     // request made just before the builder starts
 			std::uint64_t generation = 0;   // the load generation of the request (a run of a left game never binds)
+			std::chrono::steady_clock::time_point since{};   // when SetPendingScript made it (OStimVN.ThreadState)
 			std::map<std::string, std::uint32_t> roles;   // the cast as OStimVN.StartScript bound it (Scripts::LastPick)
 			std::vector<std::uint32_t>           actors;  // ... and the actors it ordered
 			std::string   start;        // the scene the script starts in (a warning when OStim drops it)

@@ -167,6 +167,11 @@ int Function StartQuestScript(string scriptId, Actor[] actors, string questRun) 
 	return StartAtDestination(scriptId, actors, questRun)
 EndFunction
 
+; A destination's thread (docs/api.md, "Travel before a player story"): 1 OStim runs it, 0 OStim VN's start of it still
+; waits for OStim (the player's thread is id 0 at once but runs only after the dialogue closes and the fade: seconds),
+; -1 it ended or never started. Poll this, not OThread.IsRunning, to know when a visit's story is over.
+int Function ThreadState(int threadId) global native
+
 ; Complete a pending start without dispatching its travel hook again.
 int Function StartAtDestination(string scriptId, Actor[] actors, string questRun) global
 	string why = CheckScript(scriptId, actors)

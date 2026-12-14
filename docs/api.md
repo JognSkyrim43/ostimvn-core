@@ -943,3 +943,9 @@ Override `int Function TravelAndStart(string scriptId, Actor[] actors, string qu
 After travel call `OStimVN.StartAtDestination(scriptId, actors, questRun)` once, returning its thread ID.
 Preserve actor order and the run token for version selection and quest effects. Return -1 on failure.
 Keep dialogue before dispatch. A pending quest launch has a watchdog, so never wait for user input here.
+
+To know when the story is over (and the cast goes home), poll `int OStimVN.ThreadState(int threadId)`, not
+`OThread.IsRunning`: 1 the thread runs, 0 it is still starting, -1 it ended or never started. OStim gives the player's
+thread ID 0 at once and registers the thread only after the cast leaves dialogue and its fade (a booking from a
+conversation: about two seconds), so `OThread.IsRunning(0)` is false at first. A start that OStim never takes counts
+as ended after 30 s. Log who ends a visit and why with `OStimVN.Log`.

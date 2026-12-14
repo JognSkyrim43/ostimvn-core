@@ -9,8 +9,10 @@
 //   attached scripts and their parents instead (ExtendsScript, Papyrus names are case-insensitive).
 // - A destination that can't be used is logged once and the story is not started again until the flag changes or a
 //   save loads (DestinationBackoff), so a booking that fires every few seconds doesn't spam the log.
+// - A controller asks OStimVN.ThreadState whether its story still plays (DestinationThreadState).
 
 #include <cctype>
+#include <chrono>
 #include <cstdint>
 #include <map>
 #include <string>
@@ -35,6 +37,26 @@ namespace OSV
 		for (const auto& n : a_chain)
 			if (SameScriptName(n, a_type)) return true;
 		return false;
+	}
+
+	// OStimVN.ThreadState: whether a destination's story still plays. OStim answers a player start with thread id 0 at
+	// once but registers the thread only after the cast is out of dialogue and its fade is over, seconds later; until
+	// then OThread.IsRunning(0) is false. A controller that read that as "the story ended" left the visit while OStim was
+	// still starting it (it sent the cast home, or stopped the thread as soon as it ran). While OStim VN's own start
+	// request for that thread waits (this load, at most kThreadStartWait), the thread counts as starting.
+	enum class DestinationThread : int { kEnded = -1, kStarting = 0, kRunning = 1 };
+	inline constexpr std::chrono::seconds kThreadStartWait{ 30 };
+
+	// a_running: OStim has the thread. a_requestWaits: OStim VN's start request waits for OStim's thread (read BEFORE
+	// a_running: the bind clears it once OStim has the thread). a_waited: since that request was made.
+	inline DestinationThread DestinationThreadState(std::int32_t a_thread, bool a_running, bool a_requestWaits,
+		std::chrono::steady_clock::duration a_waited)
+	{
+		if (a_thread < 0) return DestinationThread::kEnded;
+		if (a_running) return DestinationThread::kRunning;
+		// only a player thread is registered late (OStim's player thread id is 0); an NPC thread runs when its id is given
+		if (a_thread == 0 && a_requestWaits && a_waited < kThreadStartWait) return DestinationThread::kStarting;
+		return DestinationThread::kEnded;
 	}
 
 	class DestinationBackoff
