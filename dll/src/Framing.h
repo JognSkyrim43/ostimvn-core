@@ -2,14 +2,16 @@
 
 namespace OSV
 {
-	// The story page's framing check (Framing.cpp): when a choice prompt, the end panel, an effect beat or a transition
-	// clip is on the page, the view should show the actors. A moment after such a page shows, the rendered camera is
-	// checked (FrameCheck.h: every partner's face in frame with a clear line, the player in frame, the camera not inside
-	// a body). When it shows nothing, OStim VN's story shot replaces it for that page: the free camera at a spot with a
-	// clear view of every face (the seat's main shot method, Camera.cpp MainShotFree), Cinematic OStim Camera paused
-	// meanwhile (Pov's hold) and handed back on the next page. Never: a POV the camera selector picked, Improved Camera's
-	// first person, a watch story's camera, a camera the player turned by hand in the last seconds, COC's CutNow.
-	// Every decision goes to the log ("camera: framing: ..."). Game thread.
+	// The story page's framing check (Framing.cpp): when a choice prompt, the end panel or an effect beat is on the page,
+	// the view should show the actors. A transition clip is checked too, but only logged. A moment after such a page
+	// shows, the rendered camera is checked (FrameCheck.h: every partner's face in frame, the player in frame, the camera
+	// not inside a body). When it shows nothing:
+	//  - Cinematic OStim Camera is filming: it keeps the camera. It is asked for a new shot (Camera::CutNow) when its
+	//    build can be, else nothing happens.
+	//  - else OStim VN's story shot for that page: the free camera at a spot with a clear view of every face (the seat's
+	//    main shot method, Camera.cpp MainShotFree).
+	// Never: a POV the camera selector picked, Improved Camera's first person, a watch story's camera, a camera the
+	// player turned by hand in the last seconds. Every decision goes to the log ("camera: framing: ..."). Game thread.
 	namespace Framing
 	{
 		void Init();                                                           // kDataLoaded: the hand-input sink

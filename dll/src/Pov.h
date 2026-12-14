@@ -21,9 +21,5 @@ namespace OSV
 		bool Set(const std::string& a_view, const std::vector<RE::Actor*>& a_actors, std::string& a_err);
 		void Tick(bool a_playerScene);   // each poll of the player's scene: the head hiding's conditions, the POV's actor still there
 		void SceneEnd();                 // the scene ended or a game loads: everything back
-		// Cinematic OStim Camera paused for another of OStim VN's shots (Framing.cpp) and handed back: the same hold a
-		// POV uses (one holder, so a POV and a framing shot never pause it twice)
-		void PauseCinematic(std::function<void()> a_then);
-		void ResumeCinematic(const std::vector<RE::Actor*>& a_actors, const std::string& a_sceneId);
 	}
 }

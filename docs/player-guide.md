@@ -142,11 +142,12 @@ interface (the **OStim** button), the key is left to Prism.
   choice holds for the scene (if another camera mod takes the camera away, the panel asks for the view again a few
   times) and goes back to Cinematic when the scene ends. Cinematic OStim Camera pauses while you look through someone's
   eyes and picks the scene up again when you go back. Not in VR, and not in watch stories (they have **Look at**).
-- **Choices and the end of a story:** when a choice, the end panel, an effect or a short transition is on the page
-  and the camera (Cinematic, OStim's or your free camera) shows none of the actors (a wall, the ceiling, the inside of
-  your armour, a face cut off), OStim VN puts the camera at a spot that shows every face for that page. Cinematic
-  OStim Camera pauses for that page and films again on the next one. It is left alone when you picked someone's eyes,
-  in your own first-person view, in watch stories, and when you turned the camera yourself in the last few seconds.
+- **Choices and the end of a story:** when a choice, the end panel or an effect is on the page (not during an
+  undressing or another short transition) and the camera shows none of the actors (a wall, the ceiling, the inside of
+  your armour, a face cut off), OStim VN puts the camera at a spot that shows every face for that page. While Cinematic
+  OStim Camera films, it keeps the camera: OStim VN only asks it for a new shot (builds with `CutNow`; older ones are
+  left alone). The camera is also left alone when you picked someone's eyes, in your own first-person view, in watch
+  stories, and when you turned the camera yourself in the last few seconds.
 - **Where you stand afterwards:** when a story leaves you standing inside another actor or facing a wall, you are moved
   a step to a free spot facing your partner (also after a trip back from a story's own room).
 - **Hide your head in first person:** with Improved Camera's first person, while the OStim VN panel shows, your own

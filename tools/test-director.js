@@ -855,6 +855,20 @@ const STORY = {
     T.st.sceneId = "Idle2"; T.st.transition = false; T.push(); await settle();
     ok(T.ops("clothes").length === 1, "undressing clip: the clothes come off at its end", JSON.stringify(T.calls));
   }
+  {
+    // The framing check's page kind: an undressing clip is a transition (never takes the camera), even on a beat with
+    // sets and choices
+    const T = sandbox(), D = T.D, settle = () => new Promise(setImmediate);
+    T.ctx.OSV_SCRIPTS = { fr: { title: "F", start: "a", beats: {
+      a: { scene: "S1", say: [{ text: "Ready." }], next: "b" },
+      b: { scene: "OARE_StandingUndressingFemaleTop", sets: { x: 1 }, say: [{ text: "Top." }], choices: [{ text: "Go.", next: "c" }] },
+      c: { say: [{ text: "End." }], end: true },
+    } } };
+    D.begin(JSON.parse(JSON.stringify(T.st)), { name: "fr" });
+    await settle(); T.clear();
+    D.forward(); await settle(); T.st.transition = true; T.push(); await settle();
+    ok(T.ops("frame").map((c) => c.args.why).join() === "transition", "frame: an undressing clip is a transition, not a choice or effect page", JSON.stringify(T.ops("frame")));
+  }
   console.log(`${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 })().catch((e) => { console.log("FAIL " + (e && e.stack)); process.exit(1); });

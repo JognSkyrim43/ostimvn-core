@@ -1084,6 +1084,18 @@ namespace OSV::Camera
 		}
 	}
 
+	bool CutNow(std::string a_from)
+	{
+		if (!CocLoaded() || !CocHasCutNow()) return false;
+		const auto vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
+		RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> cb{ new IntCallback([a_from](bool a_ok, int a_v) {
+			if (!a_ok || !a_v) logger::info("camera: {}: Cinematic OStim Camera took no new shot (not filming, or Hold This Shot)", a_from);
+		}) };
+		const auto args = RE::MakeFunctionArguments(RE::BSFixedString("OStim VN"));
+		if (!vm || !vm->DispatchStaticCall("CinematicOStimCamera", "CutNow", args, cb)) logger::warn("camera: {}: CinematicOStimCamera.CutNow could not be called", a_from);
+		return true;
+	}
+
 	void PoseChanged(std::uint32_t a_thread, const std::string& a_sceneId)
 	{
 		if (a_sceneId.empty() || Scenes::IsTransition(a_sceneId)) return;   // a transition plays between the poses
@@ -1098,12 +1110,7 @@ namespace OSV::Camera
 			PoseClass::Name(pose), a_sceneId, s.cameraReframeMs);
 		After(static_cast<int>(s.cameraReframeMs), [seq, a_thread]() {
 			if (g_reframeSeq.load() != seq) return;   // the scene ended or moved again: that move's own cut, if any
-			const auto vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
-			RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> cb{ new IntCallback([a_thread](bool a_ok, int a_v) {
-				if (!a_ok || !a_v) logger::info("camera: re-frame: thread {}: Cinematic OStim Camera took no new shot (not filming, or Hold This Shot)", a_thread);
-			}) };
-			const auto args = RE::MakeFunctionArguments(RE::BSFixedString("OStim VN"));
-			if (!vm || !vm->DispatchStaticCall("CinematicOStimCamera", "CutNow", args, cb)) logger::warn("camera: re-frame: CinematicOStimCamera.CutNow could not be called");
+			CutNow(fmt::format("re-frame: thread {}", a_thread));
 		});
 	}
 

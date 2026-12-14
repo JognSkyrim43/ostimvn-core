@@ -12,15 +12,18 @@ int main()
 	ActorSight partner{ false, true, true, true, true, 120.0f }, player{ true, true, true, true, true, 90.0f };
 	if (Judge({ partner, player }, false) != Verdict::Good) return 10;
 	auto hidden = partner;
-	hidden.headClear = false;                               // the player's body is in the way (01: Faralda behind the player)
-	if (Judge({ hidden, player }, false) != Verdict::PartnerHidden) return 11;
+	hidden.headClear = hidden.chestClear = false;           // in frame but behind an arm or a top pulled over the head
+	if (Judge({ hidden, player }, false) != Verdict::Good) return 11;
+	auto gone = partner;
+	gone.headInView = false;
+	if (Judge({ gone, player }, false) != Verdict::PartnerOut) return 18;
 	auto inside = player;
 	inside.nearestBone = 8.0f;                              // inside the player's armour (03c)
 	if (Judge({ partner, inside }, false) != Verdict::InsideActor) return 12;
 	if (Judge({ partner, inside }, true) != Verdict::Good) return 13;   // Improved Camera's first person sits in the head
 	auto away = player;
 	away.headInView = away.chestInView = false;             // 05 dawn: the player out of frame
-	if (Judge({ partner, away }, false) != Verdict::PlayerHidden) return 14;
+	if (Judge({ partner, away }, false) != Verdict::PlayerOut) return 14;
 	if (Judge({ partner, away }, true) != Verdict::Good) return 15;
 	if (Judge({}, false) != Verdict::NoActors) return 16;
 	if (Judge({ partner, player }, false, true) != Verdict::Walled) return 17;   // 04: a textured plane across the view
