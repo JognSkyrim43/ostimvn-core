@@ -87,7 +87,14 @@ namespace OSV::Summon
 				Later(1s, [=]() { Dismiss(a_id, a_fx, true); });
 				return;
 			}
-			const auto erase = [a_id]() {
+			const auto erase = [a_id, a_fx, a_waitForScene]() {
+				// the exit effect takes 650 ms: a scene that took the actor meanwhile keeps them
+				if (a_waitForScene)
+					if (const auto again = RE::TESForm::LookupByID<RE::Actor>(a_id); again && Scene::InAnyThread(again)) {
+						logger::info("summon: {:08X} is in a scene again; the removal waits", a_id);
+						Later(1s, [=]() { Dismiss(a_id, a_fx, true); });
+						return;
+					}
 				if (DeleteRef(a_id)) logger::info("summon: dismissed {:08X}", a_id);
 				std::scoped_lock lock(g_lock);
 				g_refs.erase(a_id);

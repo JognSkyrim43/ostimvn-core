@@ -91,6 +91,17 @@ namespace OSV::Scene
 		};
 		NpcSeat g_npc;
 
+		// swap_check passed: the page completes the watch story next and then sends "swap". That end hands the watch
+		// start's summons on to the swap's story (Summon::CarryToJoin, as a join does): retired there, they would be
+		// removed while the handoff has them between threads. carried: the end took them (SwapCarriesSummons).
+		struct Armed
+		{
+			std::string   script, beat, run;
+			std::uint64_t epoch = 0;
+			bool          carried = false;
+		};
+		Armed g_armed;
+
 		long long Ms(Clock::time_point a_from) { return std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - a_from).count(); }
 
 		bool Live(std::uint64_t a_gen) { return g_run.on && !g_run.failed && g_run.gen == a_gen; }
@@ -328,6 +339,8 @@ namespace OSV::Scene
 			if (!g_run.mainTouched) {
 				// the main scene is untouched: the NPCs carry on as after `leave`
 				Notify("You can't swap places. They carry on without you.");
+				// the watch story completed: its summons leave once the NPCs' scene is over, as after any watch
+				Summon::FinishJoined(g_run.run, true);
 				if (Watching()) TeardownWatch("the swap failed", true, true, false);
 				g_run.on = false;
 				return;
@@ -628,6 +641,7 @@ namespace OSV::Scene
 			if (g_run.on && !g_run.failed) {
 				logger::warn("swap: the story's scene ended during the handoff (step {})", g_run.step);
 				g_run.on = false;
+				Summon::FinishJoined(g_run.run, false);   // still the watch's run until the next story binds
 			}
 			if (!g_npc.bound) return;
 			TA::ActorData ad[2]{};
@@ -639,9 +653,27 @@ namespace OSV::Scene
 			g_npc = {};
 		}
 
+		bool SwapCarriesSummons(const std::string& a_script, std::uint64_t a_epoch, const std::string& a_beat)
+		{
+			if (g_armed.run.empty() || g_armed.carried || g_armed.epoch != a_epoch || g_armed.script != a_script ||
+				g_armed.run != g_watchRun || g_armed.beat != Scripts::CanonicalBeat(a_script, a_beat)) return false;
+			g_armed.carried = true;
+			const auto run = g_armed.run;
+			logger::info("swap: the watch story {} ends for the swap: its summons go on to the next story", a_script);
+			// the page never sent "swap": the summons finish as the completed watch story's would have
+			After(kDeadlineMs, [run]() {
+				if (!g_armed.carried || g_armed.run != run) return;
+				g_armed = {};
+				logger::warn("swap: no swap followed the watch story's end; its summons leave as after any watch");
+				Summon::FinishJoined(run, true);
+			});
+			return true;
+		}
+
 		void SwapReset()
 		{
 			if (g_run.on || g_npc.bound) logger::info("swap: a game loads; OStim closes the threads");
+			g_armed = {};
 			g_run = {};
 			g_run.gen = ++g_runGen;
 			g_npc = {};
@@ -737,16 +769,21 @@ namespace OSV::Scene
 			logger::info("swap: refused: {}", p.why);
 			Notify("You can't swap places. " + p.why);
 		}
+		// a stale arm whose summons were carried is finished by its own timer
+		if (!g_armed.carried) g_armed = p.why.empty() ? Armed{ a_script, p.beat, g_watchRun, g_epoch.load() } : Armed{};
 		a_done(p.why);
 	}
 
 	void Swap(const std::string& a_script, const std::string& a_beat, std::function<void(std::string)> a_done)
 	{
 		auto p = Preflight(a_script, a_beat);
+		const auto carried = g_armed.carried ? std::exchange(g_armed, {}).run : std::string();
 		if (!p.why.empty()) {
 			// after the commit (the page completed the watch story): the next story fails, the NPCs carry on
 			logger::warn("swap: refused after the story completed: {}", p.why);
 			Notify("You can't swap places. " + p.why);
+			// the watch's summons leave as after any completed watch (once the NPCs' scene is over)
+			if (!carried.empty()) Summon::FinishJoined(carried, true);
 			if (!p.story.empty()) Scripts::SendRunEnd(Scripts::CanonicalId(p.story), Scripts::NewRunId(), 0.0f);
 			if (Watching()) TeardownWatch("the swap was refused", true, true, false);
 			return a_done(p.why);

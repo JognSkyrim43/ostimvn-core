@@ -7,6 +7,7 @@
 - Added: A camera selector on the panel (and the C key): the cinematic view, or the view from any actor's eyes, yours included. The camera follows their head and hides their own head, hair and headgear. Creatures with a head bone work too. Cinematic OStim Camera pauses meanwhile and takes the scene back after. The choice holds for the scene.
 - Fixed: With Improved Camera's first person, the panel's view was from inside your own head (hair, teeth, helmet). While the panel shows, your head is hidden now. MCM: Story options > Hide your head in first person.
 - Added: A seated watch can conjure a chair when no free chair or bench is near (`setup.seat.summon`); it fades away when nobody sits on it any more. Studio sets it in the seat row, next to the "no furniture, stand" option.
+- Fixed: A watch story with a conjured actor (`summon`) that ends with a swap no longer loses that actor during the swap. The actor stays for the next story and leaves when it ends. If the swap can't happen, it leaves after the watch as before.
 
 - Added: With Cinematic OStim Camera, a story that moves from standing to lying (or kneeling) gets a new shot half a second later, instead of the old shot staring at the ceiling for 6-12 seconds. Needs a Cinematic OStim Camera build with `CutNow` (sent upstream); older builds work as before. MCM: Story options > New camera shot when the pose changes.
 - Added: With Survival Mode (also Survival Mode Improved and Starfrost) you don't get colder during OStim VN's scenes. Warming up still counts. MCM: Story options > Keep warm during scenes.

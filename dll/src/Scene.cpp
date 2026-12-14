@@ -1101,7 +1101,9 @@ namespace OSV::Scene
 		if (!g_active.load() || g_epoch.load() != a_epoch) return;
 		if (g_storyLifetime.EndFromPage(a_epoch, a_script, [] { return Climax::StoryPlaying(g_climaxThread, false); })) {
 			if (g_watch && !g_watchReading) g_watchFinale = nullptr;
-			FinishStory(a_script, a_epoch, a_beat, a_completed, a_failed);
+			// a swap follows (SceneSwap.cpp): like a join, the start's summons go on to the next story
+			const bool swapping = g_watch && a_completed && !a_failed && SwapCarriesSummons(a_script, a_epoch, a_beat);
+			FinishStory(a_script, a_epoch, a_beat, a_completed, a_failed, swapping);
 		} else return;
 		if (a_failed && !a_completed && !g_owned) QuestMarkers::SetCast({});   // this thread stays open without the story
 		if (EndThreadAfterFailure(a_failed, a_completed, g_owned)) {
