@@ -1,0 +1,122 @@
+#pragma once
+// The pure parts of the story-page framing check (Framing.cpp) and of the after-story placement (EndPlacement.cpp),
+// unit-tested in dll/tests/FrameCheck.cpp. No CommonLib here.
+//
+// Framing: does the rendered camera show the actors? A point is in frame when the game's own projection puts it in front
+// of the camera and on the screen with a margin (not on the very edge). A verdict is drawn from what each actor shows:
+//  - the camera is inside an actor (a bone nearer than kInside), except the player's own head in a first-person view,
+//    or inside / behind a wall (a line from the actors to the camera is blocked: from inside a wall a ray sees nothing)
+//  - every partner's head must be in frame with a clear line (the face is what the page's text talks to)
+//  - the player (third person or a free camera) must show the head or the chest
+// Placement: candidate spots around the player, nearest first, filtered by the game side (ground, walls, actors).
+
+#include <algorithm>
+#include <cmath>
+#include <optional>
+#include <vector>
+
+namespace OSV::FrameCheck
+{
+	struct Vec
+	{
+		float x = 0, y = 0, z = 0;
+	};
+	inline Vec   Sub(const Vec& a, const Vec& b) { return { a.x - b.x, a.y - b.y, a.z - b.z }; }
+	inline float Dot(const Vec& a, const Vec& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+	inline float Length(const Vec& a) { return std::sqrt(Dot(a, a)); }
+
+	inline constexpr float kEdge = 0.05f;       // of the screen: a point on the very edge is out
+	inline constexpr float kNear = 15.0f;       // nearer than this is "in the camera's face", not framed
+	inline constexpr float kFar = 3000.0f;
+	inline constexpr float kInside = 18.0f;     // a bone this near the camera: the camera is inside that body
+
+	// a point projected by the game's camera (NiCamera::WorldPtToScreenPt3 with the port 0..1): x, y on the screen,
+	// z > 0 in front; a_dist its distance from the camera
+	inline bool OnScreen(float a_x, float a_y, float a_z, float a_dist)
+	{
+		if (!(a_z > 0.0f) || a_dist < kNear || a_dist > kFar) return false;
+		return a_x >= kEdge && a_x <= 1.0f - kEdge && a_y >= kEdge && a_y <= 1.0f - kEdge;
+	}
+
+	// what one actor shows (the game side fills the line checks)
+	struct ActorSight
+	{
+		bool  player = false;
+		bool  headInView = false, headClear = false;
+		bool  chestInView = false, chestClear = false;
+		float nearestBone = 1e9f;   // the camera's distance to the nearest of the actor's bones
+	};
+
+	enum class Verdict { Good, InsideActor, Walled, PartnerHidden, PlayerHidden, NoActors };
+
+	inline const char* Name(Verdict a_v)
+	{
+		switch (a_v) {
+		case Verdict::Good: return "good";
+		case Verdict::InsideActor: return "the camera is inside an actor";
+		case Verdict::Walled: return "the camera is inside or behind a wall";
+		case Verdict::PartnerHidden: return "a partner's face is out of frame or hidden";
+		case Verdict::PlayerHidden: return "the player is out of frame or hidden";
+		default: return "no actors";
+		}
+	}
+
+	// a_firstPerson: the view is the player's own eyes (Improved Camera): the player isn't expected in frame.
+	// a_walled: a line from the actors to the camera hits a wall (a camera inside a wall sees through it from there)
+	inline Verdict Judge(const std::vector<ActorSight>& a_actors, bool a_firstPerson, bool a_walled = false)
+	{
+		if (a_actors.empty()) return Verdict::NoActors;
+		if (a_walled && !a_firstPerson) return Verdict::Walled;
+		for (const auto& a : a_actors)
+			if (a.nearestBone < kInside && !(a.player && a_firstPerson)) return Verdict::InsideActor;
+		for (const auto& a : a_actors)
+			if (!a.player && !(a.headInView && a.headClear)) return Verdict::PartnerHidden;
+		if (!a_firstPerson)
+			for (const auto& a : a_actors)
+				if (a.player && !((a.headInView && a.headClear) || (a.chestInView && a.chestClear))) return Verdict::PlayerHidden;
+		return Verdict::Good;
+	}
+
+	// ---- placement after a story
+	inline constexpr float kOverlap = 40.0f;     // another actor's centre this near (horizontally): the player stands in them
+	inline constexpr float kOverlapZ = 90.0f;
+	inline constexpr float kWallAhead = 60.0f;   // a wall this near in front of the player's face
+
+	inline bool Overlaps(const Vec& a_player, const Vec& a_other)
+	{
+		return std::hypot(a_player.x - a_other.x, a_player.y - a_other.y) < kOverlap && std::abs(a_player.z - a_other.z) < kOverlapZ;
+	}
+
+	// spots on rings around a_at, nearest ring first; on each ring the spot nearest a_prefer's direction first
+	// (a_prefer: a unit planar direction, e.g. away from the actor the player stands in; zero = no preference)
+	inline std::vector<Vec> Candidates(const Vec& a_at, const Vec& a_prefer)
+	{
+		constexpr float kRings[] = { 55.0f, 80.0f, 110.0f, 145.0f, 185.0f };
+		constexpr int   kSteps = 16;
+		std::vector<Vec> out;
+		for (const float r : kRings) {
+			std::vector<std::pair<float, Vec>> ring;
+			for (int i = 0; i < kSteps; ++i) {
+				const float a = 2.0f * 3.14159265f * static_cast<float>(i) / kSteps;
+				const Vec   dir{ std::sin(a), std::cos(a), 0.0f };
+				ring.emplace_back(-Dot(dir, a_prefer), Vec{ a_at.x + dir.x * r, a_at.y + dir.y * r, a_at.z });
+			}
+			std::stable_sort(ring.begin(), ring.end(), [](const auto& l, const auto& r2) { return l.first < r2.first; });
+			for (const auto& [_, v] : ring) out.push_back(v);
+		}
+		return out;
+	}
+
+	// the height of triangle a-b-c above the point's x, y (planar barycentric), when the point lies on it
+	inline std::optional<float> TriangleZ(const Vec& a_p, const Vec& a_a, const Vec& a_b, const Vec& a_c)
+	{
+		const float det = (a_b.y - a_c.y) * (a_a.x - a_c.x) + (a_c.x - a_b.x) * (a_a.y - a_c.y);
+		if (std::abs(det) < 1e-4f) return std::nullopt;
+		const float l1 = ((a_b.y - a_c.y) * (a_p.x - a_c.x) + (a_c.x - a_b.x) * (a_p.y - a_c.y)) / det;
+		const float l2 = ((a_c.y - a_a.y) * (a_p.x - a_c.x) + (a_a.x - a_c.x) * (a_p.y - a_c.y)) / det;
+		const float l3 = 1.0f - l1 - l2;
+		constexpr float e = -1e-4f;
+		if (l1 < e || l2 < e || l3 < e) return std::nullopt;
+		return l1 * a_a.z + l2 * a_b.z + l3 * a_c.z;
+	}
+}
