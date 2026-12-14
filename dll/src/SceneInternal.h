@@ -280,6 +280,8 @@ namespace OSV::Scene
 		void SwapTick();                                 // each poll of the swap's story: the leaver's seat thread
 		void SwapSceneEnded();                           // the swap's story scene ended: the leaver gets up
 		void SwapReset();                                // a game loads
+		// the page ends a watch story right after a passing swap_check: true = its summons go on to the swap's story
+		bool SwapCarriesSummons(const std::string& a_script, std::uint64_t a_epoch, const std::string& a_beat);
 		RE::Actor* NpcSeatActor();                       // the leaver, seated in their own thread (null when not)
 		void NpcSeatState(json& a_state);                // state.seat and the leaver's entry in state.actors
 		bool NpcSeatOp(const json& a_args, std::string& a_err);   // page op "seat" in the swap's story
