@@ -103,10 +103,10 @@ namespace OSV::EndPlacement
 				logger::info("placement: the player is {}; not moved", pc->IsInCombat() ? "in combat" : "on a mount");
 				return Fixed::kLeft;
 			}
-			if (!pc->Is3DLoaded() || pc->GetSitSleepState() != RE::SIT_SLEEP_STATE::kNormal) {
+			if (!pc->Is3DLoaded() || pc->AsActorState()->GetSitSleepState() != RE::SIT_SLEEP_STATE::kNormal) {
 				if (a_logWait)
 					logger::info("placement: the player is not standing yet ({}); checked again in a second",
-						!pc->Is3DLoaded() ? "not loaded" : fmt::format("sit/sleep state {}", static_cast<int>(pc->GetSitSleepState())));
+						!pc->Is3DLoaded() ? "not loaded" : fmt::format("sit/sleep state {}", static_cast<int>(pc->AsActorState()->GetSitSleepState())));
 				return Fixed::kNotNow;
 			}
 			const auto at = pc->GetPosition();
