@@ -54,6 +54,7 @@ osv_test(swap-plan osv-swap-plan-test SwapPlan.cpp)
 osv_test(camera-zoom osv-camera-zoom-test CameraZoom.cpp)
 osv_test(destination-route osv-destination-route-test DestinationRoute.cpp)
 osv_test(key-codes osv-key-codes-test KeyCodes.cpp)
+osv_test(pov-head osv-pov-head-test PovHead.cpp)
 
 # The offline core harness (CoreCli.cpp): the DLL's own pack loading and `requires` gates (src/PackLoad.cpp,
 # src/Requires.cpp) on the fixtures in spec/fixtures/harness/, compared with the golden files there. The Studio's

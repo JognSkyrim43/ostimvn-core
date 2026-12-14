@@ -14,6 +14,7 @@
 // runs, then handed back as OStim's (as COC's own script starts one). Improved Camera needs nothing: the free camera is
 // not its first person, and it takes over again when the free camera ends.
 #include "Pov.h"
+#include "PovHead.h"
 #include "Common.h"
 #include "Settings.h"
 #include "View.h"
@@ -340,25 +341,33 @@ namespace OSV::Pov
 			if (const auto actor = g_pov->actor.get()) HideHead(g_hidPov, actor.get());
 		}
 
-		// Improved Camera's first person: the camera is first person, or third person under IC's zoom limit
-		bool IcFirstPerson()
-		{
-			if (!IcLoaded()) return false;
-			const auto cam = RE::PlayerCamera::GetSingleton();
-			if (!cam || cam->IsInFreeCameraMode()) return false;
-			if (cam->IsInFirstPerson()) return true;
-			if (!cam->IsInThirdPerson() || !cam->currentState) return false;
-			const auto tp = static_cast<RE::ThirdPersonState*>(cam->currentState.get());
-			const auto min = RE::GetINISetting("fMinCurrentZoom:Camera");
-			const float limit = (min ? min->data.f : -0.2f) + 0.03f;
-			return tp->currentZoomOffset <= limit + 0.001f;
-		}
-
+		// the player's head: hidden only while the rendered view is the player's own first person (PovHead.h). Asked
+		// on every camera update (first, third and free) and every poll, so any other view shows it again at once.
 		void PlayerHead()
 		{
-			const bool want = g_wantPlayerHide.load() && !g_pov && GetSettings().hideHeadFirstPerson && IcFirstPerson();
-			if (want) HideHead(g_hidPlayer, RE::PlayerCharacter::GetSingleton());
-			else if (g_hidPlayer) ShowHead(g_hidPlayer);
+			using namespace detail;
+			HeadView v;
+			v.overlay = g_wantPlayerHide.load();
+			v.pov = g_pov.has_value();
+			v.setting = GetSettings().hideHeadFirstPerson;
+			v.ic = IcLoaded();
+			const auto cam = RE::PlayerCamera::GetSingleton();
+			if (cam && cam->IsInFreeCameraMode()) v.mode = CamMode::Free;
+			else if (cam && cam->IsInFirstPerson()) v.mode = CamMode::First;
+			else if (cam && cam->IsInThirdPerson() && cam->currentState) {
+				v.mode = CamMode::Third;
+				v.zoom = static_cast<RE::ThirdPersonState*>(cam->currentState.get())->currentZoomOffset;
+				if (const auto min = RE::GetINISetting("fMinCurrentZoom:Camera")) v.minZoom = min->data.f;
+			}
+			const bool want = HidePlayerHead(v);
+			if (want) {
+				if (!g_hidPlayer) logger::info("camera: head: the player's head hidden (Improved Camera's first person)");
+				HideHead(g_hidPlayer, RE::PlayerCharacter::GetSingleton());
+			} else if (g_hidPlayer) {
+				ShowHead(g_hidPlayer);
+				logger::info("camera: head: the player's head shown again ({})", v.mode == CamMode::Free ? "free camera" :
+					v.mode == CamMode::Other ? "another camera" : !v.overlay ? "overlay closed" : v.pov ? "a POV" : "third person");
+			}
 		}
 
 		struct FreeUpdate
@@ -368,6 +377,7 @@ namespace OSV::Pov
 				PlaceCamera(a_this);   // this frame's root transform comes from these
 				original(a_this, a_next);
 				PlaceCamera(a_this);
+				PlayerHead();   // the free camera is never the player's first person: a hidden head shows
 			}
 			static inline REL::Relocation<decltype(Thunk)> original;
 		};
@@ -489,6 +499,7 @@ namespace OSV::Pov
 	void Tick(bool a_playerScene)
 	{
 		g_wantPlayerHide = a_playerScene && View::Shown();
+		PlayerHead();   // any camera state, also one without an update hook here
 		if (!g_pov) return;
 		const auto actor = g_pov->actor.get();
 		const auto cam = RE::PlayerCamera::GetSingleton();

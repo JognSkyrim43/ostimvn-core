@@ -8,7 +8,8 @@ namespace OSV
 	//    with that actor's own head, hair and headgear hidden. The free camera follows the head bone every frame.
 	//    Cinematic OStim Camera, when it films the scene, is paused for it and gets the scene back after.
 	//  - Improved Camera's first person while the overlay shows: the player's head, hair and headgear are hidden, so the
-	//    camera isn't inside them (setting HideHeadFirstPerson, on by default).
+	//    camera isn't inside them (setting HideHeadFirstPerson, on by default). Only while that is the rendered view:
+	//    any other camera (free camera, POV, another state) shows the head again at once (PovHead.h).
 	// Every change is put back exactly: only what was hidden here is shown again. Game thread only.
 	namespace Pov
 	{
