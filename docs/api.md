@@ -938,6 +938,12 @@ Clear with zero. This key routes quest starts only. Direct starts and unregister
 A missing controller fails the start: OStimVN.log names why once (no such form, not a reference, or no attached script
 that extends `OStimVN_Destination`), and the story is not tried again until its flag changes or a save loads.
 OStim VN finds your subclass among the reference's attached scripts, so a parent-type cast is never needed. Watch stories cannot travel.
+Before the travel a routed story is checked for everything but furniture: a required chair or bed
+(`requires.furniture`, or `setup.furniture` with `"required": true`) is looked for at the destination, by
+`StartAtDestination`, so it may be a piece your controller enables on arrival. If it is still missing there,
+OStimVN.log names the reason once (`refused at its destination ... no-chair`), the player sees a notice naming the
+furniture, and the story backs off like a missing controller (not tried again until its flag changes or a save loads).
+Your `TravelAndStart` gets -1 and sends the cast home as on any failure.
 
 Override `int Function TravelAndStart(string scriptId, Actor[] actors, string questRun)`.
 After travel call `OStimVN.StartAtDestination(scriptId, actors, questRun)` once, returning its thread ID.

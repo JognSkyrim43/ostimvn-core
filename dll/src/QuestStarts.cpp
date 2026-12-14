@@ -924,7 +924,11 @@ namespace OSV::Quests
 				option.cast.emplace();
 				for (auto* a : cast) option.cast->push_back(a->GetHandle());
 			}
-			const bool ok = CallStatic("OStimVN", "CheckScript", [a_check, option = std::move(option)](const Var& a_result) {
+			// a story that travels first (Play: osv.destination.<the id it plays>) has its furniture checked at the
+			// destination by StartAtDestination, not here (DestinationRoute.h SourceCheck)
+			const auto& routed = t.exact ? version : t.story;
+			const auto check = SourceCheck(Scripts::GetFlag("osv.destination." + routed), Scripts::IsWatch(routed));
+			const bool ok = CallStatic("OStimVN", std::string(check).c_str(), [a_check, option = std::move(option)](const Var& a_result) {
 				auto& t = *a_check;
 				if (!g_events.Accept(t.generation)) return;
 				const auto why = a_result.IsString() ? std::string(a_result.GetString()) : std::string("invalid");
@@ -942,7 +946,7 @@ namespace OSV::Quests
 				TryNextStory(a_check);
 			}, RE::BSFixedString(version), cast);
 			if (!ok) {
-				logger::error("quests: OStimVN.CheckScript could not be called (is Scripts/OStimVN.pex installed?)");
+				logger::error("quests: OStimVN.{} could not be called (is Scripts/OStimVN.pex installed?)", check);
 				Summon::Finish(t.summons, false);
 			}
 		}
@@ -1487,6 +1491,20 @@ namespace OSV::Quests
 		g_pending.reset();
 		logger::info("quests: run {}: the start failed (story {})", run, script);
 		Scripts::SendRunEnd(script, run, -1.0f);
+	}
+
+	void RefusedAtDestination(const std::string& a_run, const std::string& a_script, const std::string& a_why, const std::string& a_notice)
+	{
+		const auto dest = Scripts::GetFlag("osv.destination." + a_script);
+		if (dest && !Scripts::IsWatch(a_script)) {
+			// once per story and flag value: the booking keeps firing, and every try would send the player there and back
+			if (g_destinationBackoff.Failed(a_script, dest)) {
+				logger::warn("quests: story {} refused at its destination {:08X}: {}. Not tried again until osv.destination.{} "
+					"changes or a save loads", a_script, FormIdOfFlag(dest), a_why, a_script);
+				if (!a_notice.empty()) Notify(a_notice);
+			}
+		}
+		FailRun(a_run);
 	}
 
 	void AbortBoundRun(std::uint64_t a_epoch)

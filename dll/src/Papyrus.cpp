@@ -64,6 +64,10 @@ namespace OSV::Papyrus
 		{
 			Safe("StartRefused", 0, [&] { Scene::StartRefused(a_id.c_str(), a_run.c_str(), a_why.c_str()); return 0; });
 		}
+		void DestinationRefused(Tag*, RE::BSFixedString a_id, RE::BSFixedString a_run, RE::BSFixedString a_why)
+		{
+			Safe("DestinationRefused", 0, [&] { Scene::DestinationRefused(a_id.c_str(), a_run.c_str(), a_why.c_str()); return 0; });
+		}
 		void ClearPendingScript(Tag*, RE::BSFixedString a_run) { Scene::ClearPendingScript(a_run.c_str()); }
 		std::int32_t ThreadState(Tag*, std::int32_t a_thread)
 		{
@@ -334,6 +338,7 @@ namespace OSV::Papyrus
 			a_vm->RegisterFunction("SetPendingScript", c, SetPendingScript);
 			a_vm->RegisterFunction("StartBlocker", c, StartBlocker);
 			a_vm->RegisterFunction("StartRefused", c, StartRefused);
+			a_vm->RegisterFunction("DestinationRefused", c, DestinationRefused);
 			a_vm->RegisterFunction("ClearPendingScript", c, ClearPendingScript);
 			a_vm->RegisterFunction("ThreadState", c, ThreadState);
 			a_vm->RegisterFunction("Log", c, Log);

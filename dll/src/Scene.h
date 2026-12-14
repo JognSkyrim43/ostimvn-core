@@ -63,6 +63,8 @@ namespace OSV
 		// not. Never waits: the game thread publishes a snapshot (StartGuard::Readiness), a VM thread returns the latest fresh one or "pending" and queues a refresh; OStimVN.psc polls it (Utility.Wait) before a start. StartRefused logs, fails a quest run, notifies.
 		std::string StartBlocker(const std::string& a_script);
 		void StartRefused(const std::string& a_script, const std::string& a_questRun, const std::string& a_why);
+		// OStimVN.StartAtDestination: the story can't play after its travel (CheckScript's key). Quests::RefusedAtDestination
+		void DestinationRefused(const std::string& a_script, const std::string& a_questRun, const std::string& a_why);
 		std::string SetPendingScript(const std::string& a_script, const std::string& a_questRun);
 		void ClearPendingScript(const std::string& a_run);
 		// OStimVN.ThreadState: 1 OStim runs the thread, 0 OStim VN's start of it still waits for OStim, -1 ended (DestinationRoute.h)

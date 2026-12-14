@@ -47,6 +47,9 @@ int main()
 		"Real loading reasons must keep the loading notice");
 	ok &= check(RefusalNotice(en, "an actor of the cast is not loaded") == en.absentSomeone && RefusalNotice(en, "other") == en.generic,
 		"Other reasons must not claim the game is loading");
+	ok &= check(RefusalNotice(en, "no-doublebed") == "The story can't start here: it needs a free double bed." &&
+		RefusalNotice(en, "no-Chair") == "The story can't start here: it needs a free chair.",
+		"a furniture refusal after a destination's travel names the furniture");
 	ok &= check(RefusalNotice(kRefusalRussian, "Колетт is not in a loaded cell").starts_with("Колетт не рядом") &&
 		&RefusalStrings("auto", "russian") == &kRefusalRussian && &RefusalStrings("de", "russian") == &kRefusalEnglish,
 		"The refusal notice must follow the overlay language");

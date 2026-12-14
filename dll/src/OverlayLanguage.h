@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -56,20 +57,23 @@ namespace OSV::OverlayLanguage
 		const char* absent;
 		const char* absentSomeone;
 		const char* generic;
+		const char* furniture;   // {} is the furniture type the story needs (a "no-<type>" reason)
 	};
 
 	inline constexpr RefusalText kRefusalEnglish{
 		"Not now: the game is still loading. Try again in a moment.",
 		"{} isn't nearby. Try again when they're close.",
 		"Someone the story needs isn't nearby. Try again when everyone is close.",
-		"Not now. Try again in a moment."
+		"Not now. Try again in a moment.",
+		"The story can't start here: it needs a free {}."
 	};
 
 	inline constexpr RefusalText kRefusalRussian{
 		"Сейчас нельзя: игра ещё загружается. Попробуйте снова через минуту.",
 		"{} не рядом. Попробуйте снова, когда персонаж будет близко.",
 		"Кто-то из нужных истории персонажей не рядом. Попробуйте снова, когда все будут близко.",
-		"Сейчас нельзя. Попробуйте снова через минуту."
+		"Сейчас нельзя. Попробуйте снова через минуту.",
+		"История не может начаться здесь: нужна свободная мебель ({})."
 	};
 
 	inline constexpr const RefusalText& RefusalStrings(std::string_view a_preference, std::string_view a_game)
@@ -86,6 +90,15 @@ namespace OSV::OverlayLanguage
 		constexpr std::string_view kCastNotLoaded = "an actor of the cast is not loaded";
 		if (a_why == "loading-screen" || a_why == "fade" || a_why == "pending" || a_why.ends_with(" has no 3D loaded")) return a_text.loading;
 		if (a_why == kCastNotLoaded) return a_text.absentSomeone;
+		if (a_why.starts_with("no-") && a_why.size() > 3) {   // CheckScript's furniture key: OStim's type, "doublebed" read as "double bed"
+			std::string type(a_why.substr(3));
+			for (auto& c : type) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));   // "no-Chair"
+			if (type.size() > 3 && type.ends_with("bed")) type.insert(type.size() - 3, " ");
+			std::string out = a_text.furniture;
+			const auto at = out.find("{}");
+			if (at != std::string::npos) out.replace(at, 2, type);
+			return out;
+		}
 		if (a_why.ends_with(kNotLoadedCell)) {
 			const auto who = a_why.substr(0, a_why.size() - kNotLoadedCell.size());
 			if (who == "the player") return a_text.loading;

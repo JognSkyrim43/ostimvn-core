@@ -24,6 +24,9 @@ namespace OSV
 		bool SelectRunScript(const std::string& a_run, const std::string& a_script);
 		bool CanStartRun(const std::string& a_run, const std::string& a_script);
 		void FailRun(const std::string& a_run, const std::string& a_known = {});
+		// StartAtDestination refused a quest run after its travel (a_why: CheckScript's key, e.g. "no-chair"). A story routed
+		// to a destination logs it and notifies once, then backs off like a broken controller. Game thread
+		void RefusedAtDestination(const std::string& a_run, const std::string& a_script, const std::string& a_why, const std::string& a_notice);
 		void AbortBoundRun(std::uint64_t a_epoch);
 		void EndRun(std::uint64_t a_epoch, const std::string& a_run, const std::string& a_script, const std::string& a_beat, bool a_completed, bool a_joining = false);
 		void OnMenu(std::uint64_t a_token, const std::string& a_story);    // the page's story menu: the player picked a story ("" = closed). Game thread

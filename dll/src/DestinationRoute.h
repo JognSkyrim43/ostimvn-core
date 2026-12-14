@@ -10,6 +10,9 @@
 // - A destination that can't be used is logged once and the story is not started again until the flag changes or a
 //   save loads (DestinationBackoff), so a booking that fires every few seconds doesn't spam the log.
 // - A controller asks OStimVN.ThreadState whether its story still plays (DestinationThreadState).
+// - A story that travels first leaves its furniture requirement to the destination (SourceCheck): the chair or bed is
+//   there, not where the booking fires, and a controller may enable it only on arrival. A refusal there is logged once
+//   and backs off like a broken controller, so the booking doesn't send the player back and forth.
 
 #include <cctype>
 #include <chrono>
@@ -57,6 +60,14 @@ namespace OSV
 		// only a player thread is registered late (OStim's player thread id is 0); an NPC thread runs when its id is given
 		if (a_thread == 0 && a_requestWaits && a_waited < kThreadStartWait) return DestinationThread::kStarting;
 		return DestinationThread::kEnded;
+	}
+
+	// The OStimVN check a quest start runs before it plays the story: CheckScript (every requirement, furniture near the
+	// cast included) or, for a story routed to a destination controller (a_destinationFlag != 0; watch stories can't
+	// travel), CheckScriptGame (all but furniture). StartAtDestination runs the full check after the travel.
+	inline std::string_view SourceCheck(std::int32_t a_destinationFlag, bool a_watch)
+	{
+		return a_destinationFlag != 0 && !a_watch ? "CheckScriptGame" : "CheckScript";
 	}
 
 	class DestinationBackoff
