@@ -924,7 +924,11 @@ namespace OSV::Quests
 				option.cast.emplace();
 				for (auto* a : cast) option.cast->push_back(a->GetHandle());
 			}
-			const bool ok = CallStatic("OStimVN", "CheckScript", [a_check, option = std::move(option)](const Var& a_result) {
+			// a story that travels first (Play: osv.destination.<the id it plays>) has its furniture checked at the
+			// destination by StartAtDestination, not here (DestinationRoute.h SourceCheck)
+			const auto& routed = t.exact ? version : t.story;
+			const auto check = SourceCheck(Scripts::GetFlag("osv.destination." + routed), Scripts::IsWatch(routed));
+			const bool ok = CallStatic("OStimVN", std::string(check).c_str(), [a_check, option = std::move(option)](const Var& a_result) {
 				auto& t = *a_check;
 				if (!g_events.Accept(t.generation)) return;
 				const auto why = a_result.IsString() ? std::string(a_result.GetString()) : std::string("invalid");
@@ -942,7 +946,7 @@ namespace OSV::Quests
 				TryNextStory(a_check);
 			}, RE::BSFixedString(version), cast);
 			if (!ok) {
-				logger::error("quests: OStimVN.CheckScript could not be called (is Scripts/OStimVN.pex installed?)");
+				logger::error("quests: OStimVN.{} could not be called (is Scripts/OStimVN.pex installed?)", check);
 				Summon::Finish(t.summons, false);
 			}
 		}

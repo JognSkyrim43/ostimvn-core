@@ -36,5 +36,11 @@ int main()
 	if (DestinationThreadState(0, false, true, kThreadStartWait) != T::kEnded) return 19;   // OStim dropped the start
 	if (DestinationThreadState(-1, false, true, seconds(1)) != T::kEnded) return 20;
 	if (DestinationThreadState(4, false, true, seconds(1)) != T::kEnded) return 21;   // an NPC thread that ended
+
+	// R2 bug B: a booked story whose chair or bed is at its destination was refused where the booking fired (no-Chair).
+	// It checks all but furniture before the travel; stories without a destination and watch stories check it all.
+	if (SourceCheck(-28809168, false) != "CheckScriptGame") return 22;
+	if (SourceCheck(0, false) != "CheckScript") return 23;
+	if (SourceCheck(-28809168, true) != "CheckScript") return 24;
 	return 0;
 }
