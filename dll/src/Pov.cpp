@@ -8,13 +8,17 @@
 //
 // POV: the free camera (FreeCameraState) is placed at the actor's eyes after each of its updates. Up is the neck-to-head
 // direction; forward is taken from the eye bone (NPCEyeBone) when the skeleton has one, else from the actor's heading,
-// and is then kept in the head bone's own frame, so it turns with the head. Creatures: the race's head bone ("NPC Head
+// and is then kept in the head bone's own frame, so it turns with the head. With PovFocus on, the view instead follows
+// a focus point on the nearest partner (PovAim.h), smoothed every frame, clamped to a cone around that head facing;
+// the mouse's turns of the free camera become an offset that eases back. Creatures: the race's head bone ("NPC Head
 // [Head]", else a node named like a head), the view a little in front of it; a skeleton without one is not offered.
 // Cinematic OStim Camera: when it films the scene, its scene is let go (SceneEndedBy) and held for OStimVN while a POV
 // runs, then handed back as OStim's (as COC's own script starts one). Improved Camera needs nothing: the free camera is
 // not its first person, and it takes over again when the free camera ends.
 #include "Pov.h"
 #include "PovHead.h"
+#include "PovAim.h"
+#include "Scenes.h"
 #include "Common.h"
 #include "Settings.h"
 #include "View.h"
@@ -118,11 +122,52 @@ namespace OSV::Pov
 			return nullptr;
 		}
 
+		// the contact area: the genital bone (SOS / XPMSSE) when the skeleton has one, else the pelvis
+		RE::NiAVObject* FindContactNode(RE::NiAVObject* a_root)
+		{
+			if (!a_root) return nullptr;
+			for (const char* n : { "NPC Genitals01 [Gen01]", "VaginaB1", "Clitoral1", "NPC Pelvis [Pelv]", "NPC Pelvis", "Pelvis" })
+				if (const auto node = a_root->GetObjectByName(n)) return node;
+			return nullptr;
+		}
+
 		RE::NiPoint3 Norm(const RE::NiPoint3& a_v)
 		{
 			const auto l = a_v.Length();
 			return l > 0.0001f ? a_v / l : RE::NiPoint3{ 0.0f, 1.0f, 0.0f };
 		}
+
+		aim::V3 V(const RE::NiPoint3& a_p) { return { a_p.x, a_p.y, a_p.z }; }
+		RE::NiPoint3 P(const aim::V3& a_v) { return { a_v.x, a_v.y, a_v.z }; }
+
+		long long NowMs()
+		{
+			return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+		}
+
+		// an actor's bones for the focus, found again when its 3D changes
+		struct Bones
+		{
+			RE::NiAVObject*               root = nullptr;
+			RE::NiPointer<RE::NiAVObject> head, contact;
+
+			bool Get(RE::Actor* a_actor, RE::NiPoint3& a_head, RE::NiPoint3& a_contact)
+			{
+				if (!a_actor || !a_actor->Is3DLoaded()) return false;
+				const auto r = a_actor->Get3D(false);
+				if (!r) return false;
+				if (r != root) {
+					root = r;
+					head.reset(FindHeadNode(r));
+					contact.reset(FindContactNode(r));
+				}
+				if (!head) return false;
+				a_head = head->world.translate;
+				// no pelvis bone (some creatures): halfway between the feet and the head
+				a_contact = contact ? contact->world.translate : (r->world.translate + a_head) * 0.5f;
+				return true;
+			}
+		};
 
 		// ---------------------------------------------------------------- the POV
 		struct PovState
@@ -140,6 +185,18 @@ namespace OSV::Pov
 			RE::NiPoint3    localUp;
 			RE::NiPoint3    smoothForward;
 			bool            smoothed = false;
+			// the focus (PovAim.h): the partner looked at, the scene's pose, and the smoothed point and direction
+			RE::ActorHandle partner;
+			Bones           ownBones, partnerBones;
+			aim::Pose       pose = aim::Pose::Unknown;
+			std::string     sceneId;
+			bool            tracking = false;   // focus and look below hold a value
+			aim::V3         focus, look;
+			long long       lastMs = 0;         // the last camera update (for the smoothing's time step)
+			// the player's mouse: an offset on top of the tracked direction, easing back after the mouse stops
+			float           offPitch = 0.0f, offYaw = 0.0f;
+			long long       inputMs = 0;
+			std::optional<RE::BSTPoint2<float>> written;   // the rotation written last (a change since is the mouse)
 		};
 		std::optional<PovState> g_pov;
 		std::uint64_t           g_povSeq = 0;
@@ -281,7 +338,7 @@ namespace OSV::Pov
 		}
 
 		// where the eyes are and where they look, this frame
-		bool EyeFrame(PovState& a_pov, RE::NiPoint3& a_at, RE::NiPoint3& a_forward)
+		bool EyeFrame(PovState& a_pov, RE::NiPoint3& a_at, RE::NiPoint3& a_forward, RE::NiPoint3& a_up)
 		{
 			const auto actor = a_pov.actor.get();
 			if (!actor || !actor->Is3DLoaded()) return false;
@@ -327,18 +384,127 @@ namespace OSV::Pov
 				a_pov.smoothForward = Norm(a_pov.smoothForward * 0.7f + fwd * 0.3f);
 			}
 			a_forward = a_pov.smoothForward;
+			a_up = up;
+			return true;
+		}
+
+		// the nearest other actor of the scene (by the contact bones; the partner the POV looks at)
+		RE::Actor* NearestPartner(RE::Actor* a_pov, const std::vector<RE::Actor*>& a_actors)
+		{
+			if (!a_pov) return nullptr;
+			const auto at = [](RE::Actor* a) {
+				const auto r = a->Is3DLoaded() ? a->Get3D(false) : nullptr;
+				const auto c = r ? FindContactNode(r) : nullptr;
+				return c ? c->world.translate : a->GetPosition();
+			};
+			const auto from = at(a_pov);
+			RE::Actor* best = nullptr;
+			float      bestD = 0.0f;
+			for (const auto a : a_actors) {
+				if (!a || a == a_pov || !a->Is3DLoaded()) continue;
+				const float d = at(a).GetDistance(from);
+				if (!best || d < bestD) {
+					best = a;
+					bestD = d;
+				}
+			}
+			return best;
+		}
+
+		aim::Pose AimPose(const std::string& a_sceneId)
+		{
+			switch (Scenes::PoseOf(a_sceneId)) {
+			case PoseClass::Pose::Standing: return aim::Pose::Standing;
+			case PoseClass::Pose::Low: return aim::Pose::Low;
+			case PoseClass::Pose::Lying: return aim::Pose::Lying;
+			default: return aim::Pose::Unknown;
+			}
+		}
+
+		// what the POV focuses on in this scene: the nearest partner and the pose (a transition keeps the last ones)
+		void Refocus(PovState& a_pov, const std::vector<RE::Actor*>& a_actors, const std::string& a_sceneId)
+		{
+			a_pov.sceneId = a_sceneId;
+			if (!a_sceneId.empty() && Scenes::IsTransition(a_sceneId)) return;
+			if (const auto p = AimPose(a_sceneId); p != aim::Pose::Unknown || a_pov.pose == aim::Pose::Unknown) a_pov.pose = p;
+			const auto actor = a_pov.actor.get();
+			const auto partner = NearestPartner(actor.get(), a_actors);
+			const auto was = a_pov.partner.get();
+			a_pov.partner = partner ? partner->GetHandle() : RE::ActorHandle{};
+			if (!GetSettings().povFocus) return;
+			if (partner && partner != was.get())
+				logger::info("camera: pov: focus on {} ({})", Name(partner), PoseClass::Name(static_cast<PoseClass::Pose>(a_pov.pose)));
+			else if (!partner)
+				logger::info("camera: pov: no one else in the scene; the view follows the head");
+		}
+
+		// the tracked look direction this frame (false: no focus, the head's facing stays)
+		bool Track(PovState& a_pov, const RE::NiPoint3& a_eye, const RE::NiPoint3& a_fwd, const RE::NiPoint3& a_up, float a_dt, aim::V3& a_dir)
+		{
+			const auto& s = GetSettings();
+			if (!s.povFocus) return false;
+			const auto actor = a_pov.actor.get();
+			const auto partner = a_pov.partner.get();
+			RE::NiPoint3 ownHead, ownContact, partnerHead, partnerContact;
+			if (!partner || !a_pov.ownBones.Get(actor.get(), ownHead, ownContact) ||
+				!a_pov.partnerBones.Get(partner.get(), partnerHead, partnerContact)) {
+				a_pov.tracking = false;
+				return false;
+			}
+			aim::Scene sc{ V(a_eye), V(a_fwd), V(a_up), V(ownContact), V(partnerHead), V(partnerContact), a_pov.pose };
+			const auto target = aim::Focus(sc);
+			const float tau = std::max(0.01f, static_cast<float>(s.povFocusSettleMs) / 1000.0f / 3.0f);   // ~95% in the settle time
+			if (!a_pov.tracking) {
+				a_pov.focus = target;
+				a_pov.look = aim::Clamp(target - sc.eye, sc.forward, sc.up);
+				a_pov.tracking = true;
+			} else {
+				a_pov.focus = aim::Lerp(a_pov.focus, target, aim::Follow(a_dt, tau * 0.6f));   // the bones' jitter
+				const auto want = aim::Clamp(a_pov.focus - sc.eye, sc.forward, sc.up);
+				a_pov.look = aim::Clamp(aim::Lerp(a_pov.look, want, aim::Follow(a_dt, tau)), sc.forward, sc.up);
+			}
+			a_dir = a_pov.look;
 			return true;
 		}
 
 		void PlaceCamera(RE::FreeCameraState* a_free)
 		{
 			if (!g_pov || !a_free) return;
-			RE::NiPoint3 at, fwd;
-			if (!EyeFrame(*g_pov, at, fwd)) return;
+			auto& pov = *g_pov;
+			const auto now = NowMs();
+			const float dt = pov.lastMs ? std::clamp(static_cast<float>(now - pov.lastMs) / 1000.0f, 0.0f, 0.25f) : 0.0f;
+			pov.lastMs = now;
+			const bool focusOn = GetSettings().povFocus;
+			// the mouse turned the free camera since the last write: that turn becomes the look offset
+			if (focusOn && pov.written) {
+				const float dp = a_free->rotation.x - pov.written->x;
+				const float dy = aim::WrapPi(a_free->rotation.y - pov.written->y);
+				if (std::fabs(dp) > 1e-5f || std::fabs(dy) > 1e-5f) {
+					pov.offPitch = std::clamp(pov.offPitch + dp, -1.2f, 1.2f);
+					pov.offYaw = std::clamp(aim::WrapPi(pov.offYaw + dy), -1.6f, 1.6f);
+					pov.inputMs = now;
+				}
+			}
+			RE::NiPoint3 at, fwd, up;
+			if (!EyeFrame(pov, at, fwd, up)) return;
 			a_free->translation = at;
-			a_free->rotation.x = std::atan2(-fwd.z, std::hypot(fwd.x, fwd.y));
-			a_free->rotation.y = std::atan2(fwd.x, fwd.y);
-			if (const auto actor = g_pov->actor.get()) HideHead(g_hidPov, actor.get());
+			aim::V3 dir;
+			if (focusOn && Track(pov, at, fwd, up, dt, dir)) {
+				// the offset eases back to the focus ~2 s after the mouse stops
+				if (now - pov.inputMs > 300) {
+					const float k = 1.0f - aim::Follow(dt, 0.6f);
+					pov.offPitch *= k;
+					pov.offYaw *= k;
+				}
+				const float pitch = std::atan2(-dir.z, std::hypot(dir.x, dir.y)) + pov.offPitch;
+				a_free->rotation.x = std::clamp(pitch, -1.5f, 1.5f);
+				a_free->rotation.y = std::atan2(dir.x, dir.y) + pov.offYaw;
+			} else {
+				a_free->rotation.x = std::atan2(-fwd.z, std::hypot(fwd.x, fwd.y));
+				a_free->rotation.y = std::atan2(fwd.x, fwd.y);
+			}
+			pov.written = a_free->rotation;
+			if (const auto actor = pov.actor.get()) HideHead(g_hidPov, actor.get());
 		}
 
 		// the player's head: hidden only while the rendered view is the player's own first person (PovHead.h). Asked
@@ -464,7 +630,12 @@ namespace OSV::Pov
 			a_err = "no head to look from";
 			return false;
 		}
-		if (g_pov && g_pov->id == IdOf(actor)) return true;
+		if (g_pov && g_pov->id == IdOf(actor)) {
+			// the same view again: look at the focus again (the mouse's offset goes, the partner is chosen again)
+			g_pov->offPitch = g_pov->offYaw = 0.0f;
+			Refocus(*g_pov, a_actors, CurrentSceneId());
+			return true;
+		}
 		const auto race = actor->GetRace();
 		PovState next;
 		next.actor = actor->GetHandle();
@@ -476,11 +647,17 @@ namespace OSV::Pov
 			next.enteredFree = g_pov->enteredFree;
 			next.pushedContext = g_pov->pushedContext;
 			next.freeBefore = g_pov->freeBefore;
+			// the look glides from where it was to the new actor's focus
+			next.tracking = g_pov->tracking;
+			next.look = g_pov->look;
+			next.focus = g_pov->focus;
+			Refocus(next, a_actors, CurrentSceneId());
 			g_pov = next;
 			logger::info("camera: pov: {}'s view{}", Name(actor), next.creature ? " (a creature)" : "");
 			return true;
 		}
 		ShowHead(g_hidPlayer);
+		Refocus(next, a_actors, CurrentSceneId());
 		g_pov = next;
 		const auto seq = ++g_povSeq;
 		const auto name = Name(actor);
@@ -510,6 +687,8 @@ namespace OSV::Pov
 			g_pov->enteredFree = false;
 			g_pov->freeBefore.reset();
 			EndPov("another mod took the camera", Scene::Actors(), CurrentSceneId());
+		} else if (const auto id = CurrentSceneId(); id != g_pov->sceneId) {
+			Refocus(*g_pov, Scene::Actors(), id);   // a new scene: the view glides to its focus
 		}
 	}
 

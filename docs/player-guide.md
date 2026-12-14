@@ -137,8 +137,9 @@ interface (the **OStim** button), the key is left to Prism.
   shot on its own clock, as before.
 - **The camera selector** (the camera button on the panel, or **C**): **Cinematic** is whatever films the scene
   (Cinematic OStim Camera, OStim's camera, Improved Camera). Each actor's name is the view from their eyes: the
-  camera sits at their head, looks where they look and turns with them, and their own head, hair and headgear are
-  hidden so they don't block it. Creatures work when their skeleton has a head bone; one without isn't listed. The
+  camera sits at their head and moves with it, looks at the action (the nearest partner's face and where the bodies
+  meet, gliding there as the scene changes; the mouse looks around and the view drifts back after about 2 seconds),
+  and their own head, hair and headgear are hidden so they don't block it. Creatures work when their skeleton has a head bone; one without isn't listed. The
   choice holds for the scene (if another camera mod takes the camera away, the panel asks for the view again a few
   times) and goes back to Cinematic when the scene ends. Cinematic OStim Camera pauses while you look through someone's
   eyes and picks the scene up again when you go back. Not in VR, and not in watch stories (they have **Look at**).
@@ -247,6 +248,8 @@ The log is `Documents\My Games\Skyrim Special Edition\SKSE\OStimVN.log`.
 - `LogLevel`: how much goes to `OStimVN.log`;
 - `PollMs`: how often the panel refreshes while a scene runs (milliseconds);
 - `SkyrimNetMemory`, `SkyrimNetAutoMemory`: the two SkyrimNet settings (1 on, 0 off; the MCM's win);
+- `PovFocus` (and `PovFocusSettleMs`, default 400): the view from an actor's eyes follows the action (the nearest
+  partner's face and where the bodies meet) and glides there; 0 looks where the head faces;
 - `CameraReframe` (and `CameraReframeDelayMs`, default 500), `HideHeadFirstPerson`, `SceneWarmth`, `QuestGiverMarkers`: the
   settings above (the MCM's win); `QuestGiverMarkerModel`: the marker's model, a path under `meshes`;
 - `[Dev] Commands`: developer console commands; leave it at 0.

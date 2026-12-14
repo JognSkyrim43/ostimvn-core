@@ -4,8 +4,10 @@ namespace OSV
 {
 	// The scene's view (Pov.cpp; docs/player-guide.md "Camera"): the page's camera selector and the head hiding.
 	//  - "cinematic": whatever films the scene (Cinematic OStim Camera, OStim's camera, Improved Camera). The default.
-	//  - an actor's form id (8 hex digits): a first-person view from that actor's head, looking where their head faces,
-	//    with that actor's own head, hair and headgear hidden. The free camera follows the head bone every frame.
+	//  - an actor's form id (8 hex digits): a first-person view from that actor's head, with that actor's own head, hair
+	//    and headgear hidden. The free camera sits at the eyes every frame; it looks at the nearest partner's face and the
+	//    contact area, smoothed (setting PovFocus, PovAim.h), else where the head faces. The mouse adds an offset that
+	//    eases back. The same view pressed again, or a new scene, chooses the partner again.
 	//    Cinematic OStim Camera, when it films the scene, is paused for it and gets the scene back after.
 	//  - Improved Camera's first person while the overlay shows: the player's head, hair and headgear are hidden, so the
 	//    camera isn't inside them (setting HideHeadFirstPerson, on by default). Only while that is the rendered view:

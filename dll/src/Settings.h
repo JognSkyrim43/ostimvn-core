@@ -31,6 +31,10 @@ namespace OSV
 		// kneeling / sitting, lying), so the camera doesn't keep the old framing (Camera.cpp, Reframe; needs COC's CutNow)
 		bool          cameraReframe = true;
 		std::uint32_t cameraReframeMs = 500;
+		// a POV (an actor's eyes, Pov.cpp) follows the action: it looks at the nearest partner's face and the contact area,
+		// smoothed so it settles in about this long (PovAim.h); off: it looks where the head faces
+		bool          povFocus = true;
+		std::uint32_t povFocusSettleMs = 400;
 		bool          hideHeadFirstPerson = true;   // Improved Camera's first person while the overlay shows: the player's head, hair, headgear hidden (Pov.cpp)
 		bool          sceneWarmth = true;       // survival mods: the player doesn't get colder during OStim VN's scenes (Warmth.cpp)
 		bool          questGiverMarkers = true;   // a small marker above NPCs who offer a [VN] start topic now (GiverMarkers.cpp)
