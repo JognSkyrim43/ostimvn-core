@@ -9,6 +9,7 @@
 // replay), SceneStart.cpp (start requests, Play, Chain) and SceneWatch.cpp (watch stories); SceneInternal.h.
 #include "SceneInternal.h"
 #include "Pov.h"
+#include "Framing.h"
 #include "QuestMarkers.h"
 #include "Warmth.h"
 #include "Summon.h"
@@ -551,6 +552,7 @@ namespace OSV::Scene
 			if (!g_watch) {
 				const auto endedEpoch = g_epoch.load();
 				Camera::AfterPlayerSceneEnd([endedEpoch]() { return g_epoch.load() == endedEpoch && !g_active.load(); });
+				EndPlacement::AfterScene(Framing::LastPartners(), [endedEpoch]() { return g_epoch.load() == endedEpoch && !g_active.load(); });
 			}
 			logger::info("scene end (thread {})", a_id);
 			g_test.clear();

@@ -31,6 +31,9 @@
 //                                (the Director undoes a step with them on Back)
 //   event {script, kind, beat, choice, completed, sceneEpoch} -> story lifetime and quest ModEvents (kind start / beat /
 //                                choice / back / end / endbeat: a watch story is on an end beat, so its thread ending counts as completed)
+//   frame {beat, why, visit, sceneEpoch} -> a choice prompt, the end panel, an effect beat or a transition clip is on the
+//                                page: the view is checked a moment later and our story shot replaces one that shows
+//                                none of the actors, for this page (Framing.cpp)
 //   log {level, msg}          -> one line in OStimVN.log
 //   menu {token, story}       -> the story menu of a quest start (QuestStarts.cpp): the story the player picked, "" = closed
 //   settings {set?}           -> the overlay's own settings (Settings.cpp PageSettings); with `set` (a partial object)
@@ -47,6 +50,7 @@
 #include "Test.h"
 #include "Dispatcher.h"
 #include "Pov.h"
+#include "Framing.h"
 
 namespace OSV::Dispatcher
 {
@@ -162,6 +166,7 @@ namespace OSV::Dispatcher
 				const auto script = Scripts::CanonicalId(args.value("script", std::string()));
 				const auto kind = args.value("kind", std::string());
 				const auto beat = Scripts::CanonicalBeat(script, args.value("beat", std::string()));
+				if (kind == "beat" || kind == "choice" || kind == "back") Framing::Release(kind == "choice" ? "a choice was made" : "the next page");
 				if (kind == "start") {
 					Scene::StoryStarted(script, args.value("sceneEpoch", std::uint64_t{ 0 }));
 				} else if (kind == "beat") {
@@ -179,6 +184,8 @@ namespace OSV::Dispatcher
 				} else if (kind == "end") {
 					Scene::StoryEnded(script, args.value("sceneEpoch", std::uint64_t{ 0 }), beat, args.value("completed", false), args.value("failed", false));
 				}
+			} else if (op == "frame") {
+				Framing::Page(args.value("sceneEpoch", std::uint64_t{ 0 }), args.value("visit", 0), args.value("beat", std::string()), args.value("why", std::string()));
 			} else if (op == "settings") {
 				if (args.contains("set")) ok = SetPageSettings(args["set"], err);
 				data = PageSettings();

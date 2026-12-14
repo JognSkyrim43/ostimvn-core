@@ -154,6 +154,8 @@ add_commonlibsse_plugin(${PROJECT_NAME}
 		src/ToyGuard.cpp
 		src/Camera.cpp
 		src/Pov.cpp
+		src/Framing.cpp
+		src/EndPlacement.cpp
 		src/Warmth.cpp
 		src/GiverMarkers.cpp
 		src/Dispatcher.cpp

@@ -1,0 +1,429 @@
+// The story page's framing check: see Framing.h. The verdict's rules are FrameCheck.h (unit-tested).
+#include "Framing.h"
+#include "FrameCheck.h"
+#include "Ray.h"
+#include "Camera.h"
+#include "Pov.h"
+#include "Scene.h"
+#include "View.h"
+
+namespace OSV::Framing
+{
+	namespace
+	{
+		using Var = RE::BSScript::Variable;
+		constexpr auto kFreeContext = RE::ControlMap::InputContextID::kTFCMode;
+		constexpr int  kFirstCheckMs = 900;     // after the page shows: the camera's cut for the new scene has landed
+		constexpr int  kSecondCheckMs = 4000;   // once more while the page stays up (a cinematic cut after the first)
+		constexpr long long kHandQuietMs = 8000;   // the player turned the camera by hand this recently: left alone
+
+		const char* kBones[] = { "NPC Head [Head]", "NPC Spine2 [Spn2]", "NPC Spine1 [Spn1]", "NPC Pelvis [Pelv]", "NPC L UpperArm [LUar]",
+			"NPC R UpperArm [RUar]", "NPC L Thigh [LThg]", "NPC R Thigh [RThg]", "NPC L Calf [LClf]", "NPC R Calf [RClf]" };
+
+		long long NowMs()
+		{
+			return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+		}
+
+		std::atomic<long long> g_handAt{ 0 };   // the last time the player turned or moved the camera by hand
+
+		class HandSink final : public RE::BSTEventSink<RE::InputEvent*>
+		{
+		public:
+			RE::BSEventNotifyControl ProcessEvent(RE::InputEvent* const* a_events, RE::BSTEventSource<RE::InputEvent*>*) override
+			{
+				if (!a_events) return RE::BSEventNotifyControl::kContinue;
+				const bool cursor = View::CursorOn();   // the mouse moves the page's cursor then, not the camera
+				const auto cam = RE::PlayerCamera::GetSingleton();
+				const bool free = cam && cam->IsInFreeCameraMode();
+				const auto ue = RE::UserEvents::GetSingleton();
+				for (auto e = *a_events; e; e = e->next) {
+					switch (e->GetEventType()) {
+					case RE::INPUT_EVENT_TYPE::kMouseMove:
+						if (!cursor) g_handAt = NowMs();
+						break;
+					case RE::INPUT_EVENT_TYPE::kThumbstick:
+						if (const auto t = static_cast<RE::ThumbstickEvent*>(e); t->IsRight() || free) {
+							if (t->xValue != 0.0f || t->yValue != 0.0f) g_handAt = NowMs();
+						}
+						break;
+					case RE::INPUT_EVENT_TYPE::kButton:
+						if (const auto b = e->AsButtonEvent(); free && ue && b && b->IsPressed()) {
+							const auto& name = b->QUserEvent();
+							if (name == ue->forward || name == ue->back || name == ue->strafeLeft || name == ue->strafeRight) g_handAt = NowMs();
+						}
+						break;
+					default: break;
+					}
+				}
+				return RE::BSEventNotifyControl::kContinue;
+			}
+		};
+
+		struct Held
+		{
+			bool        on = false;
+			bool        enteredFree = false;
+			bool        pushedContext = false;
+			bool        coc = false;   // Cinematic OStim Camera was paused for it
+			std::string beat;
+		};
+		Held                          g_held;
+		std::uint64_t                 g_seq = 0;       // bumps on each page, release and scene end: late checks are dropped
+		std::string                   g_lastPage;      // "<epoch>:<visit>": one check per page
+		bool                          g_actedThisPage = false;
+		std::vector<RE::ActorHandle>  g_partners;
+
+		void After(int a_ms, std::function<void()> a_fn)
+		{
+			std::thread([a_ms, fn = std::move(a_fn)]() {
+				std::this_thread::sleep_for(std::chrono::milliseconds(a_ms));
+				SKSE::GetTaskInterface()->AddTask(fn);
+			}).detach();
+		}
+
+		class Callback : public RE::BSScript::IStackCallbackFunctor
+		{
+		public:
+			explicit Callback(std::function<void(Var)> a_then) :
+				_then(std::move(a_then)) {}
+			void operator()(Var a_result) override
+			{
+				SKSE::GetTaskInterface()->AddTask([then = _then, r = std::move(a_result)]() { then(r); });
+			}
+			void SetObject(const RE::BSTSmartPointer<RE::BSScript::Object>&) override {}
+
+		private:
+			std::function<void(Var)> _then;
+		};
+
+		bool CocLoaded() { return GetModuleHandleW(L"CinematicOStimCamera.dll") != nullptr; }
+		bool IcLoaded() { return GetModuleHandleW(L"ImprovedCameraSE.dll") != nullptr || GetModuleHandleW(L"ImprovedCamera.dll") != nullptr; }
+
+		// is Cinematic OStim Camera filming now? a_then(false) without it
+		void CocFilming(std::function<void(bool)> a_then)
+		{
+			if (!CocLoaded()) return a_then(false);
+			const auto vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
+			RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> cb{ new Callback([then = a_then](Var r) {
+				then(r.IsBool() ? r.GetBool() : r.IsInt() ? r.GetSInt() != 0 : false);
+			}) };
+			const auto args = RE::MakeFunctionArguments();
+			if (!vm || !vm->DispatchStaticCall("CinematicOStimCamera", "IsActive", args, cb)) a_then(false);
+		}
+
+		// the player's own eyes: the first-person state, or Improved Camera's first person (third person zoomed in under its limit)
+		bool FirstPerson(RE::PlayerCamera* a_cam)
+		{
+			if (a_cam->IsInFirstPerson()) return true;
+			if (!IcLoaded() || !a_cam->IsInThirdPerson()) return false;
+			const auto tp = static_cast<RE::ThirdPersonState*>(a_cam->currentState.get());
+			const auto min = RE::GetINISetting("fMinCurrentZoom:Camera");
+			return tp->currentZoomOffset < (min ? min->data.f : -0.2f) + 0.03f;
+		}
+
+		const char* StateName(RE::PlayerCamera* a_cam)
+		{
+			if (!a_cam || !a_cam->currentState) return "none";
+			switch (a_cam->currentState->id) {
+			case RE::CameraState::kFirstPerson: return "first person";
+			case RE::CameraState::kFree: return "free camera";
+			case RE::CameraState::kThirdPerson: return "third person";
+			case RE::CameraState::kFurniture: return "furniture";
+			case RE::CameraState::kAnimated: return "animated";
+			default: return "other";
+			}
+		}
+
+		FrameCheck::Verdict Judge(const std::vector<RE::Actor*>& a_actors, bool a_firstPerson, std::string& a_detail)
+		{
+			const auto camera = RE::Main::WorldRootCamera();
+			if (!camera) return FrameCheck::Verdict::NoActors;
+			const auto at = camera->world.translate;
+			const RE::NiRect<float> port{ 0.0f, 1.0f, 1.0f, 0.0f };
+			const auto pc = RE::PlayerCharacter::GetSingleton();
+			std::vector<FrameCheck::ActorSight> sights;
+			for (const auto actor : a_actors) {
+				if (!actor->Get3D()) continue;
+				FrameCheck::ActorSight s;
+				s.player = actor == pc;
+				for (const auto bone : kBones) {
+					const auto root = actor->Get3D();
+					if (const auto node = root->GetObjectByName(bone)) s.nearestBone = std::min(s.nearestBone, node->world.translate.GetDistance(at));
+				}
+				// the player's own body is not in the way of the player's own eyes
+				std::vector<RE::Actor*> blockers;
+				for (const auto other : a_actors)
+					if (other != actor && !(a_firstPerson && other == pc)) blockers.push_back(other);
+				const auto look = [&](const RE::NiPoint3& p, bool& inView, bool& clear) {
+					float x = 0, y = 0, z = 0;
+					RE::NiCamera::WorldPtToScreenPt3(camera->GetRuntimeData().worldToCam, port, p, x, y, z, 1e-5f);
+					inView = FrameCheck::OnScreen(x, y, z, p.GetDistance(at));
+					const auto line = inView ? Ray::ClearTo(at, p, actor, blockers) : std::optional<bool>(false);
+					clear = line.value_or(true);   // no answer from the world: trust the projection
+				};
+				look(Ray::Bone(actor, "NPC Head [Head]", 0.9f), s.headInView, s.headClear);
+				look(Ray::Bone(actor, "NPC Spine2 [Spn2]", 0.6f), s.chestInView, s.chestClear);
+				const char* name = actor->GetDisplayFullName();
+				a_detail += fmt::format("{}{}: head {}{}, chest {}{}, nearest bone {:.0f}", a_detail.empty() ? "" : "; ", name ? name : "?",
+					s.headInView ? "in frame" : "out of frame", s.headInView && !s.headClear ? " but hidden" : "",
+					s.chestInView ? "in frame" : "out of frame", s.chestInView && !s.chestClear ? " but hidden" : "", s.nearestBone);
+				sights.push_back(s);
+			}
+			// a camera inside or behind a wall: the line from the actors' middle to it is blocked (actors looked past)
+			bool walled = false;
+			if (!sights.empty()) {
+				RE::NiPoint3 mid{};
+				for (const auto actor : a_actors) mid += Ray::Bone(actor, "NPC Spine2 [Spn2]", 0.6f);
+				mid /= static_cast<float>(a_actors.size());
+				walled = !Ray::ClearTo(mid, at, nullptr, {}).value_or(true);
+				if (walled) a_detail += "; a wall between them and the camera";
+			}
+			return FrameCheck::Judge(sights, a_firstPerson, walled);
+		}
+
+		// ---- the story shot: the free camera at the first spot with a clear view of every face (MainShotFree's method)
+		struct Spot
+		{
+			const char*  name;
+			RE::NiPoint3 at;
+		};
+
+		void Place(RE::PlayerCamera* a_cam, const RE::NiPoint3& a_at, const RE::NiPoint3& a_look)
+		{
+			if (!a_cam->IsInFreeCameraMode()) return;
+			const auto free = static_cast<RE::FreeCameraState*>(a_cam->currentState.get());
+			const auto look = a_look - a_at;
+			free->translation = a_at;
+			free->rotation.x = std::atan2(-look.z, std::hypot(look.x, look.y));
+			free->rotation.y = std::atan2(look.x, look.y);
+		}
+
+		void Shoot(std::uint64_t a_seq, bool a_coc)
+		{
+			if (a_seq != g_seq) return;
+			const auto cam = RE::PlayerCamera::GetSingleton();
+			const auto pc = RE::PlayerCharacter::GetSingleton();
+			const auto actors = Scene::Actors();
+			if (!cam || !pc || actors.empty()) return;
+			RE::NiPoint3 centre{}, look{}, playerChest{}, partnerChest{};
+			int partners = 0;
+			bool havePlayer = false;
+			float spread = 0.0f;
+			for (const auto a : actors) {
+				const auto chest = Ray::Bone(a, "NPC Spine2 [Spn2]", 0.6f);
+				centre += chest;
+				look += (chest + Ray::Bone(a, "NPC Head [Head]", 0.9f)) * 0.5f;
+				if (a == pc) {
+					playerChest = chest;
+					havePlayer = true;
+				} else {
+					partnerChest += chest;
+					++partners;
+				}
+			}
+			const float n = static_cast<float>(actors.size());
+			centre /= n;
+			look /= n;
+			for (const auto a : actors) spread = std::max(spread, Ray::Bone(a, "NPC Spine2 [Spn2]", 0.6f).GetDistance(centre));
+			if (partners) partnerChest /= static_cast<float>(partners);
+			RE::NiPoint3 d = havePlayer && partners ? partnerChest - playerChest : RE::NiPoint3{ std::sin(pc->GetAngleZ()), std::cos(pc->GetAngleZ()), 0.0f };
+			d.z = 0.0f;
+			if (d.Length() < 1.0f) d = { std::sin(pc->GetAngleZ()), std::cos(pc->GetAngleZ()), 0.0f };
+			d /= d.Length();
+			const RE::NiPoint3 s{ d.y, -d.x, 0.0f }, up{ 0.0f, 0.0f, 1.0f };
+			const float r = std::clamp(150.0f + spread, 150.0f, 320.0f);
+			const std::vector<Spot> spots{
+				{ "from the right side", centre + s * r + up * 35.0f },
+				{ "from the left side", centre - s * r + up * 35.0f },
+				{ "from behind the partner, right", centre + s * (r * 0.7f) + d * (r * 0.7f) + up * 55.0f },
+				{ "from behind the partner, left", centre - s * (r * 0.7f) + d * (r * 0.7f) + up * 55.0f },
+				{ "over the player's right shoulder", centre + s * (r * 0.7f) - d * (r * 0.7f) + up * 55.0f },
+				{ "over the player's left shoulder", centre - s * (r * 0.7f) - d * (r * 0.7f) + up * 55.0f },
+				{ "from above", centre + s * 60.0f + up * (r + 40.0f) },
+			};
+			const Spot* pick = nullptr;
+			const Spot* best = nullptr;
+			int bestClear = -1;
+			bool known = true;
+			for (const auto& spot : spots) {
+				const auto inside = Ray::ClearTo(centre + up * 20.0f, spot.at, nullptr, {});   // the spot isn't behind a wall or in one
+				if (!inside) {
+					known = false;
+					break;
+				}
+				if (!*inside) continue;
+				bool tooNear = false;
+				for (const auto a : actors)
+					for (const auto bone : kBones)
+						if (const auto root = a->Get3D(); root && root->GetObjectByName(bone) &&
+							root->GetObjectByName(bone)->world.translate.GetDistance(spot.at) < FrameCheck::kInside * 2.0f) tooNear = true;
+				if (tooNear) continue;
+				int clear = 0;
+				for (const auto a : actors) {
+					std::vector<RE::Actor*> blockers;
+					for (const auto o : actors) if (o != a) blockers.push_back(o);
+					if (Ray::ClearTo(spot.at, Ray::Bone(a, "NPC Head [Head]", 0.9f), a, blockers).value_or(false)) ++clear;
+				}
+				if (clear > bestClear) {
+					bestClear = clear;
+					best = &spot;
+				}
+				if (clear == static_cast<int>(actors.size())) {
+					pick = &spot;
+					break;
+				}
+			}
+			const auto& use = pick ? *pick : best ? *best : spots.front();
+			bool entered = false;
+			if (!cam->IsInFreeCameraMode()) {
+				cam->ToggleFreeCameraMode(false);
+				if (!cam->IsInFreeCameraMode()) {
+					logger::warn("camera: framing: the free camera could not be entered; the view is left as it is");
+					if (a_coc) Pov::ResumeCinematic(actors, Scene::CurrentSceneId());
+					return;
+				}
+				entered = true;
+			}
+			g_held.on = true;
+			g_held.coc = a_coc;
+			g_held.enteredFree = entered;
+			if (entered) {
+				if (const auto map = RE::ControlMap::GetSingleton()) {
+					map->PushInputContext(kFreeContext);
+					g_held.pushedContext = true;
+				}
+			}
+			Place(cam, use.at, look);
+			// again a few frames later: a camera state that was just entered sets itself up on its first update, and a
+			// paused Cinematic OStim Camera leaves its own free camera on its next frame (its natives only record a request)
+			for (const int ms : { 50, 250, 600 }) {
+				After(ms, [seq = a_seq, at = use.at, look]() {
+					if (seq != g_seq || !g_held.on) return;
+					const auto c = RE::PlayerCamera::GetSingleton();
+					if (!c) return;
+					if (!c->IsInFreeCameraMode()) {
+						c->ToggleFreeCameraMode(false);
+						if (!c->IsInFreeCameraMode()) return;
+						g_held.enteredFree = true;
+						if (const auto map = RE::ControlMap::GetSingleton(); map && !g_held.pushedContext) {
+							map->PushInputContext(kFreeContext);
+							g_held.pushedContext = true;
+						}
+					}
+					Place(c, at, look);
+				});
+			}
+			if (!known) logger::info("camera: framing: the story shot {} ({:.0f} units; no line-of-sight check here)", use.name, use.at.GetDistance(look));
+			else if (pick) logger::info("camera: framing: the story shot {} ({:.0f} units, every face in clear view)", use.name, use.at.GetDistance(look));
+			else logger::warn("camera: framing: no spot shows every face; the story shot {} ({} of {} faces clear)", use.name, std::max(bestClear, 0), actors.size());
+		}
+
+		void Check(std::uint64_t a_seq, std::string a_beat, std::string a_why, bool a_last)
+		{
+			if (a_seq != g_seq || g_actedThisPage || !Scene::Active()) return;
+			const auto cam = RE::PlayerCamera::GetSingleton();
+			if (!cam) return;
+			const auto where = fmt::format("{} '{}'", a_why, a_beat);
+			if (Pov::Current() != "cinematic") {
+				logger::info("camera: framing: {}: the camera selector shows an actor's eyes; left alone", where);
+				return;
+			}
+			if (Camera::WatchState() != "none") return;   // a seat's own shot
+			if (const auto ago = NowMs() - g_handAt.load(); ago < kHandQuietMs) {
+				logger::info("camera: framing: {}: the player moved the camera {:.1f} s ago; left alone", where, ago / 1000.0);
+				return;
+			}
+			const bool first = FirstPerson(cam);
+			const auto actors = Scene::Actors();
+			std::string detail;
+			const auto verdict = Judge(actors, first, detail);
+			if (verdict == FrameCheck::Verdict::Good || verdict == FrameCheck::Verdict::NoActors) {
+				if (a_last) logger::info("camera: framing: {}: {} ({}{})", where, FrameCheck::Name(verdict), StateName(cam), first ? ", the player's eyes" : "");
+				else After(kSecondCheckMs - kFirstCheckMs, [a_seq, a_beat, a_why]() { Check(a_seq, a_beat, a_why, true); });
+				return;
+			}
+			if (first) {
+				logger::info("camera: framing: {}: {} in the player's own first-person view; left alone ({})", where, FrameCheck::Name(verdict), detail);
+				return;
+			}
+			g_actedThisPage = true;
+			CocFilming([a_seq, where, verdict, detail](bool a_coc) {
+				if (a_seq != g_seq) return;
+				const auto c = RE::PlayerCamera::GetSingleton();
+				logger::info("camera: framing: {}: {} ({}{}; {}); the story shot for this page", where, FrameCheck::Name(verdict), StateName(c),
+					a_coc ? ", Cinematic OStim Camera filming: paused for the page" : "", detail);
+				if (!a_coc) return Shoot(a_seq, false);
+				Pov::PauseCinematic([a_seq]() { Shoot(a_seq, true); });
+			});
+		}
+
+		void LeaveFree(const Held& a_held)
+		{
+			const auto cam = RE::PlayerCamera::GetSingleton();
+			if (a_held.enteredFree && cam && cam->IsInFreeCameraMode()) cam->ToggleFreeCameraMode(false);
+			if (a_held.pushedContext) {
+				if (const auto map = RE::ControlMap::GetSingleton()) {
+					const auto& stack = map->GetRuntimeData().contextPriorityStack;
+					if (!stack.empty() && stack.back() == kFreeContext) map->PopInputContext(kFreeContext);
+				}
+			}
+		}
+	}
+
+	void Init()
+	{
+		static HandSink sink;
+		if (const auto input = RE::BSInputDeviceManager::GetSingleton()) input->AddEventSink<RE::InputEvent*>(&sink);
+	}
+
+	void Page(std::uint64_t a_epoch, int a_visit, const std::string& a_beat, const std::string& a_why)
+	{
+		if (REL::Module::IsVR() || !Scene::Active() || a_epoch != Scene::Epoch()) return;
+		if (Scene::Watching()) return;   // a watch story: the watch camera (Camera.cpp) films it
+		const auto key = fmt::format("{}:{}", a_epoch, a_visit);
+		if (key == g_lastPage) return;
+		Release("the next page");
+		g_lastPage = key;
+		g_actedThisPage = false;
+		const auto seq = ++g_seq;
+		if (a_why.empty()) return;   // an ordinary page: the camera is the camera's business
+		After(kFirstCheckMs, [seq, a_beat, a_why]() { Check(seq, a_beat, a_why, false); });
+	}
+
+	void Release(const char* a_why)
+	{
+		++g_seq;
+		if (!g_held.on) return;
+		const auto held = std::exchange(g_held, {});
+		LeaveFree(held);
+		if (held.coc) Pov::ResumeCinematic(Scene::Actors(), Scene::CurrentSceneId());
+		logger::info("camera: framing: the story shot ends ({}){}", a_why, held.coc ? "; Cinematic OStim Camera films again" : "");
+	}
+
+	void Tick()
+	{
+		if (Scene::Watching()) return;
+		std::vector<RE::ActorHandle> partners;
+		const auto pc = RE::PlayerCharacter::GetSingleton();
+		bool withPlayer = false;
+		for (const auto a : Scene::Actors()) {
+			if (a == pc) withPlayer = true;
+			else partners.push_back(a->GetHandle());
+		}
+		if (withPlayer) g_partners = std::move(partners);
+	}
+
+	void SceneEnd()
+	{
+		++g_seq;
+		g_lastPage.clear();
+		if (g_held.on) {
+			const auto held = std::exchange(g_held, {});
+			LeaveFree(held);   // COC's hold is Pov's: Pov::SceneEnd lets it go
+			logger::info("camera: framing: the story shot ends (the scene ended)");
+		}
+	}
+
+	std::vector<RE::ActorHandle> LastPartners() { return g_partners; }
+}

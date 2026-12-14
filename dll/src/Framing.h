@@ -1,0 +1,33 @@
+#pragma once
+
+namespace OSV
+{
+	// The story page's framing check (Framing.cpp): when a choice prompt, the end panel, an effect beat or a transition
+	// clip is on the page, the view should show the actors. A moment after such a page shows, the rendered camera is
+	// checked (FrameCheck.h: every partner's face in frame with a clear line, the player in frame, the camera not inside
+	// a body). When it shows nothing, OStim VN's story shot replaces it for that page: the free camera at a spot with a
+	// clear view of every face (the seat's main shot method, Camera.cpp MainShotFree), Cinematic OStim Camera paused
+	// meanwhile (Pov's hold) and handed back on the next page. Never: a POV the camera selector picked, Improved Camera's
+	// first person, a watch story's camera, a camera the player turned by hand in the last seconds, COC's CutNow.
+	// Every decision goes to the log ("camera: framing: ..."). Game thread.
+	namespace Framing
+	{
+		void Init();                                                           // kDataLoaded: the hand-input sink
+		void Page(std::uint64_t a_epoch, int a_visit, const std::string& a_beat, const std::string& a_why);   // op "frame"
+		void Release(const char* a_why);                                       // the page moved on: our shot ends, COC back
+		void Tick();                                                           // each poll tick of the story's scene
+		void SceneEnd();                                                       // the scene ended or a game loads
+		// the partners of the player's last story scene (kept past its end, for the placement after it)
+		std::vector<RE::ActorHandle> LastPartners();
+	}
+
+	// After the player's story scene ends (EndPlacement.cpp): when the player is left standing inside another actor or
+	// facing a wall within a step, they are moved to the nearest free spot on the navmesh (or, without one, a spot the
+	// rays find: floor under it, no wall between, no furniture, no actor) and turned to face the partner. Checked a moment
+	// after the end and again after a teleport (a destination's return trip) for half a minute, until the player moves.
+	namespace EndPlacement
+	{
+		void AfterScene(std::vector<RE::ActorHandle> a_partners, std::function<bool()> a_isStillIdle);
+		void Cancel();   // a new scene or a load
+	}
+}
