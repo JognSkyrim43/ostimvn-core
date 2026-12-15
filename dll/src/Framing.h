@@ -27,6 +27,9 @@ namespace OSV
 		void SceneEnd();                                                       // the scene ended or a game loads
 		void SceneMoved(const std::string& a_sceneId);                         // OStim's scene node now: a shot in place of COC's ends
 		void Joined();                                                         // the player's scene came from a join or swap: its first page is checked
+		// the rendered camera judged on a_actors as a page is (FrameCheck.h): true when it shows them; a_said: the verdict
+		// and what each actor shows. The seat's own shot checks itself with it (Camera.cpp).
+		bool OnScreen(const std::vector<RE::Actor*>& a_actors, std::string& a_said);
 		// the partners of the player's last story scene (kept past its end, for the placement after it)
 		std::vector<RE::ActorHandle> LastPartners();
 	}

@@ -38,8 +38,9 @@ namespace OSV::Ray
 
 	// a line to a point on a_target: true when it gets there (a hit on a_target, or nothing in the way); false when a wall,
 	// furniture or an actor a_blocks says is in the way; other actors are looked past. nullopt: no answer.
+	// a_block: where the line was stopped, when it was (the framing check: how far in front of a face a wall or furniture is)
 	template <class Blocks>
-	std::optional<bool> ClearToIf(const RE::NiPoint3& a_from, const RE::NiPoint3& a_to, const RE::Actor* a_target, Blocks a_blocks)
+	std::optional<bool> ClearToIf(const RE::NiPoint3& a_from, const RE::NiPoint3& a_to, const RE::Actor* a_target, Blocks a_blocks, Hit* a_block = nullptr)
 	{
 		const auto delta = a_to - a_from;
 		const float full = delta.Length();
@@ -53,9 +54,11 @@ namespace OSV::Ray
 			if (!h.known) return std::nullopt;
 			if (!h.hit) return true;
 			const auto actor = h.ref ? h.ref->As<RE::Actor>() : nullptr;
-			if (!actor) return false;   // a wall, a pillar, furniture
-			if (actor == a_target) return true;
-			if (a_blocks(actor)) return false;
+			if (actor && actor == a_target) return true;
+			if (!actor || a_blocks(actor)) {   // a wall, a pillar, furniture, or an actor that blocks
+				if (a_block) *a_block = h;
+				return false;
+			}
 			travelled = h.at.GetDistance(a_from) + 2.0f;   // past this actor, then on
 		}
 		return false;
@@ -70,9 +73,10 @@ namespace OSV::Ray
 
 	// ... where every actor blocks but a_lookPast (the framing check: a bystander in front of the camera hides the face as
 	// much as a partner does; the V playtest's 07b swap had Brelyna standing in front of the camera, called clear)
-	inline std::optional<bool> SeenPast(const RE::NiPoint3& a_from, const RE::NiPoint3& a_to, const RE::Actor* a_target, const RE::Actor* a_lookPast)
+	inline std::optional<bool> SeenPast(const RE::NiPoint3& a_from, const RE::NiPoint3& a_to, const RE::Actor* a_target, const RE::Actor* a_lookPast,
+		Hit* a_block = nullptr)
 	{
-		return ClearToIf(a_from, a_to, a_target, [a_lookPast](const RE::Actor* a) { return a != a_lookPast; });
+		return ClearToIf(a_from, a_to, a_target, [a_lookPast](const RE::Actor* a) { return a != a_lookPast; }, a_block);
 	}
 
 	inline RE::NiPoint3 Bone(RE::Actor* a_actor, const char* a_node, float a_heightShare)

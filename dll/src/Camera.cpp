@@ -149,7 +149,12 @@ namespace OSV::Camera
 		CocOwner      g_cocOwner = CocOwner::None;
 		bool          g_seated = false;
 		bool          g_seatViewSaved = false;
-		void SeatShot(bool a_front);
+		// OStim's free camera (its MCM "free camera", OStimUseFreeCam): OStim turns it on by itself 250 ms after the seat's
+		// thread starts (GameCamera::startSceneMode). The seat's shot waits for that until this time, or OStim's toggle
+		// turns ours off again: the W playtest's female saves showed the empty chair for the whole watch, 3 of 3.
+		std::chrono::steady_clock::time_point g_seatFreeWait{};
+		int           g_seatReentries = 0;   // the free camera turned back on after something turned it off (per focus)
+		void SeatShot(bool a_front, int a_from = 0);
 		std::uint32_t g_wthread = 0;
 		std::uint64_t g_wseq = 0;       // bumps on every begin and end: a late answer for an old watch is dropped
 		bool          g_wtoggled = false;   // WatchToggle was sent for this watch
@@ -394,7 +399,9 @@ namespace OSV::Camera
 			const auto map = RE::ControlMap::GetSingleton();
 			if (const auto cam = RE::PlayerCamera::GetSingleton()) {
 				if (changes.enteredFreeCamera && cam->IsInFreeCameraMode()) cam->ToggleFreeCameraMode(false);
-				if (changes.originalState && cam->currentState != changes.originalState)
+				// a free camera that was on before (OStim's own, for the seat's thread) is OStim's to end: setting it again
+				// after OStim turned it off would leave the camera free without its controls
+				if (changes.originalState && changes.originalState->id != RE::CameraState::kFree && cam->currentState != changes.originalState)
 					cam->SetState(changes.originalState.get());
 				if (changes.angleBefore) {
 					if (const auto pc = RE::PlayerCharacter::GetSingleton()) pc->SetAngle(*changes.angleBefore);
@@ -670,7 +677,12 @@ namespace OSV::Camera
 		}
 
 		// the spot for the main shot: the first with a clear line to the NPCs, from near the player outwards
-		bool MainShotFree(RE::PlayerCamera* a_cam, const RE::NiPoint3& a_head, const RE::NiPoint3& a_cast, const RE::NiPoint3& a_dir, float a_planar)
+		void SeatVerify(std::uint64_t a_seq, int a_used);
+		constexpr int kSeatVerifyMs = 800;   // after the shot is placed (its placement repeats at 50 ms)
+		constexpr int kSeatSpots = 3;        // spots tried on screen per focus
+
+		// a_from: the first spot to consider (the ones before it looked bad on screen)
+		bool MainShotFree(RE::PlayerCamera* a_cam, const RE::NiPoint3& a_head, const RE::NiPoint3& a_cast, const RE::NiPoint3& a_dir, float a_planar, int a_from)
 		{
 			struct Spot
 			{
@@ -690,10 +702,12 @@ namespace OSV::Camera
 				spots.push_back({ "halfway to them", a_head + a_dir * (a_planar * 0.5f) - right * 35.0f + up * 45.0f });
 			}
 			if (a_planar > 450.0f) spots.push_back({ "near them", a_cast - a_dir * 200.0f + right * 50.0f + up * 20.0f });
+			if (a_from >= static_cast<int>(spots.size())) return true;   // every spot tried: the shot stays
 			if (!EnterFreeCamera(a_cam)) return false;
 			const Spot* pick = nullptr;
 			bool        known = true;
-			for (const auto& spot : spots) {
+			for (std::size_t i = static_cast<std::size_t>(a_from); i < spots.size(); ++i) {
+				const auto& spot = spots[i];
 				const auto inside = ClearLine(a_head, spot.at, false);   // the camera isn't inside a wall
 				const auto sight = inside && *inside ? ClearLine(spot.at, a_cast, true) : inside;
 				if (!sight) {
@@ -705,27 +719,72 @@ namespace OSV::Camera
 					break;
 				}
 			}
-			const auto& use = pick ? *pick : spots.front();
+			const auto& use = pick ? *pick : spots[static_cast<std::size_t>(a_from)];
+			const int   used = static_cast<int>(&use - spots.data());
 			PlaceFree(a_cam, use.at, a_cast);
 			// once more a frame later: a camera state that was just entered may set itself up on its first update
 			After(50, [at = use.at, cast = a_cast, seq = g_wseq]() {
 				if (g_wseq != seq || g_wmode != WMode::Shoulder) return;
 				if (const auto cam = RE::PlayerCamera::GetSingleton()) PlaceFree(cam, at, cast);
 			});
+			// a forecast from the lines; what the screen shows is checked once the shot is placed (SeatVerify)
 			if (!known) logger::info("camera: seat: the NPCs from {} ({:.0f} units away; no line-of-sight check here)", use.name, use.at.GetDistance(a_cast));
-			else if (pick) logger::info("camera: seat: the NPCs from {} ({:.0f} units away, a clear view)", use.name, use.at.GetDistance(a_cast));
-			else logger::warn("camera: seat: no clear view of the NPCs from {} spots; {} it is ({:.0f} units away)", spots.size(), use.name, use.at.GetDistance(a_cast));
+			else if (pick) logger::info("camera: seat: the NPCs from {} ({:.0f} units away, a clear line from there)", use.name, use.at.GetDistance(a_cast));
+			else logger::warn("camera: seat: no clear line to the NPCs from {} spots; {} it is ({:.0f} units away)", spots.size() - a_from, use.name, use.at.GetDistance(a_cast));
+			After(kSeatVerifyMs, [seq = g_wseq, used]() { SeatVerify(seq, used); });
 			return true;
+		}
+
+		// the seat's main shot on screen: still the free camera (another mod's toggle may have turned it off), and the
+		// NPCs' faces shown (Framing::OnScreen); bad, the next spot
+		void SeatVerify(std::uint64_t a_seq, int a_used)
+		{
+			if (g_wseq != a_seq || g_wmode != WMode::Shoulder || !g_seated) return;
+			const auto cam = RE::PlayerCamera::GetSingleton();
+			if (!cam) return;
+			if (!cam->IsInFreeCameraMode()) {
+				if (g_seatReentries >= 2) {
+					logger::warn("camera: seat: the free camera was turned off again ({} now); left as it is", StateName(cam));
+					return;
+				}
+				++g_seatReentries;
+				logger::warn("camera: seat: the free camera went off after the shot was placed ({} now: another toggle, e.g. OStim's free camera); on again", StateName(cam));
+				SeatShot(false, a_used);
+				return;
+			}
+			std::string said;
+			if (Framing::OnScreen(Scene::Actors(), said)) {
+				logger::info("camera: seat: the shot on screen: {}", said);
+				return;
+			}
+			if (a_used + 1 >= kSeatSpots) {
+				logger::warn("camera: seat: the shot on screen: {}; no more spots tried", said);
+				return;
+			}
+			logger::info("camera: seat: the shot on screen: {}; the next spot", said);
+			SeatShot(false, a_used + 1);
 		}
 
 		// main: the NPCs, from beside or above the seated player (MainShotFree; a third-person orbit over the shoulder
 		// where the free camera can't be used). front: the player from in front. Set once on each switch.
-		void SeatShot(bool a_front)
+		void SeatShot(bool a_front, int a_from)
 		{
 			if (REL::Module::IsVR()) return;
 			const auto cam = RE::PlayerCamera::GetSingleton();
 			const auto pc = RE::PlayerCharacter::GetSingleton();
 			if (!cam || !pc) return;
+			// OStim's own free camera is about to come on: placed after it (and the view saved after it, so the end leaves
+			// OStim's free camera to OStim, which turns it off when the seat's thread ends)
+			if (!cam->IsInFreeCameraMode() && std::chrono::steady_clock::now() < g_seatFreeWait) {
+				After(100, [seq = g_wseq, a_front, a_from]() {
+					if (g_wseq == seq && g_seated) SeatShot(a_front, a_from);
+				});
+				return;
+			}
+			if (g_seatFreeWait != std::chrono::steady_clock::time_point{}) {
+				logger::info("camera: seat: OStim's free camera is {} (OStimUseFreeCam on)", cam->IsInFreeCameraMode() ? "on; the shot is placed in it" : "not on in time; ours instead");
+				g_seatFreeWait = {};
+			}
 			if (!g_seatViewSaved) {
 				SaveWatchView(cam);
 				g_seatViewSaved = true;
@@ -748,7 +807,7 @@ namespace OSV::Camera
 			const RE::NiPoint3 dir = aimable ? RE::NiPoint3{ toCast.x / planar, toCast.y / planar, 0.0f } : ahead;
 			if (aimable) {
 				g_wmode = WMode::Shoulder;
-				if (MainShotFree(cam, head, cast, dir, planar)) return;
+				if (MainShotFree(cam, head, cast, dir, planar, a_from)) return;
 				logger::warn("camera: seat: the free camera could not be used; over the shoulder in third person");
 			}
 			if (cam->IsInFreeCameraMode()) {
@@ -817,7 +876,11 @@ namespace OSV::Camera
 			g_wrejoin = false;
 			g_watchSetting = GetSettings().watchCamera;
 			g_seated = true;
+			// the seat's thread just started: with OStim's free camera on, OStim turns it on within 250 ms
+			g_seatFreeWait = !REL::Module::IsVR() && OStimGlobal(kOStimFreeCam) != 0.0f ? std::chrono::steady_clock::now() + std::chrono::milliseconds(1200)
+			                                                                             : std::chrono::steady_clock::time_point{};
 		}
+		g_seatReentries = 0;
 		const auto seq = ++g_wseq;
 		const bool coc = SeatCocRoute();
 		std::string via;
