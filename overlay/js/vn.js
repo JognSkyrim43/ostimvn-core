@@ -21,7 +21,7 @@
   const el = { vn: $("vn"), box: $("vnBox"), name: $("vnName"), text: $("vnText"), back: $("vnBack"), next: $("vnNext"), ending: $("vnEnding"), replay: $("vnReplay"), finish: $("vnFinish"), stage: $("stage") };
 
   const VN = window.VN = { history: [], pos: -1, auto: false, watch: false, cast: { player: "", partners: [], ids: [], race: "" } };
-  let playerActor, partnerActors = [];
+  let playerActor, partnerActors = [], playerFemale;
   let castKey = "";
   const lastBeat = {};
   let autoT = 0, shownAt = 0, shownKey = "", reviewAt = null;
@@ -127,7 +127,7 @@
   let emotion = portraitStart;
   VN.portraitState = () => emotion;
   function castList() {
-    const you = [{ who: "player", id: "player", female: playerActor && playerActor.female }];
+    const you = [{ who: "player", id: "player", female: playerFemale }];
     const others = partnerActors.map((a, i) => ({ who: i ? "partner" + (i + 1) : "partner", id: a.id, female: a.female }));
     return VN.watch ? others.concat(you) : you.concat(others);   // a watch story: the watcher is not in the scene
   }
@@ -473,6 +473,10 @@
     if (watch !== VN.watch) { VN.watch = watch; stageKey = ""; castKey = ""; document.body.classList.toggle("watch", watch); }
     playerActor = actors.find((a) => a.player);
     partnerActors = actors.filter((a) => !a.player);
+    // the player's own sex: a watcher is not among the scene's actors, and without it any pack matched (a female
+    // portrait for a male watcher in 07b)
+    const ownSex = st && st.player && st.player.female;
+    playerFemale = typeof ownSex === "boolean" ? ownSex : playerActor ? playerActor.female : undefined;
     VN.cast.player = (playerActor && playerActor.name) || (st && st.player && st.player.name) || "";
     VN.cast.partners = partnerActors.map((a) => a.name || "");
     VN.cast.ids = partnerActors.map((a) => a.id || "");

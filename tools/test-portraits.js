@@ -335,6 +335,15 @@ test("dialogue applies portrait emotions to live actors and keeps them until ano
   assert.equal(image("partner2"), undefined);
 });
 
+test("a watch story picks the player's portrait by the player's own sex: the watcher is not among the scene's actors", () => {
+  const { ctx, VN } = overlay();
+  const asked = {};
+  ctx.document.body = { classList: { toggle() {} } };
+  ctx.Portraits.entry = (id, female) => { asked[id] = female; return { src: "/" + id + ".png" }; };
+  VN.setCast({ watch: true, player: { name: "Hero", female: false }, actors: [{ id: "lydia", formId: 100, female: true }] });
+  assert.equal(asked.player, false);   // was undefined, so any pack matched: a female portrait for a male watcher
+});
+
 test("a cast role's name shows in the speaker tab and {role} in the language in use; without one, the game's name", () => {
   const { ctx, VN, elements } = overlay();
   ctx.I18n.text = (t) => (t && typeof t === "object" ? (t.ru != null ? t.ru : t.en) : t);   // Russian in use, English the main language

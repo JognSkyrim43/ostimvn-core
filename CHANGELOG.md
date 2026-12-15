@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fixed: The game no longer crashes about a second after a conjured creature (`summon`, e.g. a werewolf) leaves at the end of a story. The creature is disabled first and removed a few seconds later.
+- Fixed: In a watch story the "You" portrait now matches your character's sex (a male watcher got a female portrait).
 - Fixed: Back no longer plays an undressing animation again on actors who have already taken those clothes off. It goes to where that animation ended. Back still doesn't put clothes back on.
 - Added: `OStimVN.ThreadState(threadId)` for story mods that move the cast (docs/api.md "Travel before a player story"): 1 the story runs, 0 it is still starting, -1 it is over. A story booked in a conversation starts about two seconds after travel, and `OThread.IsRunning` says false until then.
 - Added: A camera selector on the panel (and the C key): the cinematic view, or the view from any actor's eyes, yours included. The camera follows their head and hides their own head, hair and headgear. Creatures with a head bone work too. Cinematic OStim Camera pauses meanwhile and takes the scene back after. The choice holds for the scene.
