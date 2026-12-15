@@ -260,7 +260,8 @@ namespace OSV::FrameCheck
 		bool  headCovered = false;  // the depth buffer: something drawn well in front of the face
 		// the composition: the head or the pelvis projects outside the frame's margin or under the text box / choices
 		// (the projection alone, whatever covers it). The Y playtest: 11 fx_eye (the bedspread, the player cut at the top)
-		// and 03b boast (the player cropped) were called good with the player's chest alone in frame.
+		// and 03b boast (the player cropped) were called good with the player's chest alone in frame. Judge counts only
+		// that: the player's chest alone (see Cropped there).
 		bool  headCut = false, pelvisCut = false;
 	};
 
@@ -291,7 +292,7 @@ namespace OSV::FrameCheck
 		case Verdict::PartnerBehindThing: return "a partner's face is behind furniture, a wall or the water's surface";
 		case Verdict::PlayerOut: return "the player is out of frame";
 		case Verdict::PartnerCovered: return "a partner's face is covered on screen (the depth buffer: something drawn in front of it)";
-		case Verdict::Cropped: return "an actor is cropped (a head or the hips out of frame or under the text)";
+		case Verdict::Cropped: return "the player is cropped (the chest alone in frame: the head and the hips out of frame or under the text)";
 		default: return "no actors";
 		}
 	}
@@ -315,8 +316,15 @@ namespace OSV::FrameCheck
 		if (!a_firstPerson)
 			for (const auto& a : a_actors)
 				if (a.player && !(a.headInView || a.chestInView)) return Verdict::PlayerOut;
-		for (const auto& a : a_actors)
-			if (!(a.player && a_firstPerson) && (a.headCut || a.pelvisCut)) return Verdict::Cropped;
+		// Cropped: the player's chest alone (the head and the hips both cut), the Y playtest's two cases. A partner's
+		// face is the rules above; a partner's hips under the text and the player's head past the top edge over a body
+		// that reads (chest and hips) are ordinary composition: the AA playtest's 08 F 'frost-thick' (J'zargo's face
+		// clear, his hips under the choices, the player's head past the top with her chest and hips in frame) was
+		// called cropped, and so were 11 more of the run's 12 cropped verdicts (in each every partner's head was in frame
+		// and behind no body).
+		if (!a_firstPerson)
+			for (const auto& a : a_actors)
+				if (a.player && a.headCut && a.pelvisCut) return Verdict::Cropped;
 		return Verdict::Good;
 	}
 
