@@ -399,10 +399,27 @@ A standing ending on a bed still replays on that bed. A story with no opening no
 If enabled, bystander privacy applies throughout a private replay. If the opening move fails,
 Finish stays available. Replay skips the story's entry conditions. Requirements on lines, choices and routes
 read current game state, including the flags after the
-original story's end effects. Replay skips all script, beat and choice `sets`, last-choice writes and
-story ModEvents. A quest start's `onEnd` and ending-specific effects run once for the original ending. A replayed
-ending closes the scene, including an ending that normally leads into `then`. Scene playback and temporary actor
-presentation still run during rehearsal.
+original story's end effects. A quest start's `onEnd` and ending-specific effects run once for the original ending.
+A replayed ending closes the scene, including an ending that normally leads into `then`. Scene playback and temporary
+actor presentation still run during rehearsal.
+
+A replay looks like the first play and changes no story state. Per event kind:
+
+| On the first play | On a replay |
+|---|---|
+| `OSV_ScriptStart` | `OSV_ReplayStart` (strArg the script id), once the thread is back at the opening and before the first beat |
+| `OSV_Beat` | `OSV_ReplayBeat` (`script:beat`) |
+| `OSV_Back` | `OSV_ReplayBack` (`script:beat`) |
+| `OSV_Choice`, the last-choice write | nothing |
+| `OSV_ScriptEnd`, `OSV_ScriptRunEnd`, the story's own `sets`, `onEnd` | `OSV_ReplayEnd` (strArg the script id; numArg 1 = the replay reached its end, 0 = it stopped first) |
+| beat and choice `sets` | only effect arguments: flags with a dot-separated part `fx` (`mymod.fx.actor`, `fx.anchor`) |
+
+So a story mod keeps its quest logic (stages, rewards, journal, counters) on the story events and its visual effects
+(wards, overlays, shaders, body changes, invisibility) on both: register the effect handler for `OSV_Beat` and
+`OSV_ReplayBeat`, reset the effects on `OSV_ReplayStart` (the first run's end may have left them on) and clear them on
+`OSV_ReplayEnd` as on `OSV_ScriptEnd`. An effect that takes its target from a flag gets it from an `fx` flag the beat
+sets: those are applied on a replay too, before the beat's event, while every other flag keeps the value the first run
+left (lines, routes and choices read those). The rule is in `dll/src/ReplayRules.h`.
 
 ### Then: one evening, several stories, other furniture
 
@@ -509,6 +526,7 @@ Use `RegisterForModEvent("OSV_ScriptResult", "OnOSVScriptResult")` to bind the c
 | `OSV_ScriptEnd` | the script id | 1 = reached its end, 0 = the scene ended first, -1 = never started |
 | `OSV_ScriptRunEnd` | run payload | 1 = reached its end, 0 = the scene ended first, -1 = never started, -2 = dropped by loading a save |
 | `OSV_ScriptResult` | quest result payload | 1 |
+| `OSV_ReplayStart`, `OSV_ReplayBeat`, `OSV_ReplayBack`, `OSV_ReplayEnd` | as above, during a replay only (section 5, "Replaying a finished story") | `OSV_ReplayEnd`: 1 / 0 |
 
   The script ID is the version that plays (section 3). A failed quest launch reports the selected version in
   `OSV_ScriptEnd(-1)`, including failures while preparing the builder or opening scene. A failure before version

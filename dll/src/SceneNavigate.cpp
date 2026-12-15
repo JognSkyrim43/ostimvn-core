@@ -219,11 +219,15 @@ namespace OSV::Scene
 					if (!Climax::StoryPlaying(g_climaxThread, true)) return done(false, "unavailable");
 					Quests::StopStoryEscort();
 					g_replaying = true;
+					g_replayEndSent = false;
 					g_replayCast.clear();
 					Bystanders::Tick(g_script);
 					landed["replaying"] = true;
 					landed["opening"] = opening;
 					logger::info("replay: {} (thread {})", g_script, g_threadId.load());
+					// before the opening beat's OSV_ReplayBeat: listeners clear what the first run left on (invisibility,
+					// shaders, overlays), as at a story's end
+					Scripts::SendEvent(ReplayRules::kStartEvent, g_script, 0.0f);
 					done(true, landed);
 				};
 				if (opening.empty() || Lower(current.value("sceneId", std::string())) == Lower(opening)) return confirm();
@@ -233,6 +237,20 @@ namespace OSV::Scene
 			}) };
 		const auto args = RE::MakeFunctionArguments(static_cast<std::int32_t>(g_threadId.load()));
 		return vm->DispatchStaticCall("OThread", "GetFurniture", args, cb);
+	}
+
+	void ReplayEvent(const std::string& a_script, std::uint64_t a_epoch, const std::string& a_kind, const std::string& a_beat, bool a_completed)
+	{
+		if (!g_replaying || a_script.empty() || a_script != g_script || a_epoch != g_epoch.load()) return;
+		const auto send = ReplayRules::ForPageEvent(a_kind);
+		if (send == ReplayRules::Send::None) return;
+		if (send == ReplayRules::Send::End) {
+			if (std::exchange(g_replayEndSent, true)) return;
+			Scripts::SendEvent(ReplayRules::EventName(send), a_script, a_completed ? 1.0f : 0.0f);
+			return;
+		}
+		if (g_replayEndSent || a_beat.empty()) return;
+		Scripts::SendEvent(ReplayRules::EventName(send), a_script + ":" + a_beat, 0.0f);
 	}
 
 	bool CheckRequirements(const std::string& a_script, const json& a_list, json& a_result, std::string& a_err)

@@ -542,6 +542,7 @@ namespace OSV::Scene
 			RestoreHeadGearAfterEnd();   // what OStim VN took off the head itself goes back on after OStim's own redress
 			ChainClear();
 			const auto closingEpoch = g_epoch.load();
+			ReplayEvent(g_script, closingEpoch, "end", {}, false);   // a replay the page didn't end (OStim ended the thread)
 			if (const auto script = g_storyLifetime.EndFromThread(closingEpoch); !script.empty())
 				FinishStory(script, closingEpoch, {}, false);
 			// A quest can own this scene even if the page never started its story.

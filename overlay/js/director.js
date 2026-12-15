@@ -159,13 +159,14 @@
     }).catch((e) => { if (my === token && D.beatId === id) fail(id, "requirements: " + e.message); });
   }
 
+  /** a story event. During a replay the DLL sends only the presentation ones (OSV_ReplayBeat / Back / End; ReplayRules.h) */
   function event(args) {
-    if (replaying) return;
     return Bridge.call("event", Object.assign({ script: D.name, sceneEpoch }, args)).catch(() => {});
   }
-  /** apply sets; with a step, remember each flag's value before it (the first one wins) so Back can restore it */
+  /** apply sets; with a step, remember each flag's value before it (the first one wins) so Back can restore it.
+      During a replay the DLL applies only effect arguments ("*.fx.*" flags) and returns only those */
   function sets(obj, step) {
-    if (replaying || !obj || !Object.keys(obj).length) return;
+    if (!obj || !Object.keys(obj).length) return;
     const writes = flagWrites;
     const stepWrites = step && (undoWrites.get(step) || new Set());
     if (stepWrites) undoWrites.set(step, stepWrites);
@@ -625,7 +626,12 @@
         });
         return;
       }
-      if (replaying) { close(); return; }
+      if (replaying) {   // OSV_ReplayEnd(1); the story's own end (sets, OSV_ScriptEnd, onEnd) ran once, at the first end
+        finished = true;
+        event({ kind: "end", beat: D.beatId, completed: true });
+        close();
+        return;
+      }
       D.moving = true;
       VN.refresh();
       complete().then(close);

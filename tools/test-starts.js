@@ -221,13 +221,17 @@ ok("replay resolves the live furniture reference and forwards its type through t
   /FurnitureFit::Refusal\(\*want, a_threadFurniture, running,/.test(scene));
 // C++ regex -> in game: replay with privacy on (Bystanders, not separable)
 ok("replay reacquires eligible bystander privacy only after admission and releases it on thread end",
-  /g_replaying = true;\s*g_replayCast.clear\(\);\s*Bystanders::Tick\(g_script\)/.test(replay) &&
+  /g_replaying = true;\s*g_replayEndSent = false;\s*g_replayCast.clear\(\);\s*Bystanders::Tick\(g_script\)/.test(replay) &&
   /if \(g_replaying\) return g_script/.test(scene) &&
   /void OnEnd[^}]*?Bystanders::Release\(\)/.test(scene));
-// C++ regex -> harness: startflow replay-bridge-rejects-effects (the dispatcher's op gate moves to core)
-ok("the replay bridge rejects effect and chain calls before any dispatcher side effects",
-  /Scene::Replaying\(\) && \(op == "sets" \|\| op == "event" \|\| op == "play" \|\| op == "chain"\)/.test(dispatcher) &&
-  dispatcher.indexOf("Scene::Replaying()") < dispatcher.indexOf("Scripts::ApplySets"));
+// C++ regex -> harness: startflow replay-bridge-rejects-effects (the dispatcher's op gate moves to core). The rule itself
+// (which events and flags) is the native test replay-rules
+ok("the replay bridge refuses play and chain, applies only effect flags and sends only replay events, before any story side effect",
+  /Scene::Replaying\(\) && \(op == "play" \|\| op == "chain"\)/.test(dispatcher) &&
+  /Scene::Replaying\(\) && op == "sets"\)[\s\S]*?ReplayRules::EffectArguments\(all\)[\s\S]*?Scripts::ApplySets\(fx\)/.test(dispatcher) &&
+  /Scene::Replaying\(\) && op == "event"\)[\s\S]*?Scene::ReplayEvent\(/.test(dispatcher) &&
+  dispatcher.indexOf("Scene::Replaying()") < dispatcher.indexOf("Scripts::ApplySets") &&
+  dispatcher.indexOf("Scene::Replaying() && op == \"event\"") < dispatcher.indexOf("Scripts::SendEvent(\"OSV_Beat\""));
 const bystanders = read("dll/src/Bystanders.cpp");
 const load = read("dll/src/main.cpp");
 // C++ regex -> in game: privacy on: story end and thread interruption release it

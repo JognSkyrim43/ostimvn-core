@@ -759,10 +759,14 @@ const STORY = {
     T.push();
     ok(D.ending() && !D.continues() && !D.canReplay(), "a replay's chained ending offers only Finish");
     D.forward();
-    ok(T.flags.visits === 1 && T.flags.picked === 1 && T.flags.endings === 1 && T.flags.finished === 1 &&
-      T.stage === 1 && T.ops("sets").length === sets && T.ops("event").length === events &&
-      T.ops("stop").length === 1 && T.ops("chain").length === 0,
-      "replay writes no beat, choice, or ending flags, sends no stage-triggering events, and closes without chaining");
+    // the DLL decides what a replay's events and sets do (dll/src/ReplayRules.h: OSV_Replay* only, fx flags only);
+    // the page sends them as on a first play, ends the replay once as completed and never applies the story's end sets
+    const replayEvents = T.ops("event").slice(events), replaySets = T.ops("sets").slice(sets);
+    const ends = replayEvents.filter((c) => c.args.kind === "end");
+    ok(replayEvents.some((c) => c.args.kind === "beat" && c.args.beat === "end") && ends.length === 1 && ends[0].args.completed === true &&
+      !replaySets.some((c) => "finished" in c.args.sets) && T.ops("stop").length === 1 && T.ops("chain").length === 0,
+      "a replay sends its beats and one completed end to the DLL, applies no story-end sets and closes without chaining",
+      JSON.stringify(replayEvents));
   }
   {
     // the thread keeps the ending's clothes and excitement; a replay puts the people back before the opening beat

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Changed: Replaying a finished story shows its effects again. During a replay OStim VN sends `OSV_ReplayStart`, `OSV_ReplayBeat`, `OSV_ReplayBack` and `OSV_ReplayEnd` (never `OSV_Beat`, `OSV_Choice` or `OSV_ScriptEnd`) and applies only the effect flags (`*.fx.*`) of a beat's `sets`, so a story mod can play its wards, overlays and invisibility again and reset them at the replay's start and end, while quests, rewards and journal entries stay as the first play left them (docs/api.md, "Replaying a finished story").
 - Changed: When Cinematic OStim Camera films a story page that shows no one, OStim VN asks it for a new shot up to four times (was two) before it leaves the shot as it is.
 - Fixed: With a Cinematic OStim Camera build that has no `CutNow`, a shot of a wall, a painting or an empty bath stayed on screen for whole stories. OStim VN now stops that camera, shows its own shot of every face until the scene moves to the next position, and starts Cinematic OStim Camera again. Its later cuts are checked every few seconds on every page, and a face hidden under the text box counts as out of frame.
 - Fixed: "Snap to nearby bed" missed beds a few steps away: bedding or a canopy on the bed counted as a wall, and an NPC's own bed counted as taken because their sleep package reserves it. Stories now start on the player's bed in the Hall of Attainment and on Colette's bed.
