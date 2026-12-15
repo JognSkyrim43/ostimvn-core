@@ -120,8 +120,8 @@ There are two places, and they show the same values: change one and the other fo
   - **Story options:** installed and currently playing stories, **Reload stories**, **Follow me before a story**,
     **Camera for watch stories**, and two bystander settings. **Keep bystanders away in private scenes** is off by
     default. **Bystander radius** controls how far the mod looks for nearby NPCs (500–2500 game units, default 1500).
-    **New camera shot when the pose changes**, **Hide your head in first person**, **Keep warm during scenes** and
-    **Marker over story givers** (all on; below). **SkyrimNet**: **Tell SkyrimNet what happened** and **Auto summary when the story has none** (below).
+    **New camera shot when the pose changes**, **Hide your head in first person** and **Keep warm during scenes**
+    (all on; below). **SkyrimNet**: **Tell SkyrimNet what happened** and **Auto summary when the story has none** (below).
   - **Developer:** how much goes to the log, the web port of the Characters page (needs a restart) and its address,
     and the version of `OStimVN.dll`.
 
@@ -159,8 +159,6 @@ interface (the **OStim** button), the key is left to Prism.
 - **Keep warm during scenes:** with Survival Mode (also with Survival Mode Improved and Starfrost), you don't get
   colder while an OStim VN scene runs, even undressed in the snow. Warming up at a fire still counts. Frostfall and
   SunHelm aren't covered.
-- **Marker over story givers:** a small marker floats above people near you who have a [VN] story topic for you
-  right now. It goes away once the topic is gone (the story played, or its time or place no longer fits).
 
 ### Private stories
 
@@ -253,7 +251,7 @@ The log is `Documents\My Games\Skyrim Special Edition\SKSE\OStimVN.log`.
   sent while SkyrimNet's Global AI is off;
 - `PovFocus` (and `PovFocusSettleMs`, default 400): the view from an actor's eyes follows the action (the nearest
   partner's face and where the bodies meet) and glides there; 0 looks where the head faces;
-- `CameraReframe` (and `CameraReframeDelayMs`, default 500), `HideHeadFirstPerson`, `SceneWarmth`, `QuestGiverMarkers`: the
-  settings above (the MCM's win); `QuestGiverMarkerModel`: the marker's model, a path under `meshes`;
+- `CameraReframe` (and `CameraReframeDelayMs`, default 500), `HideHeadFirstPerson`, and `SceneWarmth`: the
+  settings above (the MCM's win);
 - `[Dev] Commands`: developer console commands; leave it at 0. `[Dev] Testing` (or the environment variable
   `OSTIMVN_TESTING=1`): an automated playtest; OStim VN then sends nothing to SkyrimNet.
