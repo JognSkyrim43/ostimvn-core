@@ -190,6 +190,11 @@ and worktrees skip it; never `git submodule update --recursive`, which pulls all
 - Page ↔ DLL: `window.osv_call(json)` (Magelight JS listener) and `osv_event(json)` (InteropCall). See
   `overlay/js/bridge.js`.
 - Log: `Documents\My Games\Skyrim Special Edition\SKSE\OStimVN.log`.
+- Camera (owner's decision, 2026-12-15, final): when Cinematic OStim Camera is installed, OStim VN never stops or
+  replaces it, seated watches included. A bad COC shot is answered by asking COC for a new one (`CutNow`) or by
+  improving COC itself, never by switching it off. COC changes shots every few seconds, so one bad shot in one
+  playtest is not a reason to change this. Only the player's own choices (first-person view, `WatchCamera` ostim/off)
+  bypass it.
 
 ## Commits
 
