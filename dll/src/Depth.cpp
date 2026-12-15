@@ -1,6 +1,7 @@
 // The rendered frame's depth at a few screen points: see Depth.h. The math is FrameCheck.h (unit-tested).
 #include "Depth.h"
 #include "FrameCheck.h"
+#include "Settings.h"
 
 namespace OSV::Depth
 {
@@ -12,26 +13,26 @@ namespace OSV::Depth
 		// fitted on two points along the view axis (FrameCheck::FitDepth, from the caller)
 		enum class Mode { Unknown, Standard, Reversed, Fitted, Off };
 		const char* Name(Mode a_m) { return a_m == Mode::Standard ? "standard" : a_m == Mode::Reversed ? "reversed" : "the game's projection"; }
-		Mode g_mode = Mode::Unknown;
-		int  g_misses = 0;                 // reads with points on the actors, none at its own distance, before one was
-		constexpr int kMaxMisses = 6;      // ... this many: the buffer isn't the one the game draws into here, reads stop
-		constexpr int kPollMs = 15;        // the copy is looked at every kPollMs ...
-		constexpr int kMaxPolls = 20;      // ... until it is ready, at most this often (then this read gives nothing)
+		std::atomic<Mode> g_mode{ Mode::Unknown };
+		std::atomic<bool> g_hooked{ false };   // the frame-end hook is in (Install)
+		int               g_misses = 0;        // reads with points on the actors, none at its own distance, before one was (tasks)
+		constexpr int     kMaxMisses = 6;      // ... this many: the buffer isn't the one the game draws into here, reads stop
+		constexpr int     kMaxFrames = 30;     // the copy is mapped (never waited on) at each later frame's end, at most this often
+		constexpr int     kServeMs = 3000;     // a read not answered in this time: the frame-end hook didn't run ...
+		constexpr int     kMaxStalls = 3;      // ... this many times in a row: reads stop
+		std::atomic<int>  g_stalls{ 0 };
 		constexpr W::HRESULT kStillDrawing = static_cast<W::HRESULT>(0x887A000Au);   // DXGI_ERROR_WAS_STILL_DRAWING
-
-		W::ID3D11Texture2D*     g_staging = nullptr;
-		W::D3D11_TEXTURE2D_DESC g_desc{};
-		bool                 g_inFlight = false;
-		bool                 g_freeWanted = false;
-		int                  g_polls = 0;
 
 		struct Request
 		{
+			std::uint64_t            id = 0;
 			std::vector<Probe>       probes;
 			std::vector<std::size_t> anchors;
 			Then                     then;
 			float                    nearZ = 0, farZ = 0;
 			std::optional<FrameCheck::DepthFit> fit;
+			std::uint32_t            width = 0, height = 0;   // the copy's (for the log)
+			int                      format = 0;
 
 			std::optional<float> Linear(float a_d, Mode a_m) const
 			{
@@ -50,24 +51,32 @@ namespace OSV::Depth
 				return FrameCheck::AnchorsMatching(lin, expect);
 			}
 		};
-		std::vector<Request> g_waiting;   // the read on the copy in flight
 
-		void Later(int a_ms, std::function<void()> a_fn)
-		{
-			std::thread([a_ms, fn = std::move(a_fn)]() {
-				std::this_thread::sleep_for(std::chrono::milliseconds(a_ms));
-				SKSE::GetTaskInterface()->AddTask(fn);
-			}).detach();
-		}
+		// Every D3D11 call below runs on the render thread, in the frame-end hook (OnFrameEnd): the immediate context isn't
+		// thread-safe, and the game, Community Shaders and frame generation use it there. The game side only queues a
+		// request and gets its answer as an SKSE task. All of this under g_lock; the render thread never waits for it.
+		std::mutex              g_lock;
+		std::optional<Request>  g_pending;   // asked; the copy is made at the next frame's end
+		std::optional<Request>  g_copied;    // the copy is made; mapped at a later frame's end
+		int                     g_frames = 0;
+		std::uint64_t           g_ids = 0;
+		W::ID3D11Texture2D*     g_staging = nullptr;
+		W::D3D11_TEXTURE2D_DESC g_desc{};
+		bool                    g_freeWanted = false;
 
 		void TurnOff(const std::string& a_why)
 		{
-			if (g_mode == Mode::Off) return;
-			g_mode = Mode::Off;
+			if (g_mode.exchange(Mode::Off) == Mode::Off) return;
 			logger::warn("camera: depth: {}; the framing checks use the line tests only", a_why);
 		}
 
-		void FreeStaging()
+		// the answer goes to the game side as a task (from the render thread or a timer)
+		void Fail(Request&& a_req)
+		{
+			SKSE::GetTaskInterface()->AddTask([then = std::move(a_req.then)]() { then(std::nullopt); });
+		}
+
+		void FreeStaging()   // render thread, under g_lock
 		{
 			if (g_staging) g_staging->Release();
 			g_staging = nullptr;
@@ -119,7 +128,9 @@ namespace OSV::Depth
 			}
 		}
 
-		// the main depth buffer copied into g_staging (made or remade to match it); false: nothing copied
+		// the main depth buffer copied into g_staging (made or remade to match it); false: nothing copied. Render thread.
+		// A depth-stencil texture can only be copied whole (CopySubresourceRegion takes no box for one): one GPU-side copy
+		// per check, a few MB, no stall; only the asked pixels are read back.
 		bool Copy()
 		{
 			const auto r = RE::BSGraphics::Renderer::GetSingleton();
@@ -160,11 +171,13 @@ namespace OSV::Depth
 			return true;
 		}
 
-		// one read's raw values to linear depths, once the buffer is known to read right
+		// one read's raw values to linear depths, once the buffer is known to read right (an SKSE task)
 		void Answer(Request& a_req, const std::vector<float>& a_raw)
 		{
-			if (g_mode == Mode::Off) return a_req.then(std::nullopt);
-			if (g_mode == Mode::Unknown) {
+			g_stalls = 0;
+			auto mode = g_mode.load();
+			if (mode == Mode::Off) return a_req.then(std::nullopt);
+			if (mode == Mode::Unknown) {
 				Mode best = Mode::Unknown;
 				int  bestN = 0;
 				for (const auto m : { Mode::Standard, Mode::Reversed, Mode::Fitted })
@@ -178,88 +191,164 @@ namespace OSV::Depth
 											"upscaler or a post-process injector may draw into its own)", kMaxMisses));
 					return a_req.then(std::nullopt);
 				}
-				g_mode = best;
+				auto expected = Mode::Unknown;
+				if (!g_mode.compare_exchange_strong(expected, best)) return a_req.then(std::nullopt);   // turned off meanwhile
+				mode = best;
 				logger::info("camera: depth: the depth buffer reads ({}x{}, format {}, {} depth, planes {:.1f}..{:.0f}; {} of {} points on the actors "
-							 "at their own distance); the framing checks use it",
-					g_desc.width, g_desc.height, static_cast<int>(g_desc.format), Name(best), a_req.nearZ, a_req.farZ, bestN, a_req.anchors.size());
-			} else if (a_req.Anchors(a_raw, g_mode) == 0) {
+							 "at their own distance; read at the frame's end on the render thread); the framing checks use it",
+					a_req.width, a_req.height, a_req.format, Name(best), a_req.nearZ, a_req.farZ, bestN, a_req.anchors.size());
+			} else if (a_req.Anchors(a_raw, mode) == 0) {
 				// no actor at its own distance this time: trusted only when the values differ (a cleared buffer is flat)
 				if (a_raw.empty() || std::ranges::all_of(a_raw, [&](float v) { return v == a_raw.front(); })) return a_req.then(std::nullopt);
 			}
 			std::vector<float> out;
 			out.reserve(a_raw.size());
 			for (const float d : a_raw) {
-				const auto w = a_req.Linear(d, g_mode);
+				const auto w = a_req.Linear(d, mode);
 				out.push_back(w ? *w : std::numeric_limits<float>::infinity());
 			}
 			a_req.then(std::move(out));
 		}
 
-		void FailAll()
+		// the copy made last time mapped without waiting; true: done with it (answered or failed). Render thread, under g_lock
+		bool MapCopy(W::ID3D11DeviceContext* a_ctx)
 		{
-			auto waiting = std::exchange(g_waiting, {});
-			g_inFlight = false;
-			if (g_freeWanted) FreeStaging();
-			for (auto& r : waiting) r.then(std::nullopt);
-		}
-
-		void Poll()
-		{
-			if (!g_inFlight) return;
-			const auto r = RE::BSGraphics::Renderer::GetSingleton();
-			const auto ctx = r ? r->GetRuntimeData().context : nullptr;
-			if (!ctx || !g_staging) return FailAll();
 			W::D3D11_MAPPED_SUBRESOURCE m{};
-			const W::HRESULT hr = ctx->Map(g_staging, 0, W::D3D11_MAP_READ, W::D3D11_MAP_FLAG_DO_NOT_WAIT, &m);
+			const W::HRESULT hr = a_ctx->Map(g_staging, 0, W::D3D11_MAP_READ, W::D3D11_MAP_FLAG_DO_NOT_WAIT, &m);
 			if (hr == kStillDrawing) {
-				if (++g_polls < kMaxPolls) return Later(kPollMs, Poll);
-				logger::info("camera: depth: the copy of the depth buffer wasn't ready in {} ms; this check uses the line tests", kPollMs * kMaxPolls);
-				return FailAll();
+				if (++g_frames < kMaxFrames) return false;
+				logger::info("camera: depth: the copy of the depth buffer wasn't ready in {} frames; this check uses the line tests", kMaxFrames);
+				Fail(std::move(*g_copied));
+				return true;
 			}
 			if (hr < 0 || !m.data) {
 				TurnOff(fmt::format("the copy of the depth buffer could not be read (0x{:08X})", static_cast<std::uint32_t>(hr)));
-				return FailAll();
+				Fail(std::move(*g_copied));
+				return true;
 			}
-			auto waiting = std::exchange(g_waiting, {});
-			std::vector<std::vector<float>> raws;
-			for (const auto& req : waiting) {
-				std::vector<float> raw;
-				raw.reserve(req.probes.size());
-				for (const auto& p : req.probes) {
-					const auto [x, y] = FrameCheck::PixelOf(p.x, p.y, g_desc.width, g_desc.height);
-					raw.push_back(RawAt(m, x, y));
-				}
-				raws.push_back(std::move(raw));
+			std::vector<float> raw;
+			raw.reserve(g_copied->probes.size());
+			for (const auto& p : g_copied->probes) {
+				const auto [x, y] = FrameCheck::PixelOf(p.x, p.y, g_desc.width, g_desc.height);
+				raw.push_back(RawAt(m, x, y));
 			}
-			ctx->Unmap(g_staging, 0);
-			g_inFlight = false;
-			if (g_freeWanted) FreeStaging();
-			for (std::size_t i = 0; i < waiting.size(); ++i) Answer(waiting[i], raws[i]);
+			a_ctx->Unmap(g_staging, 0);
+			SKSE::GetTaskInterface()->AddTask([req = std::move(*g_copied), raw = std::move(raw)]() mutable { Answer(req, raw); });
+			return true;
 		}
+
+		// at the end of every frame, on the render thread, before the frame is presented: the depth buffer holds this frame
+		void OnFrameEnd()
+		{
+			static std::atomic<bool> s_said{ false };
+			if (!s_said.exchange(true)) logger::info("camera: depth: the frame-end hook runs (render thread {})", GetCurrentThreadId());
+			std::unique_lock l(g_lock, std::try_to_lock);
+			if (!l.owns_lock()) return;   // the game side is queueing: next frame
+			if (!g_pending && !g_copied) {
+				if (g_freeWanted) FreeStaging();
+				return;
+			}
+			const auto r = RE::BSGraphics::Renderer::GetSingleton();
+			const auto ctx = r ? r->GetRuntimeData().context : nullptr;
+			if (g_copied) {
+				if (!ctx || !g_staging) {
+					Fail(std::move(*g_copied));
+					g_copied.reset();
+				} else if (MapCopy(ctx)) {
+					g_copied.reset();
+				}
+				if (!g_copied && g_freeWanted && !g_pending) FreeStaging();
+				return;   // a pending read is copied on a later frame (one copy in flight)
+			}
+			if (g_mode.load() == Mode::Off || !Copy()) {
+				Fail(std::move(*g_pending));
+				g_pending.reset();
+				return;
+			}
+			g_pending->width = g_desc.width;
+			g_pending->height = g_desc.height;
+			g_pending->format = static_cast<int>(g_desc.format);
+			g_copied = std::move(g_pending);
+			g_pending.reset();
+			g_frames = 0;
+		}
+
+		// BSGraphics::Renderer::End's call that presents the frame (SE 75461, AE 77246, +0x9): the render thread at a point
+		// where nothing else draws. The arguments are passed through as they came.
+		struct FrameEnd
+		{
+			static void Thunk(std::uintptr_t a1, std::uintptr_t a2, std::uintptr_t a3, std::uintptr_t a4)
+			{
+				OnFrameEnd();
+				orig(a1, a2, a3, a4);
+			}
+			static inline REL::Relocation<decltype(Thunk)> orig;
+		};
+
+		// a read the render thread never took (the hook didn't run): failed; kMaxStalls in a row turn reads off (a timer -> task)
+		void Stale(std::uint64_t a_id)
+		{
+			std::optional<Request> stuck;
+			{
+				std::scoped_lock l(g_lock);
+				if (g_pending && g_pending->id == a_id) {
+					stuck = std::move(g_pending);
+					g_pending.reset();
+				}
+			}
+			if (!stuck) return;
+			if (++g_stalls >= kMaxStalls) TurnOff(fmt::format("{} reads in a row were not taken at the frame's end", kMaxStalls));
+			stuck->then(std::nullopt);
+		}
+	}
+
+	void Install()
+	{
+		if (REL::Module::IsVR()) return;
+		if (!GetSettings().depthCheck) {
+			g_mode = Mode::Off;
+			logger::info("camera: depth: off (DepthCheck = 0 in OStimVN.ini); the framing checks use the line tests only");
+			return;
+		}
+		REL::Relocation<std::uintptr_t> site{ RELOCATION_ID(75461, 77246), REL::VariantOffset(0x9, 0x9, 0x9) };
+		if (*reinterpret_cast<const std::uint8_t*>(site.address()) != 0xE8) {
+			TurnOff("the frame's end is not where expected in this game build");
+			return;
+		}
+		FrameEnd::orig = SKSE::GetTrampoline().write_call<5>(site.address(), FrameEnd::Thunk);
+		g_hooked = true;
+		logger::info("camera: depth: on (DepthCheck = 1); reads are made at the frame's end on the render thread");
 	}
 
 	void Read(std::vector<Probe> a_probes, std::vector<std::size_t> a_anchors, std::optional<FrameCheck::DepthFit> a_fit, Then a_then)
 	{
-		if (REL::Module::IsVR() || g_mode == Mode::Off || a_probes.empty()) return a_then(std::nullopt);
+		if (!Usable() || a_probes.empty()) return a_then(std::nullopt);
 		const auto cam = RE::Main::WorldRootCamera();
 		if (!cam) return a_then(std::nullopt);
 		const auto& fr = cam->GetRuntimeData2().viewFrustum;
 		if (fr.bOrtho || !(fr.fNear > 0.0f) || !(fr.fFar > fr.fNear)) return a_then(std::nullopt);
-		// one copy at a time: a second check meanwhile (rare: the seat's and the page's) uses its lines only, never a copy
-		// made before a camera cut it can't know about
-		if (g_inFlight) return a_then(std::nullopt);
-		g_waiting.push_back({ std::move(a_probes), std::move(a_anchors), std::move(a_then), fr.fNear, fr.fFar, a_fit });
-		if (!Copy()) return FailAll();
-		g_inFlight = true;
-		g_polls = 0;
-		Later(kPollMs, Poll);
+		std::uint64_t id = 0;
+		{
+			// one read at a time: a second check meanwhile (rare: the seat's and the page's) uses its lines only, never a copy
+			// made before a camera cut it can't know about
+			std::scoped_lock l(g_lock);
+			if (!g_pending && !g_copied) {
+				id = ++g_ids;
+				g_pending = Request{ id, std::move(a_probes), std::move(a_anchors), std::move(a_then), fr.fNear, fr.fFar, a_fit };
+			}
+		}
+		if (!id) return a_then(std::nullopt);
+		std::thread([id]() {
+			std::this_thread::sleep_for(std::chrono::milliseconds(kServeMs));
+			SKSE::GetTaskInterface()->AddTask([id]() { Stale(id); });
+		}).detach();
 	}
 
-	bool Usable() { return !REL::Module::IsVR() && g_mode != Mode::Off; }
+	bool Usable() { return !REL::Module::IsVR() && g_hooked.load() && g_mode.load() != Mode::Off; }
 
 	void Release()
 	{
-		if (g_inFlight) g_freeWanted = true;
-		else FreeStaging();
+		std::scoped_lock l(g_lock);
+		g_freeWanted = true;   // freed at a frame's end once no read is in flight
 	}
 }

@@ -253,5 +253,8 @@ The log is `Documents\My Games\Skyrim Special Edition\SKSE\OStimVN.log`.
   partner's face and where the bodies meet) and glides there; 0 looks where the head faces;
 - `CameraReframe` (and `CameraReframeDelayMs`, default 500), `HideHeadFirstPerson`, and `SceneWarmth`: the
   settings above (the MCM's win);
+- `DepthCheck`: the story camera reads the rendered frame's depth at each face, so a curtain or a bed post in front of
+  a face counts (default 1). 0 turns it off; then line tests alone decide. Try 0 if the game crashes in the graphics
+  driver during scenes. Read when the game starts;
 - `[Dev] Commands`: developer console commands; leave it at 0. `[Dev] Testing` (or the environment variable
   `OSTIMVN_TESTING=1`): an automated playtest; OStim VN then sends nothing to SkyrimNet.

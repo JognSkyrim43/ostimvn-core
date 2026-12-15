@@ -168,6 +168,7 @@ namespace OSV
 			if (key == "povfocus" || key == "bpovfocus") return set(s.povFocus, ParseBool(a_val, s.povFocus));
 			if (key == "povfocussettlems") return set(s.povFocusSettleMs, std::clamp(ParseUInt(a_val, s.povFocusSettleMs), 50u, 3000u));
 			if (key == "hideheadfirstperson" || key == "bhideheadfirstperson") return set(s.hideHeadFirstPerson, ParseBool(a_val, s.hideHeadFirstPerson));
+			if (key == "depthcheck" || key == "bdepthcheck") return set(s.depthCheck, ParseBool(a_val, s.depthCheck));
 			if (key == "watchdistance") return set(s.watchDistance, std::clamp(ParseUInt(a_val, s.watchDistance), 500u, 20000u));
 			if (key == "commands") return set(s.devCommands, ParseBool(a_val, s.devCommands));   // [Dev]
 			if (key == "testing") return set(s.devTesting, ParseBool(a_val, s.devTesting));      // [Dev]
