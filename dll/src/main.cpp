@@ -4,6 +4,7 @@
 #include "Mcm.h"
 #include "View.h"
 #include "Camera.h"
+#include "Depth.h"
 #include "SkyrimNet.h"
 #include "Bystanders.h"
 #include "Scene.h"
@@ -67,9 +68,10 @@ namespace
 				OSV::Quests::Register();
 				OSV::Transform::Register();
 				OSV::View::Init();
-				SKSE::AllocTrampoline(28);   // one call stub each for input and quest markers
+				SKSE::AllocTrampoline(42);   // one call stub each for input, quest markers and the depth read's frame end
 				OSV::View::RegisterInput();   // the cursor key (OStimVN.ini CursorKey / the MCM)
 				OSV::QuestMarkers::Install();
+				OSV::Depth::Install();        // the framing check's depth reads (OStimVN.ini DepthCheck)
 				OSV::Scene::Init();
 				OSV::Camera::Init();
 				OSV::Test::Register();

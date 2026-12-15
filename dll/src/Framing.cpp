@@ -24,7 +24,7 @@ namespace OSV::Framing
 		// the story shot is looked at on screen this long after it is placed (its placement repeats until 600 ms); a bad
 		// look moves it to the next spot, at most kShotSpots spots per page
 		constexpr int kVerifyMs = 1000;
-		constexpr int kShotSpots = 3;
+		constexpr int kShotSpots = 5;   // the Y playtest's 02 F: the first three spots were all behind the bed frame
 		// a CutNow's new shot is looked at this long after the ask (COC cuts on its next frame, then settles), and at most
 		// kMaxCuts asks a page: then the story shot
 		constexpr int kCutRecheckMs = 1100;
@@ -315,13 +315,22 @@ namespace OSV::Framing
 				// heads and hair have no collision the line test can hit: each nearer head and shoulders are checked instead
 				const char* inTheWay = s.headInView ? HeadInTheWay(at, actor, a_actors, a_firstPerson ? pc : nullptr) : nullptr;
 				s.headBlocked = inTheWay != nullptr;
+				// the composition (the projection alone): the head and the hips inside the frame's margin and above the text
+				s.headCut = !s.headInView;
+				{
+					const auto hips = Ray::Bone(actor, "NPC Pelvis [Pelv]", 0.5f);
+					float x = 0, y = 0, z = 0;
+					project(hips, x, y, z);
+					s.pelvisCut = !FrameCheck::HeadOnScreen(x, y, z, hips.GetDistance(at), a_minY);
+				}
 				const char* name = actor->GetDisplayFullName();
-				out.detail += fmt::format("{}{}: head {}{}{}{}{}, chest {}{}, nearest bone {:.0f}", out.detail.empty() ? "" : "; ", name ? name : "?",
+				out.detail += fmt::format("{}{}: head {}{}{}{}{}, chest {}{}, hips {}, nearest bone {:.0f}", out.detail.empty() ? "" : "; ", name ? name : "?",
 					s.headInView ? "in frame" : "out of frame", s.headInView && !s.headClear ? " but hidden" : "",
 					inTheWay ? " behind the body of " : "", inTheWay ? inTheWay : "",
 					byWater ? std::string(" behind the water's surface") :
 					byThing ? fmt::format(" behind an object {:.0f} units in front of it", block.at.GetDistance(headAt)) : std::string(),
-					s.chestInView ? "in frame" : "out of frame", s.chestInView && !s.chestClear ? " but hidden" : "", s.nearestBone);
+					s.chestInView ? "in frame" : "out of frame", s.chestInView && !s.chestClear ? " but hidden" : "", s.pelvisCut ? "out of frame" : "in frame",
+					s.nearestBone);
 				// the face's middle (a little above the head bone) and the chest, in front of the camera only
 				const auto face = FrameCheck::Face(BodyOf(actor));
 				const RE::NiPoint3 faceAt{ face.x, face.y, face.z };
@@ -373,26 +382,25 @@ namespace OSV::Framing
 		}
 
 		// the verdict on the rendered camera: the lines now, the depth buffer when it can be read (a frame or two later), then
-		// a_then on the game thread. Callers check again that their page is still up.
-		void JudgeThen(const std::vector<RE::Actor*>& a_actors, bool a_firstPerson, float a_minY, std::function<void(FrameCheck::Verdict, std::string)> a_then)
+		// a_then on the game thread with the verdict, what each actor shows and how much of the cast it shows
+		// (FrameCheck::ShowScore). Callers check again that their page is still up.
+		using Judged = std::function<void(FrameCheck::Verdict, std::string, int)>;
+		void JudgeThen(const std::vector<RE::Actor*>& a_actors, bool a_firstPerson, float a_minY, Judged a_then)
 		{
 			auto seen = std::make_shared<Seen>(Look(a_actors, a_firstPerson, a_minY, !a_firstPerson && Depth::Usable()));
-			if (seen->probes.empty()) return a_then(FrameCheck::Judge(seen->sights, a_firstPerson, seen->walled), seen->detail);
+			const auto done = [a_firstPerson, a_then](Seen& a_seen) {
+				a_then(FrameCheck::Judge(a_seen.sights, a_firstPerson, a_seen.walled), a_seen.detail, FrameCheck::ShowScore(a_seen.sights));
+			};
+			if (seen->probes.empty()) return done(*seen);
 			auto probes = seen->probes;
 			auto anchors = seen->anchors;
-			Depth::Read(std::move(probes), std::move(anchors), seen->fit, [seen, a_firstPerson, a_then](std::optional<std::vector<float>> a_read) {
+			Depth::Read(std::move(probes), std::move(anchors), seen->fit, [seen, done](std::optional<std::vector<float>> a_read) {
 				if (a_read) Fold(*seen, *a_read);
-				a_then(FrameCheck::Judge(seen->sights, a_firstPerson, seen->walled), seen->detail);
+				done(*seen);
 			});
 		}
 
 		// ---- the story shot: the free camera at the first spot with a clear view of every face (MainShotFree's method)
-		struct Spot
-		{
-			const char*  name;
-			RE::NiPoint3 at;
-		};
-
 		void Place(RE::PlayerCamera* a_cam, const RE::NiPoint3& a_at, const RE::NiPoint3& a_look)
 		{
 			if (!a_cam->IsInFreeCameraMode()) return;
@@ -403,58 +411,175 @@ namespace OSV::Framing
 			free->rotation.y = std::atan2(look.x, look.y);
 		}
 
-		// a_tried: the spots already tried on this page (bits), skipped; the shot is looked at on screen kVerifyMs later
-		void Shoot(std::uint64_t a_seq, std::uint32_t a_tried = 0)
+		// the tangents of half the rendered camera's horizontal and vertical view (its frustum at unit distance); a 75 degree
+		// 16:9 view when the frustum doesn't look like one
+		std::pair<float, float> ViewTangents()
 		{
-			if (a_seq != g_seq) return;
+			if (const auto cam = RE::Main::WorldRootCamera()) {
+				const auto& fr = cam->GetRuntimeData2().viewFrustum;
+				const float h = std::max(std::abs(fr.fLeft), std::abs(fr.fRight)), v = std::max(std::abs(fr.fTop), std::abs(fr.fBottom));
+				if (!fr.bOrtho && h > 0.1f && h < 5.0f && v > 0.05f && v < 5.0f) return { h, v };
+			}
+			const float h = std::tan(0.5f * 75.0f * 3.14159265f / 180.0f);
+			return { h, h * 9.0f / 16.0f };
+		}
+
+		// the story shot's spots tried on this page, with how much each showed on screen (FrameCheck::ShowScore; -1 not yet
+		// looked at): when none is good, the view goes back to the one that showed the most
+		struct TriedShot
+		{
+			const char*  name;
+			RE::NiPoint3 at, look;
+			int          score = -1;
+		};
+		std::vector<TriedShot> g_shots;
+
+		// the free camera held at a_at looking at a_look (entered when needed, placed again a few frames later: a camera
+		// state that was just entered sets itself up on its first update); false: the free camera could not be entered
+		bool Hold(std::uint64_t a_seq, const RE::NiPoint3& a_at, const RE::NiPoint3& a_look)
+		{
+			const auto cam = RE::PlayerCamera::GetSingleton();
+			if (!cam) return false;
+			bool entered = false;
+			if (!cam->IsInFreeCameraMode()) {
+				cam->ToggleFreeCameraMode(false);
+				if (!cam->IsInFreeCameraMode()) {
+					logger::warn("camera: framing: the free camera could not be entered; the view is left as it is");
+					return false;
+				}
+				entered = true;
+			}
+			// a shot moved to another spot keeps what the first one changed (the free camera it entered is left on leaving)
+			g_held.on = true;
+			if (entered) {
+				g_held.enteredFree = true;
+				if (const auto map = RE::ControlMap::GetSingleton(); map && !g_held.pushedContext) {
+					map->PushInputContext(kFreeContext);
+					g_held.pushedContext = true;
+				}
+			}
+			Place(cam, a_at, a_look);
+			for (const int ms : { 50, 250, 600 }) {
+				After(ms, [seq = a_seq, at = a_at, look = a_look]() {
+					if (seq != g_seq || !g_held.on) return;
+					const auto c = RE::PlayerCamera::GetSingleton();
+					if (!c) return;
+					if (!c->IsInFreeCameraMode()) {
+						c->ToggleFreeCameraMode(false);
+						if (!c->IsInFreeCameraMode()) return;
+						g_held.enteredFree = true;
+						if (const auto map = RE::ControlMap::GetSingleton(); map && !g_held.pushedContext) {
+							map->PushInputContext(kFreeContext);
+							g_held.pushedContext = true;
+						}
+					}
+					Place(c, at, look);
+				});
+			}
+			return true;
+		}
+
+		// every spot on the page looked bad on screen (or none is left): the one that showed the most, if it isn't the view now
+		void BestOfBad(std::uint64_t a_seq, const std::string& a_what, FrameCheck::Verdict a_verdict, const std::string& a_detail)
+		{
+			const TriedShot* best = nullptr;
+			for (const auto& t : g_shots)
+				if (t.score >= 0 && (!best || t.score > best->score)) best = &t;
+			const bool now = best && &g_shots.back() == best;
+			logger::warn("camera: framing: {}: {} on screen ({}); no more spots tried on this page ({} looked at)", a_what, FrameCheck::Name(a_verdict), a_detail,
+				g_shots.size());
+			if (!best || now) {
+				if (best) logger::info("camera: framing: the story shot stays {}: of the spots looked at it shows the most (score {})", best->name, best->score);
+				return;
+			}
+			logger::info("camera: framing: the story shot goes back to {}: of the spots looked at it showed the most (score {}; this one {})", best->name, best->score,
+				g_shots.back().score);
+			Hold(a_seq, best->at, best->look);
+		}
+
+		// a_tried: the spots already tried on this page (bits), skipped; the shot is looked at on screen kVerifyMs later.
+		// Each spot is a direction from the actors; the distance and aim fit every head and hip into the frame above the
+		// text (FrameCheck::FitShot). false: no spot left to try
+		bool Shoot(std::uint64_t a_seq, std::uint32_t a_tried = 0)
+		{
+			if (a_seq != g_seq) return false;
 			const auto cam = RE::PlayerCamera::GetSingleton();
 			const auto pc = RE::PlayerCharacter::GetSingleton();
 			const auto actors = Scene::Actors();
-			if (!cam || !pc || actors.empty()) return;
-			RE::NiPoint3 centre{}, look{}, playerChest{}, partnerChest{};
+			if (!cam || !pc || actors.empty()) return false;
+			if (!a_tried) g_shots.clear();
+			RE::NiPoint3 centre{}, playerChest{}, partnerChest{}, partnerFacing{};
 			int partners = 0;
 			bool havePlayer = false;
-			float spread = 0.0f;
+			std::vector<FrameCheck::Vec> points;   // what must be in frame: each head (and its crown) and hips
 			for (const auto a : actors) {
 				const auto chest = Ray::Bone(a, "NPC Spine2 [Spn2]", 0.6f);
 				centre += chest;
-				look += (chest + Ray::Bone(a, "NPC Head [Head]", 0.9f)) * 0.5f;
+				const auto body = BodyOf(a);
+				points.push_back(body.head);
+				points.push_back(FrameCheck::Add(body.head, FrameCheck::Scale(FrameCheck::Up(body), FrameCheck::kHeadTop)));
+				points.push_back(V(Ray::Bone(a, "NPC Pelvis [Pelv]", 0.5f)));
+				points.push_back(body.chest);
 				if (a == pc) {
 					playerChest = chest;
 					havePlayer = true;
 				} else {
 					partnerChest += chest;
+					if (!partners) partnerFacing = { std::sin(a->GetAngleZ()), std::cos(a->GetAngleZ()), 0.0f };
 					++partners;
 				}
 			}
 			const float n = static_cast<float>(actors.size());
 			centre /= n;
-			look /= n;
-			for (const auto a : actors) spread = std::max(spread, Ray::Bone(a, "NPC Spine2 [Spn2]", 0.6f).GetDistance(centre));
 			if (partners) partnerChest /= static_cast<float>(partners);
 			RE::NiPoint3 d = havePlayer && partners ? partnerChest - playerChest : RE::NiPoint3{ std::sin(pc->GetAngleZ()), std::cos(pc->GetAngleZ()), 0.0f };
 			d.z = 0.0f;
 			if (d.Length() < 1.0f) d = { std::sin(pc->GetAngleZ()), std::cos(pc->GetAngleZ()), 0.0f };
 			d /= d.Length();
+			if (!partners) partnerFacing = d * -1.0f;
 			const RE::NiPoint3 s{ d.y, -d.x, 0.0f }, up{ 0.0f, 0.0f, 1.0f };
-			const float r = std::clamp(150.0f + spread, 150.0f, 320.0f);
-			std::vector<Spot> spots{
-				{ "from the right side", centre + s * r + up * 35.0f },
-				{ "from the left side", centre - s * r + up * 35.0f },
-				{ "from behind the partner, right", centre + s * (r * 0.7f) + d * (r * 0.7f) + up * 55.0f },
-				{ "from behind the partner, left", centre - s * (r * 0.7f) + d * (r * 0.7f) + up * 55.0f },
-				{ "over the player's right shoulder", centre + s * (r * 0.7f) - d * (r * 0.7f) + up * 55.0f },
-				{ "over the player's left shoulder", centre - s * (r * 0.7f) - d * (r * 0.7f) + up * 55.0f },
-				// high, but not straight down: from overhead the faces were the tops of heads (the W playtest's 07 end page)
-				{ "from above", centre + s * (r * 0.6f) + up * (r * 0.85f) },
+			const auto [tanH, tanV] = ViewTangents();
+			const float minY = MinFaceY(g_pageWhy);
+			struct Way
+			{
+				const char*  name;
+				RE::NiPoint3 dir;
+				float        wide;   // the fitted distance times this
 			};
-			// over the water's surface, never at it or under it: the W playtest's 08 bath shot sat at the water line with
-			// J'zargo under the surface
-			if (const float water = WaterAt(actors); std::isfinite(water))
-				for (auto& spot : spots) spot.at.z = std::max(spot.at.z, water + 40.0f);
-			const Spot* pick = nullptr;
-			const Spot* best = nullptr;
-			const Spot* firstUntried = nullptr;
+			const std::vector<Way> ways{
+				{ "from the right side", s + up * 0.2f, 1.0f },
+				{ "from the left side", s * -1.0f + up * 0.2f, 1.0f },
+				{ "from behind the partner, right", s * 0.7f + d * 0.7f + up * 0.3f, 1.0f },
+				{ "from behind the partner, left", s * -0.7f + d * 0.7f + up * 0.3f, 1.0f },
+				{ "over the player's right shoulder", s * 0.7f - d * 0.7f + up * 0.3f, 1.0f },
+				{ "over the player's left shoulder", s * -0.7f - d * 0.7f + up * 0.3f, 1.0f },
+				// high, but not straight down: from overhead the faces were the tops of heads (the W playtest's 07 end page)
+				{ "from above", s * 0.6f + up * 0.85f, 1.0f },
+				// before giving up (the Y playtest: 02 F's bed frame hid both faces from the first three spots): the side the
+				// partner faces, high on the other side looking down past a footboard or a body, steeper still, and farther back
+				{ "where the partner faces", partnerFacing + up * 0.25f, 1.0f },
+				{ "high on the left", s * -0.6f + up * 0.85f, 1.0f },
+				{ "steep above, the partner's side", s * 0.2f + partnerFacing * 0.25f + up * 1.0f, 1.0f },
+				{ "wide from the right", s + up * 0.35f, 1.7f },
+				{ "wide from the left", s * -1.0f + up * 0.35f, 1.7f },
+				{ "wide where the partner faces", partnerFacing + up * 0.4f, 1.7f },
+			};
+			const float water = WaterAt(actors);
+			std::vector<TriedShot> spots;
+			for (const auto& w : ways) {
+				auto       dir = w.dir;
+				const auto fit = FrameCheck::FitShot(points, V(dir), tanH, tanV, minY, 130.0f);
+				RE::NiPoint3 look{ fit.look.x, fit.look.y, fit.look.z };
+				dir /= std::max(dir.Length(), 1e-3f);
+				RE::NiPoint3 at = look + dir * (fit.distance * w.wide);
+				// over the water's surface, never at it or under it: the W playtest's 08 bath shot sat at the water line with
+				// J'zargo under the surface
+				if (std::isfinite(water)) at.z = std::max(at.z, water + 40.0f);
+				spots.push_back({ w.name, at, look });
+			}
+			const TriedShot* pick = nullptr;
+			const TriedShot* best = nullptr;
+			const TriedShot* firstUntried = nullptr;
 			int bestClear = -1;
 			bool known = true;
 			for (std::size_t i = 0; i < spots.size(); ++i) {
@@ -473,10 +598,7 @@ namespace OSV::Framing
 						if (const auto root = a->Get3D(); root && root->GetObjectByName(bone) &&
 							root->GetObjectByName(bone)->world.translate.GetDistance(spot.at) < FrameCheck::kInside * 2.0f) tooNear = true;
 				if (tooNear) continue;
-				int clear = 0;
-				for (const auto a : actors)
-					if (Ray::SeenPast(spot.at, Ray::Bone(a, "NPC Head [Head]", 0.9f), a, nullptr).value_or(false) &&
-						!HeadInTheWay(spot.at, a, actors, nullptr)) ++clear;
+				const int clear = FacesClearFrom(spot.at, actors);
 				if (clear > bestClear) {
 					bestClear = clear;
 					best = &spot;
@@ -486,52 +608,19 @@ namespace OSV::Framing
 					break;
 				}
 			}
-			if (!firstUntried) return;
+			if (!firstUntried) return false;
 			const auto& use = pick ? *pick : best ? *best : *firstUntried;
 			const auto tried = a_tried | (1u << static_cast<std::uint32_t>(&use - spots.data()));
-			bool entered = false;
-			if (!cam->IsInFreeCameraMode()) {
-				cam->ToggleFreeCameraMode(false);
-				if (!cam->IsInFreeCameraMode()) {
-					logger::warn("camera: framing: the free camera could not be entered; the view is left as it is");
-					return;
-				}
-				entered = true;
-			}
-			// a shot moved to another spot keeps what the first one changed (the free camera it entered is left on leaving)
-			g_held.on = true;
-			if (entered) {
-				g_held.enteredFree = true;
-				if (const auto map = RE::ControlMap::GetSingleton(); map && !g_held.pushedContext) {
-					map->PushInputContext(kFreeContext);
-					g_held.pushedContext = true;
-				}
-			}
-			Place(cam, use.at, look);
-			// again a few frames later: a camera state that was just entered sets itself up on its first update
-			for (const int ms : { 50, 250, 600 }) {
-				After(ms, [seq = a_seq, at = use.at, look]() {
-					if (seq != g_seq || !g_held.on) return;
-					const auto c = RE::PlayerCamera::GetSingleton();
-					if (!c) return;
-					if (!c->IsInFreeCameraMode()) {
-						c->ToggleFreeCameraMode(false);
-						if (!c->IsInFreeCameraMode()) return;
-						g_held.enteredFree = true;
-						if (const auto map = RE::ControlMap::GetSingleton(); map && !g_held.pushedContext) {
-							map->PushInputContext(kFreeContext);
-							g_held.pushedContext = true;
-						}
-					}
-					Place(c, at, look);
-				});
-			}
+			if (!Hold(a_seq, use.at, use.look)) return true;
+			g_shots.push_back(use);
 			// the lines above are a forecast from the bones as they are now; what the screen shows is checked after the shot
 			// is placed. The V playtest's 07b swap logged "every face in clear view" over a shot of a stone wall.
-			if (!known) logger::info("camera: framing: the story shot {} ({:.0f} units; no line-of-sight check here)", use.name, use.at.GetDistance(look));
-			else if (pick) logger::info("camera: framing: the story shot {} ({:.0f} units; every face clear from there)", use.name, use.at.GetDistance(look));
+			const float dist = use.at.GetDistance(use.look);
+			if (!known) logger::info("camera: framing: the story shot {} ({:.0f} units; no line-of-sight check here)", use.name, dist);
+			else if (pick) logger::info("camera: framing: the story shot {} ({:.0f} units; every face clear from there)", use.name, dist);
 			else logger::warn("camera: framing: no spot shows every face; the story shot {} ({} of {} faces clear)", use.name, std::max(bestClear, 0), actors.size());
 			After(kVerifyMs, [a_seq, tried, name = use.name]() { Verify(a_seq, tried, name); });
+			return true;
 		}
 
 		int Count(std::uint32_t a_bits)
@@ -541,14 +630,15 @@ namespace OSV::Framing
 			return n;
 		}
 
-		// the story shot on screen (the rendered camera, the actors where they are now): bad, the next spot is tried
+		// the story shot on screen (the rendered camera, the actors where they are now): bad, the next spot is tried; after
+		// kShotSpots bad ones, the one that showed the most
 		void Verify(std::uint64_t a_seq, std::uint32_t a_tried, const char* a_spot)
 		{
 			if (a_seq != g_seq || !g_held.on || !Scene::Active()) return;
 			const auto cam = RE::PlayerCamera::GetSingleton();
 			if (!cam || !cam->IsInFreeCameraMode()) return;
 			if (NowMs() - g_handAt.load() < kHandQuietMs) return;   // the player took the camera
-			JudgeThen(Scene::Actors(), false, MinFaceY(g_pageWhy), [a_seq, a_tried, a_spot](FrameCheck::Verdict verdict, std::string detail) {
+			JudgeThen(Scene::Actors(), false, MinFaceY(g_pageWhy), [a_seq, a_tried, a_spot](FrameCheck::Verdict verdict, std::string detail, int score) {
 				if (a_seq != g_seq || !g_held.on || !Scene::Active()) return;
 				const bool page = a_spot == nullptr;   // a shot held over from the last page
 				const auto what = page ? std::string("the story shot held over to this page") : fmt::format("the story shot {}", a_spot);
@@ -556,12 +646,10 @@ namespace OSV::Framing
 					logger::info("camera: framing: {}: {} on screen ({})", what, FrameCheck::Name(verdict), detail);
 					return;
 				}
-				if (Count(a_tried) >= kShotSpots) {
-					logger::warn("camera: framing: {}: {} on screen ({}); no more spots tried on this page", what, FrameCheck::Name(verdict), detail);
-					return;
-				}
-				logger::info("camera: framing: {}: {} on screen ({}); {}", what, FrameCheck::Name(verdict), detail, page ? "aimed again" : "another spot");
-				Shoot(a_seq, a_tried);
+				if (!page && !g_shots.empty()) g_shots.back().score = score;
+				if (!page && Count(a_tried) >= kShotSpots) return BestOfBad(a_seq, what, verdict, detail);
+				logger::info("camera: framing: {}: {} on screen ({}; score {}); {}", what, FrameCheck::Name(verdict), detail, score, page ? "aimed again" : "another spot");
+				if (!Shoot(a_seq, page ? 0 : a_tried)) BestOfBad(a_seq, what, verdict, detail);
 			});
 		}
 
@@ -655,7 +743,7 @@ namespace OSV::Framing
 				return;
 			}
 			const bool first = FirstPerson(cam);
-			JudgeThen(Scene::Actors(), first, MinFaceY(a_why), [a_seq, a_beat, a_why, a_attempt, first, where, watch, next](FrameCheck::Verdict verdict, std::string detail) {
+			JudgeThen(Scene::Actors(), first, MinFaceY(a_why), [a_seq, a_beat, a_why, a_attempt, first, where, watch, next](FrameCheck::Verdict verdict, std::string detail, [[maybe_unused]] int score) {
 				if (a_seq != g_seq || g_actedThisPage || g_taken.on || !Scene::Active()) return;
 				const auto cam = RE::PlayerCamera::GetSingleton();
 				if (verdict == FrameCheck::Verdict::Good || verdict == FrameCheck::Verdict::NoActors) {
@@ -725,7 +813,7 @@ namespace OSV::Framing
 				return;
 			}
 			const bool first = FirstPerson(cam);
-			JudgeThen(Scene::Actors(), first, MinFaceY(g_pageWhy), [a_seq, a_where, first](FrameCheck::Verdict verdict, std::string detail) {
+			JudgeThen(Scene::Actors(), first, MinFaceY(g_pageWhy), [a_seq, a_where, first](FrameCheck::Verdict verdict, std::string detail, [[maybe_unused]] int score) {
 				if (a_seq != g_seq || g_taken.on || !Scene::Active()) return;
 				if (first || verdict == FrameCheck::Verdict::Good || verdict == FrameCheck::Verdict::NoActors) {
 					logger::info("camera: framing: {}: the new shot: {} ({}); watched again", a_where, FrameCheck::Name(verdict), detail);
@@ -837,10 +925,21 @@ namespace OSV::Framing
 
 	std::vector<RE::ActorHandle> LastPartners() { return g_partners; }
 
-	void OnScreen(const std::vector<RE::Actor*>& a_actors, std::function<void(bool, std::string)> a_then)
+	std::pair<float, float> ViewTan() { return ViewTangents(); }
+
+	int FacesClearFrom(const RE::NiPoint3& a_at, const std::vector<RE::Actor*>& a_actors)
 	{
-		JudgeThen(a_actors, false, FrameCheck::kTextBox, [a_then](FrameCheck::Verdict verdict, std::string detail) {
-			a_then(verdict == FrameCheck::Verdict::Good || verdict == FrameCheck::Verdict::NoActors, fmt::format("{} ({})", FrameCheck::Name(verdict), detail));
+		int clear = 0;
+		for (const auto a : a_actors)
+			if (a->Get3D() && Ray::SeenPast(a_at, Ray::Bone(a, "NPC Head [Head]", 0.9f), a, nullptr).value_or(false) && !HeadInTheWay(a_at, a, a_actors, nullptr))
+				++clear;
+		return clear;
+	}
+
+	void OnScreen(const std::vector<RE::Actor*>& a_actors, std::function<void(bool, std::string, int)> a_then)
+	{
+		JudgeThen(a_actors, false, FrameCheck::kTextBox, [a_then](FrameCheck::Verdict verdict, std::string detail, int score) {
+			a_then(verdict == FrameCheck::Verdict::Good || verdict == FrameCheck::Verdict::NoActors, fmt::format("{} ({})", FrameCheck::Name(verdict), detail), score);
 		});
 	}
 }

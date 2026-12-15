@@ -258,6 +258,10 @@ namespace OSV::FrameCheck
 		bool  headWalled = false;   // the face is behind a wall, furniture (StaticHides) or the water's surface (WaterHides)
 		bool  headWater = false;    // ... of which the water's surface
 		bool  headCovered = false;  // the depth buffer: something drawn well in front of the face
+		// the composition: the head or the pelvis projects outside the frame's margin or under the text box / choices
+		// (the projection alone, whatever covers it). The Y playtest: 11 fx_eye (the bedspread, the player cut at the top)
+		// and 03b boast (the player cropped) were called good with the player's chest alone in frame.
+		bool  headCut = false, pelvisCut = false;
 	};
 
 	// The depth buffer's look at a face and chest folded into the line checks. Covered: the face is hidden (a partner's)
@@ -274,7 +278,7 @@ namespace OSV::FrameCheck
 		if (a_s.player && a_s.chestInView && a_chest == DepthLook::Covered) a_s.chestInView = false;
 	}
 
-	enum class Verdict { Good, InsideActor, Walled, PartnerOut, PartnerBehindHead, PartnerBehindThing, PlayerOut, NoActors, PartnerCovered };
+	enum class Verdict { Good, InsideActor, Walled, PartnerOut, PartnerBehindHead, PartnerBehindThing, PlayerOut, NoActors, PartnerCovered, Cropped };
 
 	inline const char* Name(Verdict a_v)
 	{
@@ -287,6 +291,7 @@ namespace OSV::FrameCheck
 		case Verdict::PartnerBehindThing: return "a partner's face is behind furniture, a wall or the water's surface";
 		case Verdict::PlayerOut: return "the player is out of frame";
 		case Verdict::PartnerCovered: return "a partner's face is covered on screen (the depth buffer: something drawn in front of it)";
+		case Verdict::Cropped: return "an actor is cropped (a head or the hips out of frame or under the text)";
 		default: return "no actors";
 		}
 	}
@@ -310,7 +315,69 @@ namespace OSV::FrameCheck
 		if (!a_firstPerson)
 			for (const auto& a : a_actors)
 				if (a.player && !(a.headInView || a.chestInView)) return Verdict::PlayerOut;
+		for (const auto& a : a_actors)
+			if (!(a.player && a_firstPerson) && (a.headCut || a.pelvisCut)) return Verdict::Cropped;
 		return Verdict::Good;
+	}
+
+	// How much of the cast a shot shows, to keep the best of several bad shots: per actor 2 for a face in frame and seen
+	// (no body, wall, furniture or cover in front), 1 for a face in frame behind something, 1 for the hips in frame.
+	// A camera inside an actor shows nothing worth keeping.
+	inline int ShowScore(const std::vector<ActorSight>& a_actors)
+	{
+		int n = 0;
+		for (const auto& a : a_actors) {
+			if (a.nearestBone < kInside) return 0;
+			if (a.headInView) n += a.headBlocked || a.headWalled || a.headCovered ? 1 : 2;
+			if (!a.pelvisCut) n += 1;
+		}
+		return n;
+	}
+
+	// ---- the story shot's distance and aim: every point (the heads with their crowns, the hips) inside the frame's
+	// margin and above the text box. a_dir: the direction from the actors to the camera. a_tanH, a_tanV: the tangent of
+	// half the horizontal and vertical field of view. a_minY: the lowest a point may sit (kTextBox, kChoiceBox). The
+	// camera stands back along a_dir from the points' middle, a little lower, looking along -a_dir, so their middle lands
+	// in the middle of the band between a_minY and the top margin.
+	struct Shot
+	{
+		Vec   at, look;
+		float distance = 0;
+	};
+	inline constexpr float kFitSlack = 0.8f;   // of the band: room for bones that move with the animation
+	inline Shot FitShot(const std::vector<Vec>& a_points, const Vec& a_dir, float a_tanH, float a_tanV, float a_minY, float a_minDist)
+	{
+		Shot out;
+		if (a_points.empty() || !(a_tanH > 0.0f) || !(a_tanV > 0.0f)) return out;
+		Vec mid{};
+		for (const auto& p : a_points) mid = Add(mid, p);
+		mid = Scale(mid, 1.0f / static_cast<float>(a_points.size()));
+		// the camera's axes looking along -a_dir: right is level, up is square to both
+		const Vec fwd = Scale(Unit(a_dir, { 0, -1, 0 }), -1.0f);
+		const Vec right = Unit({ fwd.y, -fwd.x, 0.0f }, { 1, 0, 0 });
+		const Vec up{ right.y * fwd.z - right.z * fwd.y, right.z * fwd.x - right.x * fwd.z, right.x * fwd.y - right.y * fwd.x };
+		float r0 = 1e9f, r1 = -1e9f, u0 = 1e9f, u1 = -1e9f, nearest = 0.0f;
+		for (const auto& p : a_points) {
+			const Vec d = Sub(p, mid);
+			r0 = std::min(r0, Dot(d, right));
+			r1 = std::max(r1, Dot(d, right));
+			u0 = std::min(u0, Dot(d, up));
+			u1 = std::max(u1, Dot(d, up));
+			nearest = std::max(nearest, -Dot(d, fwd));   // how far a point stands out toward the camera
+		}
+		const Vec   centre = Add(mid, Add(Scale(right, (r0 + r1) * 0.5f), Scale(up, (u0 + u1) * 0.5f)));
+		const float bandV = (1.0f - kEdge - a_minY) * kFitSlack, bandH = (1.0f - 2.0f * kEdge) * kFitSlack;
+		// at distance w the screen spans 2 w tan: the box's height must fit bandV of it, its width bandH, at the distance
+		// of the point nearest the camera
+		const float need = std::max((u1 - u0) / (bandV * 2.0f * a_tanV), (r1 - r0) / (bandH * 2.0f * a_tanH));
+		out.distance = std::max(a_minDist, need + nearest);
+		const float w = out.distance;
+		// the band's middle sits (a_minY + 1 - kEdge) / 2 up the screen: the camera is lowered that much along its up,
+		// looking the same way (aiming lower instead turns a steep camera about its vertical and loses the fit)
+		const float lift = ((a_minY + 1.0f - kEdge) * 0.5f - 0.5f) * 2.0f * w * a_tanV;
+		out.look = Sub(centre, Scale(up, lift));
+		out.at = Sub(out.look, Scale(fwd, w));
+		return out;
 	}
 
 	// ---- placement after a story

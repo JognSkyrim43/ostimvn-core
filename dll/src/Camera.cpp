@@ -15,6 +15,7 @@
 #include "Settings.h"
 #include "Camera.h"
 #include "Framing.h"
+#include "FrameCheck.h"
 #include "Pov.h"
 #include "CameraZoom.h"
 #include "Scene.h"
@@ -154,7 +155,7 @@ namespace OSV::Camera
 		// turns ours off again: the W playtest's female saves showed the empty chair for the whole watch, 3 of 3.
 		std::chrono::steady_clock::time_point g_seatFreeWait{};
 		int           g_seatReentries = 0;   // the free camera turned back on after something turned it off (per focus)
-		void SeatShot(bool a_front, int a_from = 0);
+		void SeatShot(bool a_front, std::uint32_t a_tried = 0, int a_force = -1, bool a_verify = true);
 		std::uint32_t g_wthread = 0;
 		std::uint64_t g_wseq = 0;       // bumps on every begin and end: a late answer for an old watch is dropped
 		bool          g_wtoggled = false;   // WatchToggle was sent for this watch
@@ -676,68 +677,123 @@ namespace OSV::Camera
 			free->rotation.y = std::atan2(look.x, look.y);
 		}
 
-		// the spot for the main shot: the first with a clear line to the NPCs, from near the player outwards
-		void SeatVerify(std::uint64_t a_seq, int a_used);
+		// the spot for the main shot: the first with a clear line to the NPCs and every face clear of the others' bodies,
+		// from near the player outwards; else the one with the most faces clear
+		void SeatVerify(std::uint64_t a_seq, std::uint32_t a_tried, int a_used);
 		constexpr int kSeatVerifyMs = 800;   // after the shot is placed (its placement repeats at 50 ms)
-		constexpr int kSeatSpots = 3;        // spots tried on screen per focus
+		constexpr int kSeatSpots = 5;        // spots looked at on screen per focus (the Y playtest's 07b: 3 were all covered)
+		std::array<int, 32> g_seatScores{};   // per spot, what it showed on screen (Framing::OnScreen's score); -1 not looked at
 
-		// a_from: the first spot to consider (the ones before it looked bad on screen)
-		bool MainShotFree(RE::PlayerCamera* a_cam, const RE::NiPoint3& a_head, const RE::NiPoint3& a_cast, const RE::NiPoint3& a_dir, float a_planar, int a_from)
+		// a_tried: the spots already looked at (bits); a_force >= 0: that spot, a_verify: looked at on screen afterwards
+		bool MainShotFree(RE::PlayerCamera* a_cam, const RE::NiPoint3& a_head, const RE::NiPoint3& a_cast, const RE::NiPoint3& a_dir, float a_planar,
+			std::uint32_t a_tried, int a_force, bool a_verify)
 		{
 			struct Spot
 			{
 				const char*  name;
-				RE::NiPoint3 at;
+				RE::NiPoint3 at, look;
+				bool         ok = true;   // a spot that doesn't apply here (too near to go a third of the way)
 			};
 			const RE::NiPoint3 right{ a_dir.y, -a_dir.x, 0.0f }, up{ 0.0f, 0.0f, 1.0f };
+			const auto npcs = Scene::Actors();
 			std::vector<Spot> spots{
 				// at the seated player's eye level: from higher up the shot looks down on a pair lying on the floor
-				{ "beside the right shoulder", a_head + a_dir * 25.0f + right * 45.0f + up * 12.0f },
-				{ "beside the left shoulder", a_head + a_dir * 25.0f - right * 45.0f + up * 12.0f },
-				{ "above the player", a_head + a_dir * 20.0f + up * 85.0f },
-				{ "behind and above the player", a_head - a_dir * 50.0f + right * 35.0f + up * 75.0f },
+				{ "beside the right shoulder", a_head + a_dir * 25.0f + right * 45.0f + up * 12.0f, a_cast },
+				{ "beside the left shoulder", a_head + a_dir * 25.0f - right * 45.0f + up * 12.0f, a_cast },
+				{ "above the player", a_head + a_dir * 20.0f + up * 85.0f, a_cast },
+				{ "behind and above the player", a_head - a_dir * 50.0f + right * 35.0f + up * 75.0f, a_cast },
+				{ "a third of the way to them", a_head + a_dir * (a_planar * 0.35f) + right * 35.0f + up * 40.0f, a_cast, a_planar > 300.0f },
+				{ "halfway to them", a_head + a_dir * (a_planar * 0.5f) - right * 35.0f + up * 45.0f, a_cast, a_planar > 300.0f },
+				{ "near them", a_cast - a_dir * 200.0f + right * 50.0f + up * 20.0f, a_cast, a_planar > 450.0f },
 			};
-			if (a_planar > 300.0f) {
-				spots.push_back({ "a third of the way to them", a_head + a_dir * (a_planar * 0.35f) + right * 35.0f + up * 40.0f });
-				spots.push_back({ "halfway to them", a_head + a_dir * (a_planar * 0.5f) - right * 35.0f + up * 45.0f });
+			// around the pair, each fitted so every head and hip is in frame (FrameCheck::FitShot): the Y playtest's 07b had the
+			// werewolf's back over Brelyna from every spot on the player's side
+			std::vector<FrameCheck::Vec> points;
+			RE::NiPoint3 facing{};
+			for (const auto a : npcs) {
+				const auto head = Bone(a, "NPC Head [Head]", 0.85f);
+				points.push_back({ head.x, head.y, head.z });
+				points.push_back({ head.x, head.y, head.z + FrameCheck::kHeadTop });
+				const auto hips = Bone(a, "NPC Pelvis [Pelv]", 0.5f);
+				points.push_back({ hips.x, hips.y, hips.z });
+				if (facing.Length() < 0.5f) facing = { std::sin(a->GetAngleZ()), std::cos(a->GetAngleZ()), 0.0f };   // the first NPC's
 			}
-			if (a_planar > 450.0f) spots.push_back({ "near them", a_cast - a_dir * 200.0f + right * 50.0f + up * 20.0f });
-			if (a_from >= static_cast<int>(spots.size())) return true;   // every spot tried: the shot stays
-			if (!EnterFreeCamera(a_cam)) return false;
+			if (facing.Length() < 0.5f) facing = a_dir * -1.0f;
+			const auto [tanH, tanV] = Framing::ViewTan();
+			const auto around = [&](const char* a_name, RE::NiPoint3 a_way, float a_wide) {
+				const auto fit = FrameCheck::FitShot(points, { a_way.x, a_way.y, a_way.z }, tanH, tanV, FrameCheck::kTextBox, 150.0f);
+				const RE::NiPoint3 look{ fit.look.x, fit.look.y, fit.look.z };
+				a_way /= std::max(a_way.Length(), 1e-3f);
+				spots.push_back({ a_name, look + a_way * (fit.distance * a_wide), look, !points.empty() });
+			};
+			around("where the first NPC faces", facing + up * 0.25f, 1.0f);
+			around("to the right of them", right + a_dir * -0.3f + up * 0.3f, 1.0f);
+			around("to the left of them", right * -1.0f + a_dir * -0.3f + up * 0.3f, 1.0f);
+			around("above them, looking down", a_dir * -0.35f + up * 1.0f, 1.0f);
+			around("beyond them, looking back", a_dir + right * 0.25f + up * 0.3f, 1.0f);
+			around("wide, where the first NPC faces", facing + up * 0.4f, 1.7f);
+			if (!a_tried && a_force < 0) g_seatScores.fill(-1);
 			const Spot* pick = nullptr;
-			bool        known = true;
-			for (std::size_t i = static_cast<std::size_t>(a_from); i < spots.size(); ++i) {
-				const auto& spot = spots[i];
-				const auto inside = ClearLine(a_head, spot.at, false);   // the camera isn't inside a wall
-				const auto sight = inside && *inside ? ClearLine(spot.at, a_cast, true) : inside;
-				if (!sight) {
-					known = false;
-					break;
+			const Spot* best = nullptr;
+			const Spot* firstUntried = nullptr;
+			int  bestScore = -1;
+			bool known = true;
+			if (a_force >= 0 && a_force < static_cast<int>(spots.size())) {
+				pick = &spots[static_cast<std::size_t>(a_force)];
+			} else {
+				for (std::size_t i = 0; i < spots.size() && i < g_seatScores.size(); ++i) {
+					const auto& spot = spots[i];
+					if (!spot.ok || (a_tried & (1u << i))) continue;
+					if (!firstUntried) firstUntried = &spot;
+					const auto inside = ClearLine(a_head, spot.at, false);   // the camera isn't inside a wall
+					const auto sight = inside && *inside ? ClearLine(spot.at, spot.look, true) : inside;
+					if (!sight) {
+						known = false;
+						break;
+					}
+					if (!*sight) continue;
+					const int faces = Framing::FacesClearFrom(spot.at, npcs);
+					if (faces > bestScore) {
+						bestScore = faces;
+						best = &spot;
+					}
+					if (faces >= static_cast<int>(npcs.size())) {
+						pick = &spot;
+						break;
+					}
 				}
-				if (*sight) {
-					pick = &spot;
-					break;
-				}
+				if (!firstUntried) return true;   // every spot tried: the shot stays
 			}
-			const auto& use = pick ? *pick : spots[static_cast<std::size_t>(a_from)];
+			const auto& use = pick ? *pick : best ? *best : *firstUntried;
 			const int   used = static_cast<int>(&use - spots.data());
-			PlaceFree(a_cam, use.at, a_cast);
+			if (!EnterFreeCamera(a_cam)) return false;
+			PlaceFree(a_cam, use.at, use.look);
 			// once more a frame later: a camera state that was just entered may set itself up on its first update
-			After(50, [at = use.at, cast = a_cast, seq = g_wseq]() {
+			After(50, [at = use.at, look = use.look, seq = g_wseq]() {
 				if (g_wseq != seq || g_wmode != WMode::Shoulder) return;
-				if (const auto cam = RE::PlayerCamera::GetSingleton()) PlaceFree(cam, at, cast);
+				if (const auto cam = RE::PlayerCamera::GetSingleton()) PlaceFree(cam, at, look);
 			});
+			if (!a_verify) return true;
 			// a forecast from the lines; what the screen shows is checked once the shot is placed (SeatVerify)
-			if (!known) logger::info("camera: seat: the NPCs from {} ({:.0f} units away; no line-of-sight check here)", use.name, use.at.GetDistance(a_cast));
-			else if (pick) logger::info("camera: seat: the NPCs from {} ({:.0f} units away, a clear line from there)", use.name, use.at.GetDistance(a_cast));
-			else logger::warn("camera: seat: no clear line to the NPCs from {} spots; {} it is ({:.0f} units away)", spots.size() - a_from, use.name, use.at.GetDistance(a_cast));
-			After(kSeatVerifyMs, [seq = g_wseq, used]() { SeatVerify(seq, used); });
+			if (a_force >= 0) logger::info("camera: seat: the NPCs from {} again", use.name);
+			else if (!known) logger::info("camera: seat: the NPCs from {} ({:.0f} units away; no line-of-sight check here)", use.name, use.at.GetDistance(use.look));
+			else if (pick) logger::info("camera: seat: the NPCs from {} ({:.0f} units away, a clear line and every face clear from there)", use.name, use.at.GetDistance(use.look));
+			else logger::warn("camera: seat: no spot shows every face clear; {} it is ({} of {} faces, {:.0f} units away)", use.name, std::max(bestScore, 0), npcs.size(),
+				use.at.GetDistance(use.look));
+			After(kSeatVerifyMs, [seq = g_wseq, tried = a_tried | (1u << used), used]() { SeatVerify(seq, tried, used); });
 			return true;
 		}
 
+		int SeatCount(std::uint32_t a_bits)
+		{
+			int n = 0;
+			for (; a_bits; a_bits &= a_bits - 1) ++n;
+			return n;
+		}
+
 		// the seat's main shot on screen: still the free camera (another mod's toggle may have turned it off), and the
-		// NPCs' faces shown (Framing::OnScreen); bad, the next spot
-		void SeatVerify(std::uint64_t a_seq, int a_used)
+		// NPCs' faces shown (Framing::OnScreen); bad, the next spot; after kSeatSpots bad ones, the one that showed the most
+		void SeatVerify(std::uint64_t a_seq, std::uint32_t a_tried, int a_used)
 		{
 			if (g_wseq != a_seq || g_wmode != WMode::Shoulder || !g_seated) return;
 			const auto cam = RE::PlayerCamera::GetSingleton();
@@ -749,27 +805,38 @@ namespace OSV::Camera
 				}
 				++g_seatReentries;
 				logger::warn("camera: seat: the free camera went off after the shot was placed ({} now: another toggle, e.g. OStim's free camera); on again", StateName(cam));
-				SeatShot(false, a_used);
+				SeatShot(false, a_tried & ~(1u << a_used), a_used, true);
 				return;
 			}
-			Framing::OnScreen(Scene::Actors(), [a_seq, a_used](bool a_good, std::string said) {
+			Framing::OnScreen(Scene::Actors(), [a_seq, a_tried, a_used](bool a_good, std::string said, int a_score) {
 				if (g_wseq != a_seq || g_wmode != WMode::Shoulder || !g_seated) return;
 				if (a_good) {
 					logger::info("camera: seat: the shot on screen: {}", said);
 					return;
 				}
-				if (a_used + 1 >= kSeatSpots) {
-					logger::warn("camera: seat: the shot on screen: {}; no more spots tried", said);
+				if (a_used >= 0 && a_used < static_cast<int>(g_seatScores.size())) g_seatScores[static_cast<std::size_t>(a_used)] = a_score;
+				if (SeatCount(a_tried) < kSeatSpots) {
+					logger::info("camera: seat: the shot on screen: {} (score {}); the next spot", said, a_score);
+					SeatShot(false, a_tried);
 					return;
 				}
-				logger::info("camera: seat: the shot on screen: {}; the next spot", said);
-				SeatShot(false, a_used + 1);
+				int best = -1;
+				for (std::size_t i = 0; i < g_seatScores.size(); ++i)
+					if (g_seatScores[i] >= 0 && (best < 0 || g_seatScores[i] > g_seatScores[static_cast<std::size_t>(best)])) best = static_cast<int>(i);
+				logger::warn("camera: seat: the shot on screen: {}; no more spots tried ({} looked at)", said, SeatCount(a_tried));
+				if (best < 0 || best == a_used) {
+					if (best >= 0) logger::info("camera: seat: the shot stays: of the spots looked at it shows the most (score {})", a_score);
+					return;
+				}
+				logger::info("camera: seat: back to spot {} of the ones looked at: it showed the most (score {}; this one {})", best + 1,
+					g_seatScores[static_cast<std::size_t>(best)], a_score);
+				SeatShot(false, a_tried, best, false);
 			});
 		}
 
 		// main: the NPCs, from beside or above the seated player (MainShotFree; a third-person orbit over the shoulder
 		// where the free camera can't be used). front: the player from in front. Set once on each switch.
-		void SeatShot(bool a_front, int a_from)
+		void SeatShot(bool a_front, std::uint32_t a_tried, int a_force, bool a_verify)
 		{
 			if (REL::Module::IsVR()) return;
 			const auto cam = RE::PlayerCamera::GetSingleton();
@@ -778,8 +845,8 @@ namespace OSV::Camera
 			// OStim's own free camera is about to come on: placed after it (and the view saved after it, so the end leaves
 			// OStim's free camera to OStim, which turns it off when the seat's thread ends)
 			if (!cam->IsInFreeCameraMode() && std::chrono::steady_clock::now() < g_seatFreeWait) {
-				After(100, [seq = g_wseq, a_front, a_from]() {
-					if (g_wseq == seq && g_seated) SeatShot(a_front, a_from);
+				After(100, [seq = g_wseq, a_front, a_tried, a_force, a_verify]() {
+					if (g_wseq == seq && g_seated) SeatShot(a_front, a_tried, a_force, a_verify);
 				});
 				return;
 			}
@@ -809,7 +876,7 @@ namespace OSV::Camera
 			const RE::NiPoint3 dir = aimable ? RE::NiPoint3{ toCast.x / planar, toCast.y / planar, 0.0f } : ahead;
 			if (aimable) {
 				g_wmode = WMode::Shoulder;
-				if (MainShotFree(cam, head, cast, dir, planar, a_from)) return;
+				if (MainShotFree(cam, head, cast, dir, planar, a_tried, a_force, a_verify)) return;
 				logger::warn("camera: seat: the free camera could not be used; over the shoulder in third person");
 			}
 			if (cam->IsInFreeCameraMode()) {

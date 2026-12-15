@@ -40,6 +40,9 @@ namespace OSV
 		std::uint32_t povFocusSettleMs = 400;
 		bool          hideHeadFirstPerson = true;   // Improved Camera's first person while the overlay shows: the player's head, hair, headgear hidden (Pov.cpp)
 		bool          sceneWarmth = true;       // survival mods: the player doesn't get colder during OStim VN's scenes (Warmth.cpp)
+		// the framing check reads the rendered depth buffer at the faces (Depth.cpp); read when the game starts. Off: the
+		// render hook isn't put in and the line tests alone decide
+		bool          depthCheck = true;
 	};
 	Settings&   GetSettings();
 	void        LoadSettings();

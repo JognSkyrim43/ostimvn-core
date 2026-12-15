@@ -16,8 +16,9 @@ namespace OSV
 	//  While COC is installed, every page (not only those above) is also watched every few seconds for COC's later cuts
 	//  (its own clock, 6-12 s a shot): two bad checks in a row act as above. A face under the text box (the bottom
 	//  quarter of the screen) counts as out of frame.
-	//  - else OStim VN's story shot for that page: the free camera at a spot with a clear view of every face (the seat's
-	//    main shot method, Camera.cpp MainShotFree).
+	//  - else OStim VN's story shot for that page: the free camera at a spot with a clear view of every face, its distance
+	//    and aim fitted so every head and hip sits in frame above the text (FrameCheck::FitShot). Up to 5 spots are looked
+	//    at on screen; when none is good the view goes back to the one that showed the most (FrameCheck::ShowScore).
 	// Never: a POV the camera selector picked, Improved Camera's first person, a watch story's camera, a camera the
 	// player turned by hand in the last seconds. Every decision goes to the log ("camera: framing: ..."). Game thread.
 	namespace Framing
@@ -30,9 +31,15 @@ namespace OSV
 		void SceneMoved(const std::string& a_sceneId);                         // OStim's scene node now: a shot in place of COC's ends
 		void Joined();                                                         // the player's scene came from a join or swap: its first page is checked
 		// the rendered camera judged on a_actors as a page is (FrameCheck.h, with the depth buffer when it reads): a_then(true)
-		// when it shows them, with the verdict and what each actor shows; a frame or two later (the depth read), game thread.
-		// The seat's own shot checks itself with it (Camera.cpp).
-		void OnScreen(const std::vector<RE::Actor*>& a_actors, std::function<void(bool, std::string)> a_then);
+		// when it shows them, with the verdict and what each actor shows, and how much of them it shows (FrameCheck::ShowScore,
+		// to keep the best of bad shots); a frame or two later (the depth read), game thread. The seat's own shot checks
+		// itself with it (Camera.cpp). Every head and hip must be in frame above the text box (FrameCheck::Judge's Cropped).
+		void OnScreen(const std::vector<RE::Actor*>& a_actors, std::function<void(bool, std::string, int)> a_then);
+		// how many of a_actors' faces a camera at a_at would see: a clear line to the head and no other actor's head, shoulders
+		// or torso in front of the face (the forecast the story shot ranks its spots by)
+		int FacesClearFrom(const RE::NiPoint3& a_at, const std::vector<RE::Actor*>& a_actors);
+		// the tangents of half the rendered camera's horizontal and vertical view (for FrameCheck::FitShot)
+		std::pair<float, float> ViewTan();
 		// the partners of the player's last story scene (kept past its end, for the placement after it)
 		std::vector<RE::ActorHandle> LastPartners();
 	}

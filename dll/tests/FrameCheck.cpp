@@ -142,5 +142,58 @@ int main()
 	if (NextPlaceStep(true, true, true, 900.0f, false) != S::kSettling) return 28;     // a teleport after a check: again
 	if (NextPlaceStep(true, false, false, 40.0f, true) != S::kPlayerWalks) return 29;
 	if (NextPlaceStep(true, true, false, 1.0f, false) != S::kChecked) return 30;
+
+	// Y: the composition. A partner's hips under the text box or the player's head cut at the top is a fault (11 fx_eye,
+	// 03b boast were called good with the player's chest alone in frame); in the player's own eyes the player is skipped
+	{
+		auto hips = partner;
+		hips.pelvisCut = true;
+		if (Judge({ hips, player }, false) != Verdict::Cropped) return 70;
+		auto top = player;
+		top.headCut = true;
+		if (Judge({ partner, top }, false) != Verdict::Cropped) return 71;
+		if (Judge({ partner, top }, true) != Verdict::Good) return 72;
+		// the best of bad shots: a face seen beats a face behind a body
+		auto seen = partner, blocked = partner;
+		blocked.headBlocked = true;
+		if (ShowScore({ seen, player }) <= ShowScore({ blocked, player })) return 73;
+	}
+
+	// Y: the story shot's fit. Every head, crown and hip, seen from the fitted spot (a camera with no roll looking at the
+	// fitted point, the game's pinhole projection), lands inside the frame's margin and above the text box or choices
+	{
+		const float tanH = std::tan(0.5f * 75.0f * 3.14159265f / 180.0f), tanV = tanH * 9.0f / 16.0f;
+		const auto inFrame = [&](const Shot& s, const std::vector<Vec>& pts, float minY) {
+			const Vec f = Unit(Sub(s.look, s.at), { 0, 1, 0 });
+			const Vec r = Unit({ f.y, -f.x, 0.0f }, { 1, 0, 0 });
+			const Vec u{ r.y * f.z - r.z * f.y, r.z * f.x - r.x * f.z, r.x * f.y - r.y * f.x };
+			for (const auto& p : pts) {
+				const Vec   d = Sub(p, s.at);
+				const float z = Dot(d, f);
+				if (!(z > 0.0f)) return false;
+				const float x = 0.5f + 0.5f * Dot(d, r) / (z * tanH), y = 0.5f + 0.5f * Dot(d, u) / (z * tanV);
+				if (x < kEdge || x > 1.0f - kEdge || y < minY || y > 1.0f - kEdge) return false;
+			}
+			return true;
+		};
+		// a standing pair (heads, crowns, hips) and a pair lying on a bed (02 F)
+		const std::vector<Vec> standing{ { 0, 0, 120 }, { 0, 0, 135 }, { 0, 0, 95 }, { 0, 0, 160 }, { 0, 0, 175 }, { 0, 0, 100 },
+			{ 0, 30, 158 }, { 0, 30, 173 }, { 0, 30, 98 } };
+		const std::vector<Vec> lying{ { -60, 0, 70 }, { -75, 0, 72 }, { 20, 0, 66 }, { -40, 15, 85 }, { -55, 15, 87 }, { 35, 15, 80 } };
+		const Vec dirs[] = { { 1, 0, 0.15f }, { -0.6f, 0.6f, 0.3f }, { 0.4f, -0.2f, 1.2f }, { 0.05f, 0.05f, 1.0f } };
+		int n = 0;
+		for (const auto& pts : { standing, lying })
+			for (const auto& dir : dirs)
+				for (const float minY : { kTextBox, kChoiceBox }) {
+					const auto s = FitShot(pts, dir, tanH, tanV, minY, 120.0f);
+					if (!inFrame(s, pts, minY)) return 74 + n % 2;
+					++n;
+				}
+		// the old fixed spot: 150 units to the side of the standing pair's chests, aimed between chest and head, cuts the hips
+		Shot old{ { 150, 15, 155 }, { 0, 15, 140 }, 150.0f };
+		if (inFrame(old, standing, kChoiceBox)) return 76;
+		// never nearer than asked
+		if (FitShot({ { 0, 0, 100 } }, { 1, 0, 0 }, tanH, tanV, kTextBox, 140.0f).distance < 140.0f) return 77;
+	}
 	return 0;
 }
