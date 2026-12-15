@@ -175,6 +175,7 @@ int Function ThreadState(int threadId) global native
 ; Complete a pending start without dispatching its travel hook again. A story routed to a destination had all but its
 ; furniture checked before the travel; the full check (furniture near the cast) runs here, after it.
 int Function StartAtDestination(string scriptId, Actor[] actors, string questRun) global
+	ObjectReference preferred = TakeNextFurniture()   ; one start only, whatever happens to it
 	string why = CheckScript(scriptId, actors)
 	if why != ""
 		Log("OStimVN.StartScript(" + scriptId + "): can't play: " + why)
@@ -206,7 +207,20 @@ int Function StartAtDestination(string scriptId, Actor[] actors, string questRun
 	string useType = FurnitureType(version)
 	string actualType = ""
 	bool furnitureRequired = RequiredFurniture(version) != ""
+	string preferredNote = ""
 	if useType != ""
+		; the caller's own furniture (SetNextFurniture), when it fits and is free: no search, no line-of-sight check
+		if preferred
+			string prefWhy = PreferredFurnitureProblem(preferred, useType, FurnitureSearchCenter(ordered), FurnitureRadius(version))
+			if prefWhy == ""
+				furnitureRef = preferred
+				preferredNote = " (the caller's furniture)"
+			else
+				Log("OStimVN.StartScript(" + version + "): the caller's furniture " + preferred + " is not used: " + prefWhy + "; searching")
+			endif
+		endif
+	endif
+	if useType != "" && !furnitureRef
 		; optional furniture ("Snap to nearby bed if free"): only on the same floor, as OStim's own bed search
 		float sameFloor = 0.0
 		if !furnitureRequired
@@ -240,7 +254,7 @@ int Function StartAtDestination(string scriptId, Actor[] actors, string questRun
 			endif
 		endif
 		if furnitureRef
-			where = "on " + actualType + " " + furnitureRef
+			where = "on " + actualType + " " + furnitureRef + preferredNote
 		endif
 		string opening = "opening " + startScene
 		if authoredStart != "" && authoredStart != startScene
@@ -383,12 +397,43 @@ ObjectReference Function FindFurnitureNearOnFloor(string type, Actor[] actors, f
 	int i = 0
 	while i < seen.Length
 		ObjectReference ref = seen[i]
-		if ref && OFurniture.IsChildOf(type, OFurniture.GetFurnitureType(ref)) && !ref.IsFurnitureInUse() && OFurniture.GetSceneID(ref) < 0
-			return ref
+		if ref && OFurniture.IsChildOf(type, OFurniture.GetFurnitureType(ref))
+			; in use = someone sits or lies on it. A reservation alone doesn't count: an NPC's own bed is reserved by its
+			; sleep package (the T playtest: Colette's bed 116 units away was skipped, the story played on the floor)
+			if ref.IsFurnitureInUse(true)
+				Log("furniture search: " + ref + " is in use")
+			elseif OFurniture.GetSceneID(ref) >= 0
+				Log("furniture search: " + ref + " is in another OStim scene")
+			else
+				return ref
+			endif
 		endif
 		i += 1
 	endwhile
 	return None
+EndFunction
+
+; Why the caller's furniture (SetNextFurniture) can't be used for a story with furniture type `type`, or "" when it can:
+; loaded, of that OStim type (or a subtype), free (a reservation alone doesn't count), not in a scene, within radius of
+; center. No line-of-sight or floor check: the caller picked it.
+string Function PreferredFurnitureProblem(ObjectReference ref, string type, Actor center, float radius) global
+	if !ref.Is3DLoaded()
+		return "not loaded"
+	endif
+	string actual = OFurniture.GetFurnitureType(ref)
+	if !OFurniture.IsChildOf(type, actual)
+		return "its OStim type is '" + actual + "', not " + type
+	endif
+	if ref.IsFurnitureInUse(true)
+		return "in use"
+	endif
+	if OFurniture.GetSceneID(ref) >= 0
+		return "in another OStim scene"
+	endif
+	if center && center.GetDistance(ref) > radius
+		return "farther than " + radius + " from " + center
+	endif
+	return ""
 EndFunction
 
 ; The furniture search's center: the first of the actors that is not the player, or the player.
@@ -475,6 +520,13 @@ Function Log(string msg) global native
 ; Furniture center can see (a clear line from its eyes, no wall or door on the way) within radius and, with sameFloor
 ; > 0, within that height of it, nearest first. Any furniture: check its OStim type and that it is free yourself.
 ObjectReference[] Function FurnitureInSight(Actor center, float radius, float sameFloor = 0.0) global native
+
+; The furniture the next story start uses (StartScript, StartScriptWith, StartScriptNearby, StartQuestScript,
+; StartAtDestination), when the story has furniture (setup.furniture) and this reference fits its type, is loaded, free
+; and within the story's furniture radius: no search and no line-of-sight check. Else the start searches as usual and
+; logs why. It applies to the very next start only (taken at its beginning, whatever happens to it). None clears it.
+Function SetNextFurniture(ObjectReference furniture) global native
+ObjectReference Function TakeNextFurniture() global native
 
 ; Characters by id ("Skyrim.esm|0A2C8E", as on the Characters page) within radius of the player.
 Actor[] Function NearbyCharacters(string[] characterIds, float radius = 2000.0) global native

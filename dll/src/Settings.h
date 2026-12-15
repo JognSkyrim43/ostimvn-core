@@ -27,6 +27,9 @@ namespace OSV
 		bool          devCommands = false;  // [Dev] Commands = 1: OSVTest and the VN automation hooks (Test.cpp)
 		bool          skyrimNetMemory = true;   // a finished story tells SkyrimNet what happened (SkyrimNet.cpp; nothing without SkyrimNet)
 		bool          skyrimNetAuto = true;     // ... with a generic line when the story has no "memory" of its own
+		// [Dev] Testing = 1 (or the environment variable OSTIMVN_TESTING=1): an automated playtest. Nothing is written to
+		// other mods' saved data (no SkyrimNet memories), whatever the settings above say.
+		bool          devTesting = false;
 		// Cinematic OStim Camera: a new shot this long after OStim VN's scene moves to another kind of pose (standing,
 		// kneeling / sitting, lying), so the camera doesn't keep the old framing (Camera.cpp, Reframe; needs COC's CutNow)
 		bool          cameraReframe = true;

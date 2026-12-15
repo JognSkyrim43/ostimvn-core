@@ -3,6 +3,9 @@
 // memory, no reaction at once). OStim VN has no SkyrimNet master and no compile-time SkyrimNet script: the call goes
 // through the VM by name, and only when SkyrimNet.dll is loaded and its SkyrimNetApi script is there. The text comes
 // from the story (Memory.h, docs/reference.md "Memory for SkyrimNet").
+// Nothing is sent while SkyrimNet's Global AI is off (its master toggle; SkyrimNetApi.GetConfigBool("SkyrimNet",
+// "general.globalAIEnabled"), read before each send) or in an automated playtest ([Dev] Testing / OSTIMVN_TESTING=1):
+// the T playtest's story events landed in the player's own SkyrimNet database with the AI turned off.
 #include "Settings.h"
 #include "SkyrimNet.h"
 #include "Scripts.h"
@@ -81,6 +84,39 @@ namespace OSV::SkyrimNet
 			std::string _what;
 		};
 
+		// an automated playtest: [Dev] Testing = 1, or the environment variable OSTIMVN_TESTING=1
+		bool Testing()
+		{
+			if (GetSettings().devTesting) return true;
+			char   buf[8]{};
+			const auto n = GetEnvironmentVariableA("OSTIMVN_TESTING", buf, sizeof(buf));
+			return n > 0 && n < sizeof(buf) && buf[0] != '0';
+		}
+
+		// SkyrimNet's Global AI switch, read through its own API (a_then(true) when it can't be read: the old behaviour)
+		class BoolCallback : public RE::BSScript::IStackCallbackFunctor
+		{
+		public:
+			explicit BoolCallback(std::function<void(bool)> a_then) : _then(std::move(a_then)) {}
+			void operator()(RE::BSScript::Variable a_result) override
+			{
+				const bool on = a_result.IsBool() ? a_result.GetBool() : true;
+				SKSE::GetTaskInterface()->AddTask([then = _then, on]() { then(on); });
+			}
+			void SetObject(const RE::BSTSmartPointer<RE::BSScript::Object>&) override {}
+
+		private:
+			std::function<void(bool)> _then;
+		};
+
+		void IfGlobalAiOn(std::function<void(bool)> a_then)
+		{
+			const auto vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
+			RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> cb{ new BoolCallback(a_then) };
+			const auto args = RE::MakeFunctionArguments(RE::BSFixedString("SkyrimNet"), RE::BSFixedString("general.globalAIEnabled"), true);
+			if (!vm || !vm->DispatchStaticCall(kClass, "GetConfigBool", args, cb)) a_then(true);
+		}
+
 		std::string Name(RE::Actor* a_actor)
 		{
 			if (!a_actor) return {};
@@ -129,6 +165,10 @@ namespace OSV::SkyrimNet
 		if (!plan.send) {
 			if (skyrimNet || plan.why != "SkyrimNet is not installed")
 				logger::info("skyrimnet: story {} (run {}): no memory: {}", a_end.script, a_end.run, plan.why);
+			return;
+		}
+		if (Testing()) {
+			logger::info("skyrimnet: story {} (run {}): no memory: an automated playtest ([Dev] Testing / OSTIMVN_TESTING)", a_end.script, a_end.run);
 			return;
 		}
 		if (!g_sent.First(key)) {
@@ -182,21 +222,37 @@ namespace OSV::SkyrimNet
 			return;
 		}
 
-		const auto vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
 		const char* from = plan.autoLine ? "auto summary" : picked.from == Memory::From::Beat ? "end beat's memory" :
 		                   picked.from == Memory::From::Interrupted ? "memoryInterrupted" : "story's memory";
-		for (const auto npc : npcs) {
-			const auto what = fmt::format("story {} (run {}{}), {} ({:08X}): {}, length {}", a_end.script, a_end.run,
-				a_end.beat.empty() ? std::string() : ", beat " + a_end.beat, Name(npc), npc->GetFormID(), from, text.size());
-			if (!vm) {
-				Failed(what + ": no Papyrus VM");
-				continue;
+		std::vector<RE::ActorHandle> handles;
+		for (const auto npc : npcs) handles.push_back(npc->GetHandle());
+		IfGlobalAiOn([handles, text, from = std::string(from), script = a_end.script, run = a_end.run, beat = a_end.beat](bool a_on) {
+			if (!a_on) {
+				logger::info("skyrimnet: story {} (run {}): no memory: SkyrimNet's Global AI is off", script, run);
+				return;
 			}
-			RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> cb{ new ResultCallback(what) };
-			const auto args = RE::MakeFunctionArguments(RE::BSFixedString(text), static_cast<RE::Actor*>(npc), static_cast<RE::Actor*>(pc));
-			if (!vm->DispatchStaticCall(kClass, kFunction, args, cb)) Failed(what + ": the VM refused the call " + kClass + "." + kFunction);
-			else logger::debug("skyrimnet: sent {}: {}", what, text);
-		}
-		logger::info("skyrimnet: story {} (run {}): memory for {} NPC(s): {}", a_end.script, a_end.run, npcs.size(), text);
+			const auto vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
+			const auto pc = RE::PlayerCharacter::GetSingleton();
+			std::size_t sent = 0;
+			for (const auto& h : handles) {
+				const auto ptr = h.get();
+				const auto npc = ptr.get();
+				if (!npc) continue;
+				const auto what = fmt::format("story {} (run {}{}), {} ({:08X}): {}, length {}", script, run,
+					beat.empty() ? std::string() : ", beat " + beat, Name(npc), npc->GetFormID(), from, text.size());
+				if (!vm) {
+					Failed(what + ": no Papyrus VM");
+					continue;
+				}
+				RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> cb{ new ResultCallback(what) };
+				const auto args = RE::MakeFunctionArguments(RE::BSFixedString(text), static_cast<RE::Actor*>(npc), static_cast<RE::Actor*>(pc));
+				if (!vm->DispatchStaticCall(kClass, kFunction, args, cb)) Failed(what + ": the VM refused the call " + kClass + "." + kFunction);
+				else {
+					logger::debug("skyrimnet: sent {}: {}", what, text);
+					++sent;
+				}
+			}
+			logger::info("skyrimnet: story {} (run {}): memory for {} NPC(s): {}", script, run, sent, text);
+		});
 	}
 }

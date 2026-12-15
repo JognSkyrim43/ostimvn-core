@@ -1098,6 +1098,7 @@ namespace OSV::Camera
 
 	void PoseChanged(std::uint32_t a_thread, const std::string& a_sceneId)
 	{
+		Framing::SceneMoved(a_sceneId);
 		if (a_sceneId.empty() || Scenes::IsTransition(a_sceneId)) return;   // a transition plays between the poses
 		const auto pose = Scenes::PoseOf(a_sceneId);
 		if (pose == PoseClass::Pose::Unknown) return;

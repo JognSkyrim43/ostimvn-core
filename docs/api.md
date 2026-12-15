@@ -204,6 +204,7 @@ string Function FurnishedVersion(string scriptId, Actor[] actors) global   ; the
 
 ObjectReference Function FindBed(ObjectReference center, float radius = 1500.0) global   ; OFurniture.FindFurnitureOfType("bed")
 ObjectReference Function FindFurnitureNear(string type, Actor[] actors, float radius = 1500.0) global
+Function SetNextFurniture(ObjectReference furniture) global native   ; the next start's furniture when it fits (section 5)
 Actor[] Function NearbyCharacters(string[] characterIds, float radius = 2000.0) global native
 string  Function CharacterId(Actor akActor) global native
 bool    Function FireQuestEvent(string packFolder, string eventName) global native
@@ -359,12 +360,17 @@ stops with "The scene could not move on", like any failed jump. The Studio's che
 mattress; otherwise the same opening plays on the floor where the actors stand, and nothing else changes:
 
 - The search starts at the first actor who is not the player (else the player). The nearest free bed wins: not
-  disabled, not in use or reserved and not in another scene; single beds, double beds and bedrolls all count.
+  disabled, nobody on it and not in another scene (a reservation alone, such as an NPC's own bed held by their sleep
+  package, doesn't count); single beds, double beds and bedrolls all count.
   Optional furniture is searched on the same floor only (within 96 units of height, as OStim's own bed search) and
-  only in sight of that actor (a clear line from their eyes to the bed, no wall or door on the way), so a bed
-  upstairs, in the cellar or in the next room isn't taken. Required furniture keeps the plain radius.
-- A bed an NPC has reserved may be skipped: the game marks a bed in use while someone's AI plans to sleep or sit
-  there, sometimes for minutes with nobody on it, and OStim doesn't take such a bed.
+  only in sight (a clear line from that actor's eyes or waist, or the player's eyes, to the middle, the top or the
+  foot of the bed; bedding, a canopy or curtains placed as their own objects count as the bed; a wall or door on the
+  way doesn't), so a bed upstairs, in the cellar or in the next room isn't taken. Required furniture keeps the plain
+  radius. A bed skipped for its floor is logged (`... is on another floor ...`), and so is one in use.
+- **Your own furniture:** `OStimVN.SetNextFurniture(ref)` before `StartScript` (or `StartScriptWith`,
+  `StartScriptNearby`, `StartQuestScript`, `StartAtDestination`) makes the next start use that reference when the
+  story has furniture, the reference is loaded, of the story's furniture type, free and within its radius: no search,
+  no sight check. Otherwise the start logs why and searches as usual. It applies to the next start only.
 - `OStimVN.log` has one line per start with the outcome:
   `OStimVN.StartScript(<story>): furniture bed, radius 512.000000: on doublebed [ObjectReference < (0001A2B3)>]; opening <scene>`
   or `...: on the floor: no free bed in sight within 512.000000 on this floor; opening <scene>`, which ends with

@@ -6,7 +6,7 @@
 // of the camera and on the screen with a margin (not on the very edge). A verdict is drawn from what each actor shows:
 //  - the camera is inside an actor (a bone nearer than kInside), except the player's own head in a first-person view,
 //    or inside / behind a wall (a line from the actors to the camera is blocked: from inside a wall a ray sees nothing)
-//  - every partner's head must be in frame (the face is what the page's text talks to)
+//  - every partner's head must be in frame (the face is what the page's text talks to), above the text box
 //  - the player (third person or a free camera) must show the head or the chest
 // "In frame but hidden" (no clear line) is no fault: arms and clothes cross a face in ordinary animations. It only goes
 // to the log.
@@ -39,6 +39,12 @@ namespace OSV::FrameCheck
 		if (!(a_z > 0.0f) || a_dist < kNear || a_dist > kFar) return false;
 		return a_x >= kEdge && a_x <= 1.0f - kEdge && a_y >= kEdge && a_y <= 1.0f - kEdge;
 	}
+
+	// A face in the bottom quarter of the screen sits under the story's text box and beside its portraits: not in frame.
+	// The T playtest: 08's bath shot had both heads just above the bottom edge (the bodies under the water, the faces
+	// behind the text) and the check called it good. Projection y runs from 0 at the bottom to 1 at the top.
+	inline constexpr float kTextBox = 0.25f;
+	inline bool HeadOnScreen(float a_x, float a_y, float a_z, float a_dist) { return OnScreen(a_x, a_y, a_z, a_dist) && a_y >= kTextBox; }
 
 	// what one actor shows (the game side fills the line checks)
 	struct ActorSight
