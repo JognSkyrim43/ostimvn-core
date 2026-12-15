@@ -110,6 +110,7 @@ namespace OSV::Scene
 			g_replayCast.clear();
 			g_replaying = false;
 			g_replayFlags.Clear();
+			g_equips.Clear();   // a new run puts on its own equip objects
 			g_script = a_script;
 			PublishScript();
 			g_scriptRun = std::move(a_run);
@@ -317,6 +318,7 @@ namespace OSV::Scene
 			g_test.clear();
 			g_overrides.clear();
 			g_partialClothes.clear();
+			g_equips.Clear();
 			// Only the ID from this thread's metadata can claim a pending request.
 			bool test = false;
 			std::string request;
@@ -511,6 +513,7 @@ namespace OSV::Scene
 		void FinishStory(const std::string& a_script, std::uint64_t a_epoch, const std::string& a_beat, bool a_completed, bool a_failed, bool a_joining)
 		{
 			Bystanders::Release();
+			g_equips.Clear();   // the story's equip objects are no longer put back after a migration
 			const auto run = std::exchange(g_playingRun, {});
 			const auto cast = std::exchange(g_playingCast, {});
 			{
@@ -909,6 +912,14 @@ namespace OSV::Scene
 				auto ops = json::array();
 				for (const auto& entry : g_overrides) ops.push_back(entry.second);
 				if (!ops.empty() && !ActorOps(ops, error)) logger::warn("positions: restoring actors: {}", error);
+				// OStim took the old thread's equip objects off: the story's go back on the same actors (by FormID; the
+				// slots were just reordered). Equipping what is already on does nothing in OStim, so a beat that equips
+				// the same item again keeps one.
+				auto equips = json::array();
+				for (const auto& [actor, type] : g_equips.Items())
+					equips.push_back({ { "formId", actor }, { "act", "equip" }, { "value", type } });
+				if (!equips.empty() && !ActorOps(equips, error)) logger::warn("positions: restoring equip objects: {}", error);
+				logger::info("migration: re-applied {} equip(s)", equips.size());
 				Push("positions", true);
 				a_done(true);
 			});
@@ -1149,6 +1160,7 @@ namespace OSV::Scene
 		g_swapping = false;
 		g_overrides.clear();
 		g_partialClothes.clear();
+		g_equips.Clear();
 		Scripts::CaptureDroppedRun(g_storyLifetime.Playing(g_epoch.load()), g_playingRun);
 		Scripts::CaptureDroppedRun(g_script, g_scriptRun);
 		PendingRequest dropped;

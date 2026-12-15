@@ -223,6 +223,7 @@ namespace OSV::Scene
 					g_replayFlags.Clear();
 					g_replayCast.clear();
 					Bystanders::Tick(g_script);
+					g_equips.Clear();   // the replay's beats put on their own
 					landed["replaying"] = true;
 					landed["opening"] = opening;
 					logger::info("replay: {} (thread {})", g_script, g_threadId.load());

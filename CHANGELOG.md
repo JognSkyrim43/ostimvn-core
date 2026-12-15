@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fixed: A toy, plug, ring or strap-on a story put on vanished when a later beat swapped the actors' positions (OStim restarts the scene to swap them and takes such items off). OStim VN now puts the story's items back on the same actors after the swap, leaves off what a beat took off, and forgets them when the story ends.
 - Fixed: A replay played the first run's route after a different choice (College 09: Void salts picked in the replay, the Glow dust beats played). A replay's choices now steer its own routes; the flags they set count for that replay only, and the saved story keeps the first run's choices (docs/api.md, "Replaying a finished story").
 - Changed: Replaying a finished story shows its effects again. During a replay OStim VN sends `OSV_ReplayStart`, `OSV_ReplayBeat`, `OSV_ReplayBack` and `OSV_ReplayEnd` (never `OSV_Beat`, `OSV_Choice` or `OSV_ScriptEnd`) and applies only the effect flags (`*.fx.*`) of a beat's `sets`, so a story mod can play its wards, overlays and invisibility again and reset them at the replay's start and end, while quests, rewards and journal entries stay as the first play left them (docs/api.md, "Replaying a finished story").
 - Fixed: A beat that swaps the actors' positions no longer makes Cinematic OStim Camera hand the view back and start over. OStim restarts the scene to swap positions; Cinematic OStim Camera now films on across the restart.

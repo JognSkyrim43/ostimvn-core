@@ -186,7 +186,8 @@ namespace OSV::Scene
 	// What a beat does to the people in it (docs/reference.md section 9d, view/js/actions.js): OStim's own OActor
 	// functions (Papyrus). a_list: [{ formId, act, value }], act: expression (value: an expression event, "none" clears),
 	// excitement (0-100), stall, permit, climax (ignores a stall), equip / unequip (value: an equip object type), mute,
-	// unmute. Only actors of the running scene. OStim takes equip objects off and unmutes at the scene's end.
+	// unmute. Only actors of the running scene. OStim takes equip objects off and unmutes at the scene's end, and takes
+	// equip objects off in a positions migration too: the story's are put back on after it (g_equips).
 	bool ActorOps(const json& a_list, std::string& a_err)
 	{
 		if (!Ready(a_err)) return false;
@@ -252,6 +253,11 @@ namespace OSV::Scene
 			} else if ((act == "equip" || act == "unequip") && !text.empty()) {
 				auto args = RE::MakeFunctionArguments(std::move(actor), RE::BSFixedString(text));
 				sent = vm->DispatchStaticCall("OActor", act == "equip" ? "EquipObject" : "UnequipObject", args, none);
+				// a positions migration drops OStim's equip objects: remember the story's, by actor (Scene::Positions)
+				if (sent) {
+					if (act == "equip") g_equips.Equip(formId, text);
+					else g_equips.Unequip(formId, text);
+				}
 			} else {
 				known = false;
 			}
