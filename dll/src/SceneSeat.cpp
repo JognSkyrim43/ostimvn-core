@@ -23,6 +23,7 @@ namespace OSV::Scene
 		constexpr int         kSeatBindMs = 5000;
 		constexpr int         kLateMs = 10000;
 		constexpr float       kSeatRadius = 1500.0f;
+		constexpr float       kWiderSearch = 1.5f;   // setup.seat.summon: the radius of the last look for a chair
 		constexpr const char* kMetaSeat = "osv:seat:";
 		constexpr std::uint32_t kTopMask = 0x00000004 | 0x00010000 | 0x00020000 | 0x04000000 | 0x08000000;   // overlay/js/clothes.js PARTS.top
 		constexpr std::uint32_t kBottomMask = 0x00080000 | 0x00400000 | 0x00800000 | 0x01000000;             // ... PARTS.bottom
@@ -177,31 +178,41 @@ namespace OSV::Scene
 			});
 		}
 
-		// chair, then bench (OStim's "chair" search never yields a bench); the main scene's own furniture is skipped
-		void Search(std::uint64_t a_seq, std::vector<std::string> a_types, std::size_t a_i, RE::FormID a_mainFurniture)
+		// chair, then bench (OStim's "chair" search never yields a bench); the main scene's own furniture is skipped.
+		// With setup.seat.summon, a chair a little past the radius is looked for once more before one is conjured: the U
+		// playtest's 07b placed its chair 345 units from its marker and searched 400, but OStim set the scene 118 units off
+		// the marker, the chair was 458 away and a chair was conjured inside the candle circle.
+		void Search(std::uint64_t a_seq, std::vector<std::string> a_types, std::size_t a_i, RE::FormID a_mainFurniture, bool a_wide = false)
 		{
 			if (!Current(a_seq)) return;
 			const auto cast = Actors();
 			RE::TESObjectREFR* center = cast.empty() ? static_cast<RE::TESObjectREFR*>(RE::PlayerCharacter::GetSingleton()) : cast.front();
+			const float maxRadius = static_cast<float>(GetSettings().watchDistance);
+			const float setRadius = std::min(static_cast<float>(g_seat.setup.value("radius", static_cast<double>(kSeatRadius))), maxRadius);
+			const float radius = a_wide ? std::min(setRadius * kWiderSearch, maxRadius) : setRadius;
 			if (a_i >= a_types.size()) {
+				const bool summon = g_seat.setup.value("summon", false);
+				if (summon && !a_wide && radius < maxRadius) {
+					logger::info("seat: no free seat within {:.0f} units; a chair within {:.0f} before one is conjured", radius,
+						std::min(setRadius * kWiderSearch, maxRadius));
+					return Search(a_seq, { "chair" }, 0, a_mainFurniture, true);
+				}
 				// setup.seat.summon: no free seat near, a chair is conjured for the player
-				if (g_seat.setup.value("summon", false)) {
+				if (summon) {
 					if (const auto chair = SummonSeatChair(center)) return Claim(a_seq, chair, "chair");
 					logger::warn("seat: a chair could not be conjured");
 				}
 				return NoSeat("no free seat nearby", true);
 			}
-			const float radius = std::min(static_cast<float>(g_seat.setup.value("radius", static_cast<double>(kSeatRadius))),
-				static_cast<float>(GetSettings().watchDistance));
 			const auto type = a_types[a_i];
-			const auto found = [a_seq, a_types, a_i, a_mainFurniture, type](Var a_r) {
+			const auto found = [a_seq, a_types, a_i, a_mainFurniture, type, a_wide](Var a_r) {
 				if (!Current(a_seq)) return;
 				const auto ref = RefOf(a_r);
 				if (!ref || ref->GetFormID() == a_mainFurniture) {
-					logger::info("seat: no free {} found{}", type, ref ? " (only the scene's own)" : "");
-					return Search(a_seq, a_types, a_i + 1, a_mainFurniture);
+					logger::info("seat: no free {} found{}{}", type, a_wide ? " in the wider search" : "", ref ? " (only the scene's own)" : "");
+					return Search(a_seq, a_types, a_i + 1, a_mainFurniture, a_wide);
 				}
-				logger::info("seat: found {} {:08X}", type, ref->GetFormID());
+				logger::info("seat: found {} {:08X}{}", type, ref->GetFormID(), a_wide ? " (the wider search)" : "");
 				Claim(a_seq, ref, type);
 			};
 			if (!CallPapyrus("OFurniture", "FindFurnitureOfType", found, RE::BSFixedString(type), static_cast<RE::TESObjectREFR*>(center), float{ radius }, float{ 0.0f }))

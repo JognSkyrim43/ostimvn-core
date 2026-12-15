@@ -932,7 +932,9 @@ namespace OSV::Camera
 		g_seatViewSaved = false;
 		const auto mode = std::exchange(g_wmode, WMode::None);
 		const bool toggled = std::exchange(g_wtoggled, false);
-		g_wrejoin = joining && mode == WMode::Cinematic;
+		// a join: the cinematic camera films the player's scene next (AfterJoin), also when it could not film the watch
+		// itself (the seat's shoulder shot instead): the U playtest's 07b swap kept the shoulder view of the candles
+		g_wrejoin = joining && (mode == WMode::Cinematic || CocRoute());
 		if (a_exit == WatchExit::PlayerScene) {
 			// OStim has already applied its scene camera by the time ThreadStarted arrives. It takes over any
 			// active free-camera input context, and COC stops watching when the player's scene starts.

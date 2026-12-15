@@ -502,6 +502,7 @@ namespace OSV::Scene
 				for (const auto a : actors)
 					if (a != RE::PlayerCharacter::GetSingleton()) { partner = a; break; }
 				Camera::AfterJoin(partner);   // the cinematic camera that filmed the watch films the player's scene too
+				Framing::Joined();
 			}
 			if (swapStart) SwapBound(a_id);   // step 4's ack: the leaver's seat and the restores follow
 		}

@@ -89,6 +89,7 @@ namespace OSV::Framing
 		Taken         g_taken;
 		std::uint64_t g_takeIds = 0;
 		std::string   g_sceneId;       // OStim's scene now (SceneMoved)
+		bool          g_joinPage = false;   // the player's scene came from a join or swap: its first page is checked
 
 		void After(int a_ms, std::function<void()> a_fn)
 		{
@@ -114,6 +115,23 @@ namespace OSV::Framing
 		};
 
 		bool CocLoaded() { return GetModuleHandleW(L"CinematicOStimCamera.dll") != nullptr; }
+
+		FrameCheck::Vec V(const RE::NiPoint3& a_p) { return { a_p.x, a_p.y, a_p.z }; }
+
+		// is a_actor's face behind another actor's head, seen from a_at? (a_skip: a head that doesn't count, e.g. the
+		// player's own in first person). The name of the actor in the way, else nullptr.
+		const char* HeadInTheWay(const RE::NiPoint3& a_at, RE::Actor* a_actor, const std::vector<RE::Actor*>& a_actors, const RE::Actor* a_skip)
+		{
+			const auto face = Ray::Bone(a_actor, "NPC Head [Head]", 0.9f);
+			for (const auto other : a_actors) {
+				if (other == a_actor || other == a_skip || !other->Get3D()) continue;
+				if (FrameCheck::HeadHides(V(a_at), V(Ray::Bone(other, "NPC Head [Head]", 0.9f)), V(face))) {
+					const char* n = other->GetDisplayFullName();
+					return n && *n ? n : "?";
+				}
+			}
+			return nullptr;
+		}
 
 		// CinematicOStimCamera.Start(partner) / Stop(): each only records a request; COC acts on its next frame
 		bool CocCall(const char* a_fn, RE::Actor* a_partner)
@@ -194,9 +212,13 @@ namespace OSV::Framing
 				};
 				look(Ray::Bone(actor, "NPC Head [Head]", 0.9f), true, s.headInView, s.headClear);
 				look(Ray::Bone(actor, "NPC Spine2 [Spn2]", 0.6f), false, s.chestInView, s.chestClear);
+				// heads and hair have no collision the line test can hit: the cone of each nearer head is checked instead
+				const char* inTheWay = s.headInView ? HeadInTheWay(at, actor, a_actors, a_firstPerson ? pc : nullptr) : nullptr;
+				s.headBlocked = inTheWay != nullptr;
 				const char* name = actor->GetDisplayFullName();
-				a_detail += fmt::format("{}{}: head {}{}, chest {}{}, nearest bone {:.0f}", a_detail.empty() ? "" : "; ", name ? name : "?",
+				a_detail += fmt::format("{}{}: head {}{}{}{}, chest {}{}, nearest bone {:.0f}", a_detail.empty() ? "" : "; ", name ? name : "?",
 					s.headInView ? "in frame" : "out of frame", s.headInView && !s.headClear ? " but hidden" : "",
+					inTheWay ? " behind the head of " : "", inTheWay ? inTheWay : "",
 					s.chestInView ? "in frame" : "out of frame", s.chestInView && !s.chestClear ? " but hidden" : "", s.nearestBone);
 				sights.push_back(s);
 			}
@@ -293,7 +315,8 @@ namespace OSV::Framing
 				for (const auto a : actors) {
 					std::vector<RE::Actor*> blockers;
 					for (const auto o : actors) if (o != a) blockers.push_back(o);
-					if (Ray::ClearTo(spot.at, Ray::Bone(a, "NPC Head [Head]", 0.9f), a, blockers).value_or(false)) ++clear;
+					if (Ray::ClearTo(spot.at, Ray::Bone(a, "NPC Head [Head]", 0.9f), a, blockers).value_or(false) &&
+						!HeadInTheWay(spot.at, a, actors, nullptr)) ++clear;
 				}
 				if (clear > bestClear) {
 					bestClear = clear;
@@ -414,7 +437,8 @@ namespace OSV::Framing
 			const bool watch = a_attempt >= kFirstWatch;
 			const auto where = fmt::format("{} '{}'", a_why.empty() ? "page" : a_why, a_beat);
 			const auto next = [&]() {
-				if (!CocLoaded() || a_attempt >= kWatchLast || a_why == "transition") return;
+				// a transition gets its second look (its clip has settled by then); only COC's cuts are watched after that
+				if (a_why == "transition" ? a_attempt != 0 : !CocLoaded() || a_attempt >= kWatchLast) return;
 				const int ms = a_attempt == 0 ? kSecondCheckMs - kFirstCheckMs : kWatchMs;
 				After(ms, [a_seq, a_beat, a_why, attempt = a_attempt + 1]() { Check(a_seq, a_beat, a_why, attempt); });
 			};
@@ -443,9 +467,13 @@ namespace OSV::Framing
 				if (!watch) logger::info("camera: framing: {}: {} in the player's own first-person view; left alone ({})", where, FrameCheck::Name(verdict), detail);
 				return;
 			}
-			// a transition moves heads about by itself: taking the camera then reads as a lost camera
-			if (a_why == "transition") {
-				logger::info("camera: framing: {}: {} ({}; {}); a transition: the camera is left alone", where, FrameCheck::Name(verdict), StateName(cam), detail);
+			// a transition moves heads about by itself: a bad first look is only logged and looked at again a few seconds
+			// later; bad then too, it is acted on like any page. The U playtest: 09's transition pages showed no one for
+			// 7 to 19 s and were never acted on.
+			if (a_why == "transition" && a_attempt == 0) {
+				logger::info("camera: framing: {}: {} ({}; {}); a transition: checked again in {:.1f} s", where, FrameCheck::Name(verdict), StateName(cam), detail,
+					(kSecondCheckMs - kFirstCheckMs) / 1000.0);
+				next();
 				return;
 			}
 			if (watch && ++g_badStreak < 2) {
@@ -490,6 +518,13 @@ namespace OSV::Framing
 		g_badStreak = 0;
 		const auto seq = ++g_seq;
 		if (g_taken.on) return;   // our shot in place of Cinematic OStim Camera's holds until the scene moves on
+		// the first page after a join or swap: no camera of OStim's or COC's own start filmed the new player scene (the U
+		// playtest's 07b swap kept the watch's view of the candles), so it is checked like a choice page, after the
+		// cinematic camera's restart (Camera::AfterJoin, 1.5 s) has landed
+		if (std::exchange(g_joinPage, false) && a_why.empty()) {
+			After(kSecondCheckMs, [seq, a_beat]() { Check(seq, a_beat, "join", 1); });
+			return;
+		}
 		// an ordinary page: the camera is the camera's business, except Cinematic OStim Camera's cuts to a wall
 		if (a_why.empty()) {
 			if (CocLoaded()) After(kWatchMs, [seq, a_beat]() { Check(seq, a_beat, "", kFirstWatch); });
@@ -527,9 +562,12 @@ namespace OSV::Framing
 		HandBack("the scene moved on", true);
 	}
 
+	void Joined() { g_joinPage = true; }
+
 	void SceneEnd()
 	{
 		++g_seq;
+		g_joinPage = false;
 		g_lastPage.clear();
 		g_sceneId.clear();
 		HandBack("the scene ended", false);

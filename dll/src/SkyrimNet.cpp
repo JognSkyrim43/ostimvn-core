@@ -3,13 +3,18 @@
 // memory, no reaction at once). OStim VN has no SkyrimNet master and no compile-time SkyrimNet script: the call goes
 // through the VM by name, and only when SkyrimNet.dll is loaded and its SkyrimNetApi script is there. The text comes
 // from the story (Memory.h, docs/reference.md "Memory for SkyrimNet").
-// Nothing is sent while SkyrimNet's Global AI is off (its master toggle; SkyrimNetApi.GetConfigBool("SkyrimNet",
-// "general.globalAIEnabled"), read before each send) or in an automated playtest ([Dev] Testing / OSTIMVN_TESTING=1):
-// the T playtest's story events landed in the player's own SkyrimNet database with the AI turned off.
+// Nothing is sent while SkyrimNet's Global AI is off (its master toggle, read before each send from its config file
+// SkyrimNet.yaml and from SkyrimNetApi.GetConfigBool("game", "general.globalAIEnabled"): either one saying off is
+// enough) or in an automated playtest ([Dev] Testing / OSTIMVN_TESTING=1). SkyrimNet registers SkyrimNet.yaml under the
+// config name "game"; the name "SkyrimNet" (0.16's first try) is unknown to it and always returned the default true,
+// so the T and U playtests' memories landed in the player's own SkyrimNet database with the AI off.
 #include "Settings.h"
 #include "SkyrimNet.h"
 #include "Scripts.h"
 #include "Memory.h"
+
+#include <fstream>
+#include <sstream>
 
 namespace OSV::SkyrimNet
 {
@@ -109,11 +114,30 @@ namespace OSV::SkyrimNet
 			std::function<void(bool)> _then;
 		};
 
+		// the switch as SkyrimNet's config file has it (the mod manager's virtual Data folder); nullopt when unreadable
+		std::optional<bool> GlobalAiInFile()
+		{
+			std::ifstream in("Data/SKSE/Plugins/SkyrimNet/config/SkyrimNet.yaml", std::ios::binary);
+			if (!in) return std::nullopt;
+			std::ostringstream text;
+			text << in.rdbuf();
+			return Memory::GlobalAiFromYaml(text.str());
+		}
+
+		// a_then(false) when the file or the API says the Global AI is off; the API is asked only when the file says on
 		void IfGlobalAiOn(std::function<void(bool)> a_then)
 		{
+			const auto file = GlobalAiInFile();
+			if (file == false) {
+				a_then(false);
+				return;
+			}
+			if (!file) logger::warn("skyrimnet: SkyrimNet.yaml has no general.globalAIEnabled: asking SkyrimNet's API only");
 			const auto vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
 			RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> cb{ new BoolCallback(a_then) };
-			const auto args = RE::MakeFunctionArguments(RE::BSFixedString("SkyrimNet"), RE::BSFixedString("general.globalAIEnabled"), true);
+			// "game" is SkyrimNet's name for SkyrimNet.yaml (an unknown name silently returns the default); the API also sees
+			// a toggle by hotkey that SkyrimNet has not written to the file yet
+			const auto args = RE::MakeFunctionArguments(RE::BSFixedString("game"), RE::BSFixedString("general.globalAIEnabled"), true);
 			if (!vm || !vm->DispatchStaticCall(kClass, "GetConfigBool", args, cb)) a_then(true);
 		}
 

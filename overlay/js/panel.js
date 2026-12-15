@@ -132,7 +132,7 @@
     const D = window.Director;
     const story = P.st?.active && !P.st.test && D?.active && D.script ? (I18n.text(D.script.title) || D.name) : "";
     el.title.hidden = !story;
-    el.storyName.textContent = story ? "Story: " + story : "";
+    el.storyName.textContent = story ? I18n.uiWord("storyPrefix") + " " + story : "";
     el.replayTag.hidden = !story || !D.isReplay() || D.ending();
     el.replayTag.textContent = el.replayTag.hidden ? "" : I18n.uiWord("replayTag");
   }

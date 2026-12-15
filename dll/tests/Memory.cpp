@@ -135,5 +135,13 @@ int main()
 	for (int i = 0; i < 300; ++i) once.First("r" + std::to_string(i));
 	Expect(!once.First("r299"), "recent runs are remembered");
 
+	// SkyrimNet.yaml's Global AI switch: only general.globalAIEnabled counts (playtest mode writes false there)
+	Expect(GlobalAiFromYaml("game:\n  x: 1\ngeneral:\n  showInGameNotifications: true\n  globalAIEnabled: false\nbooks:\n  readingMode: auto\n") == false,
+		"yaml: general.globalAIEnabled false");
+	Expect(GlobalAiFromYaml("general:\r\n  globalAIEnabled: true # on\r\n") == true, "yaml: CRLF and a comment");
+	Expect(!GlobalAiFromYaml("other:\n  globalAIEnabled: false\ngeneral:\n  showInGameNotifications: true\n").has_value(),
+		"yaml: the key under another section does not count");
+	Expect(!GlobalAiFromYaml("").has_value(), "yaml: empty file");
+
 	return g_fail ? 1 : 0;
 }
