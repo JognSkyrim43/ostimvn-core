@@ -1269,4 +1269,108 @@ namespace OSV::Camera
 		g_holding = false;
 		g_last = g_kept = {};
 	}
+
+	// ---- Cinematic OStim Camera across a migration of the player's thread (Camera.h, HoldSceneEnd)
+	namespace
+	{
+		bool          g_endHeld = false;   // COC_KeyAlias is unregistered from OStim's end events (game thread)
+		std::uint64_t g_endHoldSeq = 0;
+
+		constexpr const char*                kCocKeyScript = "COC_KeyAlias";
+		constexpr const char*                kCocEndHandler = "OnOStimEnd";
+		constexpr std::array<const char*, 2> kCocEndEvents{ "ostim_end", "ostim_totalend" };
+
+		// COC's key script: COC_KeyQuest (Cinematic OStim Camera.esp 0x802), alias 0, bound as COC_KeyAlias, which has the
+		// handler its end events call. Null, with the reason, for any other layout: then nothing is held.
+		RE::BSTSmartPointer<RE::BSScript::Object> CocKeyAlias(std::string& a_why)
+		{
+			const auto vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
+			const auto data = RE::TESDataHandler::GetSingleton();
+			const auto quest = data ? data->LookupForm<RE::TESQuest>(0x802, "Cinematic OStim Camera.esp") : nullptr;
+			if (!vm || !quest) {
+				a_why = "COC_KeyQuest not found";
+				return {};
+			}
+			RE::BGSBaseAlias* alias = nullptr;
+			for (const auto a : quest->aliases)
+				if (a && a->aliasID == 0) alias = a;
+			const auto policy = vm->GetObjectHandlePolicy();
+			const auto handle = alias && policy ? policy->GetHandleForObject(RE::BGSRefAlias::VMTYPEID, alias) : 0;
+			RE::BSTSmartPointer<RE::BSScript::Object> obj;
+			if (!handle || handle == policy->EmptyHandle() || !vm->FindBoundObject(handle, kCocKeyScript, obj) || !obj) {
+				a_why = "COC_KeyAlias is not bound on COC_KeyQuest's alias 0";
+				return {};
+			}
+			RE::BSTSmartPointer<RE::BSScript::ObjectTypeInfo> type;
+			bool handler = false;
+			if (vm->GetScriptObjectType1(kCocKeyScript, type) && type) {
+				const auto funcs = type->GetMemberFuncIter();
+				for (std::uint32_t i = 0; funcs && i < type->GetNumMemberFuncs(); ++i)
+					if (funcs[i].func && _stricmp(funcs[i].func->GetName().c_str(), kCocEndHandler) == 0) handler = true;
+			}
+			if (!handler) {
+				a_why = "COC_KeyAlias has no OnOStimEnd";
+				return {};
+			}
+			return obj;
+		}
+
+		// one SKSE registration call on COC's key alias (UnregisterForModEvent / RegisterForModEvent); a_then on the game
+		// thread once it ran, false when it couldn't be called
+		template <class... Args>
+		void CocKeyCall(RE::BSTSmartPointer<RE::BSScript::Object> a_obj, const char* a_fn, std::function<void(bool)> a_then, Args... a_args)
+		{
+			const auto vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
+			RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> cb{ new DoneCallback(
+				[then = a_then](RE::BSScript::Variable) { if (then) then(true); }) };
+			const auto args = RE::MakeFunctionArguments(std::move(a_args)...);
+			if (!vm || !a_obj || !vm->DispatchMethodCall(a_obj, a_fn, args, cb)) {
+				logger::warn("camera: migration: {}.{} could not be called", kCocKeyScript, a_fn);
+				if (a_then) a_then(false);
+			}
+		}
+	}
+
+	void HoldSceneEnd(std::function<void(bool)> a_then)
+	{
+		if (!CocLoaded()) return a_then(false);
+		std::string why;
+		auto obj = CocKeyAlias(why);
+		if (!obj) {
+			logger::info("camera: migration: Cinematic OStim Camera will hear the restart ({}); it may hand the view back for a moment", why);
+			return a_then(false);
+		}
+		g_endHeld = true;   // from the first call on: ReleaseSceneEnd registers both again whatever ran
+		const auto seq = ++g_endHoldSeq;
+		// once: when both ran, or after a second for a busy VM (the migration's own fade gives the calls another 0.5 s)
+		auto fired = std::make_shared<bool>(false);
+		auto go = [seq, fired, then = std::move(a_then)](bool a_held, const char* a_how) {
+			if (std::exchange(*fired, true)) return;
+			if (seq != g_endHoldSeq || !g_endHeld) a_held = false;
+			logger::info("camera: migration: Cinematic OStim Camera's end events {} ({})", a_held ? "held" : "not held", a_how);
+			then(a_held);
+		};
+		After(1000, [go]() { go(true, "the calls are late"); });
+		CocKeyCall(obj, "UnregisterForModEvent", [obj, go](bool a_ok) {
+			if (!a_ok) return go(false, "the first call failed");
+			CocKeyCall(obj, "UnregisterForModEvent", [go](bool a_ok2) { go(a_ok2, a_ok2 ? "both unregistered" : "the second call failed"); },
+				RE::BSFixedString(kCocEndEvents[1]));
+		}, RE::BSFixedString(kCocEndEvents[0]));
+	}
+
+	void ReleaseSceneEnd(bool a_sceneGone, bool a_loading)
+	{
+		if (!std::exchange(g_endHeld, false)) return;
+		++g_endHoldSeq;
+		if (a_loading) return;   // COC_KeyAlias.OnPlayerLoadGame registers its events again
+		std::string why;
+		if (auto obj = CocKeyAlias(why)) {
+			for (const auto ev : kCocEndEvents)
+				CocKeyCall(obj, "RegisterForModEvent", nullptr, RE::BSFixedString(ev), RE::BSFixedString(kCocEndHandler));
+		} else {
+			logger::warn("camera: migration: Cinematic OStim Camera's end events could not be registered again ({})", why);
+		}
+		if (a_sceneGone) CocThen("SceneEndedBy", nullptr, RE::BSFixedString("OStim"));   // the end its script didn't hear
+		logger::info("camera: migration: Cinematic OStim Camera hears scene ends again{}", a_sceneGone ? "; the scene ended meanwhile, so it was told" : "");
+	}
 }

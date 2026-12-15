@@ -49,5 +49,19 @@ namespace OSV
 		// turns its own off; a camera mod's can stay, aimed at a wall while the page's last line lingers), turn it off
 		// so the player's normal camera is back. a_isStillIdle: no new scene meanwhile.
 		void AfterPlayerSceneEnd(std::function<bool()> a_isStillIdle);
+
+		// A beat's `positions` restarts the player's thread: OStim NG has no way to reorder the actors of a running thread,
+		// its MigrateThread stops the thread and starts a new one (Scene::Positions). Cinematic OStim Camera's key script
+		// (COC_KeyAlias) ends its filming on OStim's ostim_end, so each swap handed the view back for about half a second
+		// and filmed the new thread from a fresh starting shot (the B9 playtest: four times in one story).
+		// HoldSceneEnd unregisters that script from ostim_end / ostim_totalend for the migration; the new thread's
+		// ostim_start then reaches COC as the same scene reported again (same partner), and it films on. COC is never
+		// stopped or replaced. a_then(held) runs on the game thread; at once with false when there is nothing to hold
+		// (no COC, another COC build whose key script differs).
+		void HoldSceneEnd(std::function<void(bool)> a_then);
+		// The migration is over: COC's script hears ends again. a_sceneGone: the player's scene really ended while the end
+		// was held (a failed migration, a stop), so COC is told what its script would have done (SceneEndedBy "OStim").
+		// a_loading: a game loads, and COC's script registers again by itself (OnPlayerLoadGame).
+		void ReleaseSceneEnd(bool a_sceneGone, bool a_loading = false);
 	}
 }

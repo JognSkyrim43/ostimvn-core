@@ -549,6 +549,7 @@ namespace OSV::Scene
 			Quests::AbortBoundRun(closingEpoch);
 			Summon::FinishJoined(g_scriptRun, false);
 			++g_epoch;
+			Camera::ReleaseSceneEnd(true);   // an end while a migration held COC's end events: COC is told
 			Camera::SceneEnd();
 			Warmth::End();
 			if (!g_watch) {
@@ -862,47 +863,65 @@ namespace OSV::Scene
 		const auto count = static_cast<std::uint32_t>(ids.size());
 		if (!g_thread->HasCompatibleNode(old, ids.data(), count)) return refuse("no compatible node");
 
-		const auto speed = g_thread->GetCurrentSpeed(old);
-		using Completion = std::function<void(std::int32_t)>;
-		auto* ctx = new Completion([=](std::int32_t next) {
-			g_rebuildThread = -1;
-			if (!g_swapping || a_epoch != Epoch()) return;
-			g_swapping = false;
-			if (next < 0) return refuse("OStim migration failed");
-			g_threadId = static_cast<std::uint32_t>(next);
-			g_playingCast = ActorHandles(Actors());
-			if (g_watch) {
-				g_watchThread = g_threadId.load();
-				Climax::SetWatchThread(g_threadId.load());
-			} else {
-				Climax::StoryPlaying(g_climaxThread, true);
+		// OStim NG can't reorder a running thread's actors: MigrateThread stops it and starts a new one with the same node,
+		// furniture and speed. Cinematic OStim Camera is kept filming across it (Camera::HoldSceneEnd); the player's thread
+		// only, a watch has its own camera path. releaseEnd gives COC its end events back once OStim is done.
+		const bool player = !g_watch;
+		const auto releaseEnd = [old](std::int32_t a_next) {
+			// the scene is gone when no thread came out of it and the old one is closed (OStim closed it, then failed)
+			Camera::ReleaseSceneEnd(a_next < 0 && !g_thread->IsThreadValid(old));
+		};
+		const auto migrate = [=](bool) {
+			std::string why;
+			if (g_swapping || a_epoch != Epoch() || PlayingScript().empty() || !Ready(why)) {
+				if (player) releaseEnd(-1);
+				return refuse(why.empty() ? "story changed or busy" : why);
 			}
-			std::string slots;
-			for (const auto id : ids)
-				slots += fmt::format(" {:08X}={}", id, g_thread->GetActorPosition(g_threadId.load(), id));
-			logger::info("positions: beat {} migrated thread {} -> {}, GetActorPosition:{}", a_beat, old, next, slots);
-			std::string error;
-			if (g_thread->GetCurrentSpeed(g_threadId.load()) != speed) SetSpeed(speed, error);
-			auto clothes = json::array();
-			for (const auto& [actor, masks] : g_partialClothes) {
-				if (masks.on) clothes.push_back({ { "formId", actor }, { "dress", true }, { "mask", masks.on } });
-				if (masks.off) clothes.push_back({ { "formId", actor }, { "dress", false }, { "mask", masks.off } });
-			}
-			if (!clothes.empty() && !Clothes(clothes, error)) logger::warn("positions: restoring clothes: {}", error);
-			auto ops = json::array();
-			for (const auto& entry : g_overrides) ops.push_back(entry.second);
-			if (!ops.empty() && !ActorOps(ops, error)) logger::warn("positions: restoring actors: {}", error);
-			Push("positions", true);
-			a_done(true);
-		});
-		g_swapping = true;
-		g_rebuildSinceMs = NowMs();
-		g_rebuildThread = static_cast<std::int32_t>(old);   // OStimVN.ThreadState: the story still plays while OStim rebuilds it
-		// OStim calls back even on synchronous refusal, possibly under its thread lock.
-		g_thread->MigrateThread(old, ids.data(), count, [](std::int32_t next, void* context) {
-			const std::unique_ptr<Completion> finish(static_cast<Completion*>(context));
-			SKSE::GetTaskInterface()->AddTask([next, done = std::move(*finish)]() { done(next); });
-		}, ctx, 500);
+			const auto speed = g_thread->GetCurrentSpeed(old);
+			using Completion = std::function<void(std::int32_t)>;
+			auto* ctx = new Completion([=](std::int32_t next) {
+				g_rebuildThread = -1;
+				if (player) releaseEnd(next);
+				if (!g_swapping || a_epoch != Epoch()) return;
+				g_swapping = false;
+				if (next < 0) return refuse("OStim migration failed");
+				g_threadId = static_cast<std::uint32_t>(next);
+				g_playingCast = ActorHandles(Actors());
+				if (g_watch) {
+					g_watchThread = g_threadId.load();
+					Climax::SetWatchThread(g_threadId.load());
+				} else {
+					Climax::StoryPlaying(g_climaxThread, true);
+				}
+				std::string slots;
+				for (const auto id : ids)
+					slots += fmt::format(" {:08X}={}", id, g_thread->GetActorPosition(g_threadId.load(), id));
+				logger::info("positions: beat {} migrated thread {} -> {}, GetActorPosition:{}", a_beat, old, next, slots);
+				std::string error;
+				if (g_thread->GetCurrentSpeed(g_threadId.load()) != speed) SetSpeed(speed, error);
+				auto clothes = json::array();
+				for (const auto& [actor, masks] : g_partialClothes) {
+					if (masks.on) clothes.push_back({ { "formId", actor }, { "dress", true }, { "mask", masks.on } });
+					if (masks.off) clothes.push_back({ { "formId", actor }, { "dress", false }, { "mask", masks.off } });
+				}
+				if (!clothes.empty() && !Clothes(clothes, error)) logger::warn("positions: restoring clothes: {}", error);
+				auto ops = json::array();
+				for (const auto& entry : g_overrides) ops.push_back(entry.second);
+				if (!ops.empty() && !ActorOps(ops, error)) logger::warn("positions: restoring actors: {}", error);
+				Push("positions", true);
+				a_done(true);
+			});
+			g_swapping = true;
+			g_rebuildSinceMs = NowMs();
+			g_rebuildThread = static_cast<std::int32_t>(old);   // OStimVN.ThreadState: the story still plays while OStim rebuilds it
+			// OStim calls back even on synchronous refusal, possibly under its thread lock.
+			g_thread->MigrateThread(old, ids.data(), count, [](std::int32_t next, void* context) {
+				const std::unique_ptr<Completion> finish(static_cast<Completion*>(context));
+				SKSE::GetTaskInterface()->AddTask([next, done = std::move(*finish)]() { done(next); });
+			}, ctx, 500);
+		};
+		if (player) Camera::HoldSceneEnd(migrate);
+		else migrate(false);
 	}
 
 	bool Navigate(const std::string& a_sceneId, std::string& a_err)
@@ -1146,6 +1165,7 @@ namespace OSV::Scene
 		g_playingRun.clear();
 		g_playingCast.clear();
 		ChainClear();
+		Camera::ReleaseSceneEnd(false, true);
 		Camera::SceneEnd();
 		Warmth::End();
 		g_test.clear();
