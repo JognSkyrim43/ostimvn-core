@@ -1,33 +1,41 @@
 # Changelog
 
-## Unreleased
+## 0.17.0
 
-- Fixed: A toy, plug, ring or strap-on a story put on vanished when a later beat swapped the actors' positions (OStim restarts the scene to swap them and takes such items off). OStim VN now puts the story's items back on the same actors after the swap, leaves off what a beat took off, and forgets them when the story ends.
-- Fixed: A replay played the first run's route after a different choice (College 09: Void salts picked in the replay, the Glow dust beats played). A replay's choices now steer its own routes; the flags they set count for that replay only, and the saved story keeps the first run's choices (docs/api.md, "Replaying a finished story").
-- Changed: Replaying a finished story shows its effects again. During a replay OStim VN sends `OSV_ReplayStart`, `OSV_ReplayBeat`, `OSV_ReplayBack` and `OSV_ReplayEnd` (never `OSV_Beat`, `OSV_Choice` or `OSV_ScriptEnd`) and applies only the effect flags (`*.fx.*`) of a beat's `sets`, so a story mod can play its wards, overlays and invisibility again and reset them at the replay's start and end, while quests, rewards and journal entries stay as the first play left them (docs/api.md, "Replaying a finished story").
-- Fixed: A beat that swaps the actors' positions no longer makes Cinematic OStim Camera hand the view back and start over. OStim restarts the scene to swap positions; Cinematic OStim Camera now films on across the restart.
-- Changed: When Cinematic OStim Camera films a story page that shows no one, OStim VN asks it for a new shot up to four times (was two) before it leaves the shot as it is.
-- Fixed: With a Cinematic OStim Camera build that has no `CutNow`, a shot of a wall, a painting or an empty bath stayed on screen for whole stories. OStim VN now stops that camera, shows its own shot of every face until the scene moves to the next position, and starts Cinematic OStim Camera again. Its later cuts are checked every few seconds on every page, and a face hidden under the text box counts as out of frame.
-- Fixed: "Snap to nearby bed" missed beds a few steps away: bedding or a canopy on the bed counted as a wall, and an NPC's own bed counted as taken because their sleep package reserves it. Stories now start on the player's bed in the Hall of Attainment and on Colette's bed.
-- Added: `OStimVN.SetNextFurniture(ref)`: a story mod can name the bed (or other furniture) the next start uses.
-- Fixed: In Russian, the choice header "What do you do?" and the seated watch's "You, seated" were in English (all panel languages now have them).
-- Fixed: OStim VN no longer sends story memories to SkyrimNet while SkyrimNet's Global AI is off, or in an automated playtest (`[Dev] Testing = 1` or `OSTIMVN_TESTING=1`). The first version of this fix asked SkyrimNet for the switch under the wrong name and always got "on"; it now reads SkyrimNet's own config file and asks its API under the right name.
-- Fixed: The story camera now notices when a face is hidden behind another actor's head (it saw through heads before and called such shots good), checks a transition page again a few seconds in and fixes the view if no one is still in frame, and checks the first page after a swap or join. After a swap, Cinematic OStim Camera films your new scene even when it couldn't film the watch before it.
-- Fixed: The story camera checked its own shot only before placing it, so the log could say every face was in view while the screen showed a wall (07b after the swap). The shot is now checked on screen a second after it is placed and moved to another spot when it shows no one, checked again on each later page while it holds, and Cinematic OStim Camera's shots after it are watched again. A face counts as hidden behind another actor's shoulders or hair, not only the middle of the head, and a bystander standing in front of the camera counts as in the way.
-- Fixed: A watch from a chair with the watch camera on Auto looks at the couple from the chair at eye level. Cinematic OStim Camera filmed it from straight above; it still films seated watches when the watch camera is set to Cinematic OStim Camera.
-- Fixed: A seated watch with `setup.seat.summon` looks for a chair a little farther out before it conjures one, and a conjured chair stands at least 280 units from the scene (one appeared inside a summoning circle, next to the couple).
-- Fixed: The panel's "Story:" before the title is translated (Russian, German, French, Spanish, Polish, Ukrainian).
-- Fixed: The game no longer crashes about a second after a conjured creature (`summon`, e.g. a werewolf) leaves at the end of a story. The creature is disabled first and removed a few seconds later.
-- Fixed: In a watch story the "You" portrait now matches your character's sex (a male watcher got a female portrait).
-- Fixed: Back no longer plays an undressing animation again on actors who have already taken those clothes off. It goes to where that animation ended. Back still doesn't put clothes back on.
-- Added: `OStimVN.ThreadState(threadId)` for story mods that move the cast (docs/api.md "Travel before a player story"): 1 the story runs, 0 it is still starting, -1 it is over. A story booked in a conversation starts about two seconds after travel, and `OThread.IsRunning` says false until then.
-- Added: A camera selector on the panel (and the C key): the cinematic view, or the view from any actor's eyes, yours included. The camera follows their head and hides their own head, hair and headgear. Creatures with a head bone work too. Cinematic OStim Camera pauses meanwhile and takes the scene back after. The choice holds for the scene.
-- Fixed: With Improved Camera's first person, the panel's view was from inside your own head (hair, teeth, helmet). While the panel shows, your head is hidden now. MCM: Story options > Hide your head in first person.
-- Added: A seated watch can conjure a chair when no free chair or bench is near (`setup.seat.summon`); it fades away when nobody sits on it any more. Studio sets it in the seat row, next to the "no furniture, stand" option.
-- Fixed: A watch story with a conjured actor (`summon`) that ends with a swap no longer loses that actor during the swap. The actor stays for the next story and leaves when it ends. If the swap can't happen, it leaves after the watch as before.
+Crash fix
+- Fixed a crash on the load screen while loading a save (SkyrimSE.exe+0290130: the game read a cell's lighting template before it had set it up). OStim VN now catches that read. Skyrim 1.6.1170 only; on other game versions nothing changes.
 
-- Added: With Cinematic OStim Camera, a story that moves from standing to lying (or kneeling) gets a new shot half a second later, instead of the old shot staring at the ceiling for 6-12 seconds. Needs a Cinematic OStim Camera build with `CutNow` (sent upstream); older builds work as before. MCM: Story options > New camera shot when the pose changes.
-- Added: With Survival Mode (also Survival Mode Improved and Starfrost) you don't get colder during OStim VN's scenes. Warming up still counts. MCM: Story options > Keep warm during scenes.
+Replay
+- Replaying a finished story shows its effects again (wards, overlays, invisibility). Quests, rewards and journal entries stay as the first play left them. Story mods get `OSV_ReplayStart`, `OSV_ReplayBeat`, `OSV_ReplayBack` and `OSV_ReplayEnd` (docs/api.md, "Replaying a finished story").
+- A replay's choices now steer the replay's own route. Before, a different choice still played the first run's route.
+- The saved story keeps the first run's choices and flags.
+
+Positions swap
+- Cinematic OStim Camera keeps filming when a beat swaps the actors' positions. Before, it handed the view back and started over.
+- Toys, plugs, rings and strap-ons a story put on go back on after the swap (OStim takes them off when it restarts the scene).
+
+Camera
+- OStim VN never switches Cinematic OStim Camera off. When its shot shows no one (a wall, a face cut off or under the text box), OStim VN asks it for a new shot, up to 4 times a page, then leaves it. This needs a Cinematic OStim Camera build with `CutNow`.
+- The framing check reads the rendered frame's depth, so a curtain, a bed post or hair in front of a face counts as in the way. `DepthCheck = 0` in OStimVN.ini turns it off; try that if the graphics driver crashes during scenes.
+- With Cinematic OStim Camera, a story that goes from standing to lying or kneeling gets a new shot half a second later (needs `CutNow`). MCM: New camera shot when the pose changes.
+- The camera is better, not fixed. Some pages still get a bad shot, mostly in small rooms.
+- New camera selector on the panel (or C): the cinematic view, or the view from any actor's eyes. That view follows the action: it looks at the nearest partner and where the bodies meet, and glides there when the scene changes.
+- With Improved Camera's first person, your own head, hair and helmet are hidden while the panel shows. MCM: Hide your head in first person.
+
+Summons and seats
+- A seated watch can conjure a chair when no free chair or bench is near (`setup.seat.summon`). It fades when nobody sits on it. Studio 0.17.0 sets it in the seat row.
+- A conjured actor in a watch story that ends with a swap stays for the next story instead of vanishing during the swap.
+- Fixed a crash about a second after a conjured creature left at the end of a story.
+
+Other
+- After a story you are no longer left standing inside an actor or facing a wall.
+- "Snap to nearby bed" finds beds a few steps away (bedding and canopies counted as walls, and NPCs' own beds counted as taken).
+- With Survival Mode (also Survival Mode Improved and Starfrost) you don't get colder during OStim VN scenes. MCM: Keep warm during scenes.
+- Back no longer plays an undressing animation again on actors who are already undressed.
+- In a watch story the "You" portrait matches your character's sex.
+- No story memories go to SkyrimNet while its Global AI is off.
+- "What do you do?", "You, seated" and "Story:" are translated in every panel language.
+- For story mods: `OStimVN.SetNextFurniture(ref)` names the bed or furniture the next start uses, and `OStimVN.ThreadState(threadId)` tells whether a story is starting, running or over (docs/api.md).
 
 ## 0.16.0
 

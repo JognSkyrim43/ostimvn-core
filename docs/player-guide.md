@@ -148,7 +148,7 @@ interface (the **OStim** button), the key is left to Prism.
   undressing or another short transition) and the camera shows none of the actors (a wall, the ceiling, the inside of
   your armour, a face cut off or hidden under the text box), OStim VN puts the camera at a spot that shows every face
   for that page. While Cinematic OStim Camera films, OStim VN never turns it off: it asks it for a new shot (builds
-  with `CutNow`, at most twice a page) and otherwise leaves its shot as it is. Cinematic OStim Camera's own cuts are
+  with `CutNow`, at most four times a page) and otherwise leaves its shot as it is. Cinematic OStim Camera's own cuts are
   also watched on every page: a shot that shows no one for a few seconds gets the same ask. The camera is left alone when you picked someone's
   eyes, in your own first-person view, in watch stories, and when you turned the camera yourself in the last few seconds.
 - **Where you stand afterwards:** when a story leaves you standing inside another actor or facing a wall, you are moved
