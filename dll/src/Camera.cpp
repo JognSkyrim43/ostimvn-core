@@ -564,15 +564,14 @@ namespace OSV::Camera
 			}
 		}
 
+		// Cinematic OStim Camera films the watch, seated or not, whenever it is installed and WatchCamera is auto or cinematic:
+		// OStim VN never switches it off (the user's rule, after the 07b werewolf watch showed our seat shots on auto). The
+		// seat's own shots are only for WatchCamera ostim / off, or without COC.
 		bool CocRoute()
 		{
 			const int setting = GetSettings().watchCamera;
 			return CocLoaded() && (setting == 0 || setting == 1);
 		}
-
-		// a seated watch's shots: Cinematic OStim Camera only when WatchCamera is cinematic. On auto it filmed the pair from
-		// straight above (the V playtest's 07b male watch from the chair); the seat's own shots look from the chair at eye level.
-		bool SeatCocRoute() { return CocLoaded() && GetSettings().watchCamera == 1; }
 
 		const char* OwnerName(CocOwner a_owner) { return a_owner == CocOwner::OStim ? "OStim" : "OStimVN"; }
 
@@ -926,7 +925,7 @@ namespace OSV::Camera
 			if (held) {
 				g_cocOwner = CocOwner::Ours;
 				logger::info("camera: seat: Cinematic OStim Camera's scene claimed for OStimVN (its own script leaves the seat alone{})",
-					SeatCocRoute() ? "" : "; held while seated, WatchCamera is not cinematic");
+					CocRoute() ? "" : "; held while seated, WatchCamera is ostim / off");
 			} else {
 				logger::warn("camera: seat: Cinematic OStim Camera refused the claim ({}); it may film the seat until the seat runs",
 					a_r.IsBool() ? "another framework owns the player's scene" : "the call failed");
@@ -951,7 +950,7 @@ namespace OSV::Camera
 		}
 		g_seatReentries = 0;
 		const auto seq = ++g_wseq;
-		const bool coc = SeatCocRoute();
+		const bool coc = CocRoute();
 		std::string via;
 		if (!a_seat) {
 			if (coc) {
@@ -1014,9 +1013,12 @@ namespace OSV::Camera
 					}, static_cast<RE::Actor*>(nullptr));
 				}, RE::BSFixedString("OStim"));
 			});
+		} else if (coc) {
+			// no seat scene to hand to COC (the seat's scene id wasn't read): COC is left filming the NPCs, never stopped
+			via = "coc";
+			logger::warn("camera: seat: the seat's scene is not known; Cinematic OStim Camera keeps filming the NPCs");
 		} else {
 			via = "front";
-			if (g_wmode == WMode::Cinematic || g_wtoggled) CocStopIfFilming(seq, a_thread, 1);
 			SeatShot(true);
 		}
 		logger::info("camera: focus {} via {}", a_seat ? "seat" : "main", via);
@@ -1238,7 +1240,6 @@ namespace OSV::Camera
 
 	void PoseChanged(std::uint32_t a_thread, const std::string& a_sceneId)
 	{
-		Framing::SceneMoved(a_sceneId);
 		if (a_sceneId.empty() || Scenes::IsTransition(a_sceneId)) return;   // a transition plays between the poses
 		const auto pose = Scenes::PoseOf(a_sceneId);
 		if (pose == PoseClass::Pose::Unknown) return;

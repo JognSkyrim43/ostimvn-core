@@ -9,14 +9,13 @@ namespace OSV
 	// not inside a body, no face covered: line tests plus the rendered frame's depth at each face, Depth.h, when it reads).
 	// When it shows nothing:
 	//  - Cinematic OStim Camera is filming: it is asked for a new shot (Camera::CutNow) when its build can be, and that shot
-	//    is checked once more about a second later (at most 2 asks a page); still bad, or no CutNow in its build: it is
-	//    stopped, OStim VN's story shot (below) takes the view across pages, and COC films again (CinematicOStimCamera.Start)
-	//    as soon as OStim's scene moves to another node. The T playtest: COC filmed a painting, vials or the floor of a
-	//    bath for whole stories and nothing happened.
+	//    is checked once more about a second later; still bad, it is asked again (at most 2 asks a page). After that, or
+	//    with no CutNow in its build, COC's shot is left as it is and logged: OStim VN never stops Cinematic OStim Camera
+	//    (the user's rule). The verdicts stay in the log, which is how playtests measure COC's shots.
 	//  While COC is installed, every page (not only those above) is also watched every few seconds for COC's later cuts
 	//  (its own clock, 6-12 s a shot): two bad checks in a row act as above. A face under the text box (the bottom
 	//  quarter of the screen) counts as out of frame.
-	//  - else OStim VN's story shot for that page: the free camera at a spot with a clear view of every face, its distance
+	//  - COC not filming (not installed, or not running): OStim VN's story shot for that page: the free camera at a spot with a clear view of every face, its distance
 	//    and aim fitted so every head and hip sits in frame above the text (FrameCheck::FitShot). Up to 5 spots are looked
 	//    at on screen; when none is good the view goes back to the one that showed the most (FrameCheck::ShowScore).
 	// Never: a POV the camera selector picked, Improved Camera's first person, a watch story's camera, a camera the
@@ -25,10 +24,9 @@ namespace OSV
 	{
 		void Init();                                                           // kDataLoaded: the hand-input sink
 		void Page(std::uint64_t a_epoch, int a_visit, const std::string& a_beat, const std::string& a_why);   // op "frame"
-		void Release(const char* a_why);                                       // the page moved on: our shot ends, COC back
+		void Release(const char* a_why);                                       // the page moved on: our story shot ends
 		void Tick();                                                           // each poll tick of the story's scene
 		void SceneEnd();                                                       // the scene ended or a game loads
-		void SceneMoved(const std::string& a_sceneId);                         // OStim's scene node now: a shot in place of COC's ends
 		void Joined();                                                         // the player's scene came from a join or swap: its first page is checked
 		// the rendered camera judged on a_actors as a page is (FrameCheck.h, with the depth buffer when it reads): a_then(true)
 		// when it shows them, with the verdict and what each actor shows, and how much of them it shows (FrameCheck::ShowScore,

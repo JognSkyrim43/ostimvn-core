@@ -662,10 +662,17 @@ namespace OSV::Pov
 		const auto seq = ++g_povSeq;
 		const auto name = Name(actor);
 		CocPause([seq, name]() {
-			if (seq != g_povSeq || !g_pov) return;
+			// the POV ended (or never got the camera) while COC's scene was being claimed: COC gets the scene back, never left
+			// paused for the rest of the scene
+			if (seq != g_povSeq || !g_pov) {
+				if (!g_pov) CocResume(Scene::Actors(), CurrentSceneId());
+				return;
+			}
 			if (!EnterFree(*g_pov)) {
 				logger::warn("camera: pov: the free camera could not be entered");
 				g_pov.reset();
+				++g_povSeq;
+				CocResume(Scene::Actors(), CurrentSceneId());
 				return;
 			}
 			logger::info("camera: pov: {}'s view", name);

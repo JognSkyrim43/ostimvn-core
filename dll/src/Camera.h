@@ -23,13 +23,16 @@ namespace OSV
 		std::string WatchState();              // "none" | "cinematic" | "ostim" | "shoulder" | "front": what films the watch now (logs, the dev tests)
 
 		// A seated watch (SceneSeat.cpp): the player sits in their own OStim thread (0) beside the NPC thread.
-		//  - Cinematic OStim Camera (WatchCamera auto / cinematic): SeatClaim takes COC's scene for "OStimVN" before the
-		//    seat starts, so COC's own script leaves the seat alone (it claims "OStim" first, and fails). A claim that is
-		//    held also stops COC's watching (its PlayerSceneOn counts any owner), so focus main lets it go once the seat
-		//    runs and films the NPC thread through the watch path, as an unseated watch. Focus seat hands the player's
-		//    scene to COC as COC's own script starts one (ClaimScene, SetSceneSource, SceneStarted).
-		//  - Without it (or WatchCamera ostim / off): main = over the seated player's shoulder, aimed at the NPCs; seat =
-		//    a front shot of the player. Set once on each switch; the view before goes back when the watch ends.
+		//  - Cinematic OStim Camera installed and WatchCamera auto / cinematic: COC films the seated watch; OStim VN never
+		//    switches it off. SeatClaim takes COC's scene for "OStimVN" before the seat starts, so COC's own script leaves
+		//    the seat alone (it claims "OStim" first, and fails). A claim that is held also stops COC's watching (its
+		//    PlayerSceneOn counts any owner), so focus main lets it go once the seat runs (COC's script has had its start
+		//    event by then) and films the NPC thread through the watch path (WatchToggle / WatchedScene), as an unseated
+		//    watch. Focus seat hands the player's scene to COC as COC's own script starts one (ClaimScene,
+		//    SetSceneSource, SceneStarted).
+		//  - Without COC, or WatchCamera ostim / off (or COC's watch didn't start after its tries): main = a free-camera
+		//    shot of the NPCs from near the seated player; seat = a front shot of the player. The claim holds while seated.
+		//    Set once on each switch; the view before goes back when the watch ends.
 		void SeatClaim(std::function<void(bool)> a_done);   // a_done(true): held, or nothing to claim
 		void SeatFocus(std::uint32_t a_watchThread, bool a_seat, const std::string& a_seatScene);
 		void SeatEnd(bool a_release);           // the seat ends: a claim we hold goes back (not after a load: COC forgot it)
