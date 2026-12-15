@@ -5,6 +5,7 @@
 #include "View.h"
 #include "Camera.h"
 #include "Depth.h"
+#include "LoadGuard.h"
 #include "SkyrimNet.h"
 #include "Bystanders.h"
 #include "Scene.h"
@@ -68,10 +69,11 @@ namespace
 				OSV::Quests::Register();
 				OSV::Transform::Register();
 				OSV::View::Init();
-				SKSE::AllocTrampoline(42);   // one call stub each for input, quest markers and the depth read's frame end
+				SKSE::AllocTrampoline(56);   // one call stub each for input, quest markers, the depth read's frame end and the load guard
 				OSV::View::RegisterInput();   // the cursor key (OStimVN.ini CursorKey / the MCM)
 				OSV::QuestMarkers::Install();
 				OSV::Depth::Install();        // the framing check's depth reads (OStimVN.ini DepthCheck)
+				OSV::LoadGuard::Install();    // the load screen's far-clip read of a lighting template still held as a form id
 				OSV::Scene::Init();
 				OSV::Camera::Init();
 				OSV::Test::Register();
@@ -113,6 +115,7 @@ namespace
 				// OStim knows every scene now: swap in fallbacks for missing animation packs; the page reloads the scripts
 				if (OSV::Scripts::ResolveFallbacks() && OSV::View::Ready()) OSV::View::Send(R"({"type":"scripts"})");
 				OSV::Quests::OnGameLoaded();
+				OSV::LoadGuard::Report();
 				OSV::Transform::OnGameLoaded();
 				// SKSE sends the result in the pointer value. Registrations from the
 				// destination co-save have been restored by the successful load.
