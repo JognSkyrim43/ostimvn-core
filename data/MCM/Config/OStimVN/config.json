@@ -168,7 +168,7 @@
           "id": "iWatchCamera:Stories",
           "text": "Camera for watch stories",
           "type": "menu",
-          "help": "Auto uses Cinematic OStim Camera when available. My own view aims your current camera at the actors. Use INI setting follows WatchCamera in OStimVN.ini.",
+          "help": "Auto uses Cinematic OStim Camera when available, except for a watch from a chair (the view from the chair). My own view aims your current camera at the actors. Use INI setting follows WatchCamera in OStimVN.ini.",
           "valueOptions": {
             "options": [
               "Auto",
