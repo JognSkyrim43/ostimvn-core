@@ -68,16 +68,38 @@ namespace OSV::Summon
 			return played;
 		}
 
-		bool DeleteRef(RE::FormID a_id)
+		// Disable now, delete only once the disable has gone through. Disable queues the actor's unload (3D, AI
+		// process, movement controller) for later frames; a reference marked deleted in the same frame leaves its
+		// cell first, and the queued movement update then reads the gone actor (guild 07b's werewolf crashed at
+		// SkyrimSE+0783642 in MovementControllerNPC ~1 s after the dismissal). Papyrus's Disable() waits for the
+		// same thing before a script's Delete(). The reference stays in g_refs (retiring) until it is deleted, so
+		// a save in between keeps it and the next load removes it.
+		constexpr auto kUnloadWait = 2s;
+		constexpr int kMaxWaits = 10;
+
+		void RemoveRef(RE::FormID a_id, std::string a_what, int a_wait = 0)
 		{
+			const auto forget = [a_id]() {
+				std::scoped_lock lock(g_lock);
+				g_refs.erase(a_id);
+			};
 			const auto actor = RE::TESForm::LookupByID<RE::Actor>(a_id);
-			if (!actor) return false;
-			// A timeout can leave a reference without 3D or an AI process. Just mark that
-			// reference for deletion; there is no loaded actor to disable.
-			if (!actor->IsDisabled() && actor->Is3DLoaded() && actor->GetActorRuntimeData().currentProcess)
+			if (!actor || actor->IsDeleted()) return forget();
+			// A timeout can leave a reference without 3D or an AI process: there is no loaded actor to disable.
+			const bool loaded = actor->Is3DLoaded() && actor->GetActorRuntimeData().currentProcess;
+			if (!actor->IsDisabled() && loaded) {
+				if (a_wait >= kMaxWaits) {
+					logger::warn("summon: {:08X} does not disable; it is left for the next load to remove", a_id);
+					return;
+				}
+				if (actor->GetActorRuntimeData().combatController) actor->StopCombat();
 				actor->Disable();
-			actor->SetDelete(true);
-			return true;
+			} else if (!actor->IsDisabled() || !actor->Is3DLoaded() || a_wait >= kMaxWaits) {
+				actor->SetDelete(true);
+				logger::info("summon: {} {:08X}", a_what, a_id);
+				return forget();
+			}
+			Later(kUnloadWait, [a_id, a_what = std::move(a_what), a_wait]() { RemoveRef(a_id, a_what, a_wait + 1); });
 		}
 
 		void Dismiss(RE::FormID a_id, bool a_fx, bool a_waitForScene)
@@ -95,9 +117,7 @@ namespace OSV::Summon
 						Later(1s, [=]() { Dismiss(a_id, a_fx, true); });
 						return;
 					}
-				if (DeleteRef(a_id)) logger::info("summon: dismissed {:08X}", a_id);
-				std::scoped_lock lock(g_lock);
-				g_refs.erase(a_id);
+				RemoveRef(a_id, "dismissed");
 			};
 			if (actor && a_fx && PlayFx(actor, false)) Later(650ms, erase);
 			else erase();
@@ -391,6 +411,8 @@ namespace OSV::Summon
 		{
 			std::scoped_lock lock(g_lock);
 			refs.swap(g_loaded);
+			// retiring until deleted, so a save in the few seconds the removal takes keeps them for the next load
+			for (const auto id : refs) g_refs.emplace(id, Ref{ {}, {}, false, true, State::retiring });
 		}
 		if (refs.empty()) return;
 		const auto generation = LoadGeneration();
@@ -398,8 +420,7 @@ namespace OSV::Summon
 		if (const auto tasks = SKSE::GetTaskInterface())
 			tasks->AddTask([refs = std::move(refs), generation]() {
 				if (generation != LoadGeneration()) return;
-				for (const auto id : refs)
-					if (DeleteRef(id)) logger::info("summon: removed unfinished reference {:08X} from the loaded save", id);
+				for (const auto id : refs) RemoveRef(id, "removed unfinished reference from the loaded save:");
 			});
 	}
 }
