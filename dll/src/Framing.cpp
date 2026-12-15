@@ -20,6 +20,10 @@ namespace OSV::Framing
 		constexpr int kWatchMs = 2500;
 		constexpr int kWatchLast = 50;            // about two minutes on one page
 		constexpr int kFirstWatch = 2;            // attempts 0 and 1 are the page's own checks, 2 on the watch
+		// the story shot is looked at on screen this long after it is placed (its placement repeats until 600 ms); a bad
+		// look moves it to the next spot, at most kShotSpots spots per page
+		constexpr int kVerifyMs = 1000;
+		constexpr int kShotSpots = 3;
 
 		const char* kBones[] = { "NPC Head [Head]", "NPC Spine2 [Spn2]", "NPC Spine1 [Spn1]", "NPC Pelvis [Pelv]", "NPC L UpperArm [LUar]",
 			"NPC R UpperArm [RUar]", "NPC L Thigh [LThg]", "NPC R Thigh [RThg]", "NPC L Calf [LClf]", "NPC R Calf [RClf]" };
@@ -90,6 +94,10 @@ namespace OSV::Framing
 		std::uint64_t g_takeIds = 0;
 		std::string   g_sceneId;       // OStim's scene now (SceneMoved)
 		bool          g_joinPage = false;   // the player's scene came from a join or swap: its first page is checked
+		std::string   g_pageBeat;           // the page now (the watch that resumes after the story shot hands back)
+
+		void Check(std::uint64_t a_seq, std::string a_beat, std::string a_why, int a_attempt);
+		void Verify(std::uint64_t a_seq, std::uint32_t a_tried, const char* a_spot);
 
 		void After(int a_ms, std::function<void()> a_fn)
 		{
@@ -118,14 +126,24 @@ namespace OSV::Framing
 
 		FrameCheck::Vec V(const RE::NiPoint3& a_p) { return { a_p.x, a_p.y, a_p.z }; }
 
-		// is a_actor's face behind another actor's head, seen from a_at? (a_skip: a head that doesn't count, e.g. the
-		// player's own in first person). The name of the actor in the way, else nullptr.
+		// the neck, head and upper chest an actor's occluders and face are drawn from (FrameCheck::BodyHides)
+		FrameCheck::Body BodyOf(RE::Actor* a_actor)
+		{
+			const auto head = Ray::Bone(a_actor, "NPC Head [Head]", 0.9f);
+			const auto root = a_actor->Get3D();
+			const auto neckNode = root ? root->GetObjectByName("NPC Neck [Neck]") : nullptr;
+			const auto neck = neckNode ? neckNode->world.translate : head - RE::NiPoint3{ 0.0f, 0.0f, 10.0f };
+			return { V(neck), V(head), V(Ray::Bone(a_actor, "NPC Spine2 [Spn2]", 0.6f)) };
+		}
+
+		// is a_actor's face behind another actor's head or shoulders, seen from a_at? (a_skip: a body that doesn't count,
+		// e.g. the player's own in first person). The name of the actor in the way, else nullptr.
 		const char* HeadInTheWay(const RE::NiPoint3& a_at, RE::Actor* a_actor, const std::vector<RE::Actor*>& a_actors, const RE::Actor* a_skip)
 		{
-			const auto face = Ray::Bone(a_actor, "NPC Head [Head]", 0.9f);
+			const auto face = FrameCheck::Face(BodyOf(a_actor));
 			for (const auto other : a_actors) {
 				if (other == a_actor || other == a_skip || !other->Get3D()) continue;
-				if (FrameCheck::HeadHides(V(a_at), V(Ray::Bone(other, "NPC Head [Head]", 0.9f)), V(face))) {
+				if (FrameCheck::BodyHides(V(a_at), BodyOf(other), face)) {
 					const char* n = other->GetDisplayFullName();
 					return n && *n ? n : "?";
 				}
@@ -199,20 +217,18 @@ namespace OSV::Framing
 					const auto root = actor->Get3D();
 					if (const auto node = root->GetObjectByName(bone)) s.nearestBone = std::min(s.nearestBone, node->world.translate.GetDistance(at));
 				}
-				// the player's own body is not in the way of the player's own eyes
-				std::vector<RE::Actor*> blockers;
-				for (const auto other : a_actors)
-					if (other != actor && !(a_firstPerson && other == pc)) blockers.push_back(other);
+				// every other actor is in the way (a bystander too), except the player's own body in front of the player's own eyes
+				const RE::Actor* lookPast = a_firstPerson ? pc : nullptr;
 				const auto look = [&](const RE::NiPoint3& p, bool a_head, bool& inView, bool& clear) {
 					float x = 0, y = 0, z = 0;
 					RE::NiCamera::WorldPtToScreenPt3(camera->GetRuntimeData().worldToCam, port, p, x, y, z, 1e-5f);
 					inView = a_head ? FrameCheck::HeadOnScreen(x, y, z, p.GetDistance(at)) : FrameCheck::OnScreen(x, y, z, p.GetDistance(at));
-					const auto line = inView ? Ray::ClearTo(at, p, actor, blockers) : std::optional<bool>(false);
+					const auto line = inView ? Ray::SeenPast(at, p, actor, lookPast) : std::optional<bool>(false);
 					clear = line.value_or(true);   // no answer from the world: trust the projection
 				};
 				look(Ray::Bone(actor, "NPC Head [Head]", 0.9f), true, s.headInView, s.headClear);
 				look(Ray::Bone(actor, "NPC Spine2 [Spn2]", 0.6f), false, s.chestInView, s.chestClear);
-				// heads and hair have no collision the line test can hit: the cone of each nearer head is checked instead
+				// heads and hair have no collision the line test can hit: each nearer head and shoulders are checked instead
 				const char* inTheWay = s.headInView ? HeadInTheWay(at, actor, a_actors, a_firstPerson ? pc : nullptr) : nullptr;
 				s.headBlocked = inTheWay != nullptr;
 				const char* name = actor->GetDisplayFullName();
@@ -251,7 +267,8 @@ namespace OSV::Framing
 			free->rotation.y = std::atan2(look.x, look.y);
 		}
 
-		void Shoot(std::uint64_t a_seq)
+		// a_tried: the spots already tried on this page (bits), skipped; the shot is looked at on screen kVerifyMs later
+		void Shoot(std::uint64_t a_seq, std::uint32_t a_tried = 0)
 		{
 			if (a_seq != g_seq) return;
 			const auto cam = RE::PlayerCamera::GetSingleton();
@@ -296,9 +313,13 @@ namespace OSV::Framing
 			};
 			const Spot* pick = nullptr;
 			const Spot* best = nullptr;
+			const Spot* firstUntried = nullptr;
 			int bestClear = -1;
 			bool known = true;
-			for (const auto& spot : spots) {
+			for (std::size_t i = 0; i < spots.size(); ++i) {
+				const auto& spot = spots[i];
+				if (a_tried & (1u << i)) continue;
+				if (!firstUntried) firstUntried = &spot;
 				const auto inside = Ray::ClearTo(centre + up * 20.0f, spot.at, nullptr, {});   // the spot isn't behind a wall or in one
 				if (!inside) {
 					known = false;
@@ -312,12 +333,9 @@ namespace OSV::Framing
 							root->GetObjectByName(bone)->world.translate.GetDistance(spot.at) < FrameCheck::kInside * 2.0f) tooNear = true;
 				if (tooNear) continue;
 				int clear = 0;
-				for (const auto a : actors) {
-					std::vector<RE::Actor*> blockers;
-					for (const auto o : actors) if (o != a) blockers.push_back(o);
-					if (Ray::ClearTo(spot.at, Ray::Bone(a, "NPC Head [Head]", 0.9f), a, blockers).value_or(false) &&
+				for (const auto a : actors)
+					if (Ray::SeenPast(spot.at, Ray::Bone(a, "NPC Head [Head]", 0.9f), a, nullptr).value_or(false) &&
 						!HeadInTheWay(spot.at, a, actors, nullptr)) ++clear;
-				}
 				if (clear > bestClear) {
 					bestClear = clear;
 					best = &spot;
@@ -327,7 +345,9 @@ namespace OSV::Framing
 					break;
 				}
 			}
-			const auto& use = pick ? *pick : best ? *best : spots.front();
+			if (!firstUntried) return;
+			const auto& use = pick ? *pick : best ? *best : *firstUntried;
+			const auto tried = a_tried | (1u << static_cast<std::uint32_t>(&use - spots.data()));
 			bool entered = false;
 			if (!cam->IsInFreeCameraMode()) {
 				cam->ToggleFreeCameraMode(false);
@@ -337,10 +357,11 @@ namespace OSV::Framing
 				}
 				entered = true;
 			}
+			// a shot moved to another spot keeps what the first one changed (the free camera it entered is left on leaving)
 			g_held.on = true;
-			g_held.enteredFree = entered;
 			if (entered) {
-				if (const auto map = RE::ControlMap::GetSingleton()) {
+				g_held.enteredFree = true;
+				if (const auto map = RE::ControlMap::GetSingleton(); map && !g_held.pushedContext) {
 					map->PushInputContext(kFreeContext);
 					g_held.pushedContext = true;
 				}
@@ -364,9 +385,42 @@ namespace OSV::Framing
 					Place(c, at, look);
 				});
 			}
+			// the lines above are a forecast from the bones as they are now; what the screen shows is checked after the shot
+			// is placed. The V playtest's 07b swap logged "every face in clear view" over a shot of a stone wall.
 			if (!known) logger::info("camera: framing: the story shot {} ({:.0f} units; no line-of-sight check here)", use.name, use.at.GetDistance(look));
-			else if (pick) logger::info("camera: framing: the story shot {} ({:.0f} units, every face in clear view)", use.name, use.at.GetDistance(look));
+			else if (pick) logger::info("camera: framing: the story shot {} ({:.0f} units; every face clear from there)", use.name, use.at.GetDistance(look));
 			else logger::warn("camera: framing: no spot shows every face; the story shot {} ({} of {} faces clear)", use.name, std::max(bestClear, 0), actors.size());
+			After(kVerifyMs, [a_seq, tried, name = use.name]() { Verify(a_seq, tried, name); });
+		}
+
+		int Count(std::uint32_t a_bits)
+		{
+			int n = 0;
+			for (; a_bits; a_bits &= a_bits - 1) ++n;
+			return n;
+		}
+
+		// the story shot on screen (the rendered camera, the actors where they are now): bad, the next spot is tried
+		void Verify(std::uint64_t a_seq, std::uint32_t a_tried, const char* a_spot)
+		{
+			if (a_seq != g_seq || !g_held.on || !Scene::Active()) return;
+			const auto cam = RE::PlayerCamera::GetSingleton();
+			if (!cam || !cam->IsInFreeCameraMode()) return;
+			if (NowMs() - g_handAt.load() < kHandQuietMs) return;   // the player took the camera
+			std::string detail;
+			const auto verdict = Judge(Scene::Actors(), false, detail);
+			const bool page = a_spot == nullptr;   // a shot held over from the last page
+			const auto what = page ? std::string("the story shot held over to this page") : fmt::format("the story shot {}", a_spot);
+			if (verdict == FrameCheck::Verdict::Good || verdict == FrameCheck::Verdict::NoActors) {
+				logger::info("camera: framing: {}: {} on screen", what, FrameCheck::Name(verdict));
+				return;
+			}
+			if (Count(a_tried) >= kShotSpots) {
+				logger::warn("camera: framing: {}: {} on screen ({}); no more spots tried on this page", what, FrameCheck::Name(verdict), detail);
+				return;
+			}
+			logger::info("camera: framing: {}: {} on screen ({}); {}", what, FrameCheck::Name(verdict), detail, page ? "aimed again" : "another spot");
+			Shoot(a_seq, a_tried);
 		}
 
 		void LeaveFree(const Held& a_held)
@@ -424,6 +478,11 @@ namespace OSV::Framing
 				const auto p = partner.get();
 				if (!p || !CocCall("Start", p.get())) logger::warn("camera: framing: Cinematic OStim Camera could not be started again");
 			});
+			// its new shots are watched on this page like any other (the page's own checks ended when the story shot took
+			// over; the V playtest's 07b swap stayed on a wall after the scene moved on)
+			g_actedThisPage = false;
+			g_badStreak = 0;
+			After(250 + kWatchMs, [seq = g_seq, beat = g_pageBeat]() { Check(seq, beat, "", kFirstWatch); });
 		}
 
 		// a_attempt 0 and 1: the page's own checks (a choice, an end, an effect, a transition), a moment after it shows and
@@ -517,7 +576,13 @@ namespace OSV::Framing
 		g_actedThisPage = false;
 		g_badStreak = 0;
 		const auto seq = ++g_seq;
-		if (g_taken.on) return;   // our shot in place of Cinematic OStim Camera's holds until the scene moves on
+		g_pageBeat = a_beat;
+		// our shot in place of Cinematic OStim Camera's holds until the scene moves on; the actors may have moved under it
+		// (the V playtest's 07b swap: the same wall over the next pages), so it is looked at again on each page
+		if (g_taken.on) {
+			After(kFirstCheckMs, [seq]() { Verify(seq, 0, nullptr); });
+			return;
+		}
 		// the first page after a join or swap: no camera of OStim's or COC's own start filmed the new player scene (the U
 		// playtest's 07b swap kept the watch's view of the candles), so it is checked like a choice page, after the
 		// cinematic camera's restart (Camera::AfterJoin, 1.5 s) has landed

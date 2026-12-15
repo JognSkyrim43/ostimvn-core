@@ -9,9 +9,9 @@
 //  - every partner's head must be in frame (the face is what the page's text talks to), above the text box
 //  - the player (third person or a free camera) must show the head or the chest
 // "In frame but hidden" (no clear line) is no fault: arms and clothes cross a face in ordinary animations. It only goes
-// to the log. A partner's face behind another actor's head is a fault (HeadHides): the U playtest's 07 filmed the back
-// of the player's head for whole pages, and the Havok line test went through it (actors' heads and hair have no
-// collision a line can hit) and called the shot good.
+// to the log. A partner's face behind another actor's head or shoulders is a fault (BodyHides): the U playtest's 07
+// filmed the back of the player's head for whole pages, and the Havok line test went through it (actors' heads and hair
+// have no collision a line can hit) and called the shot good.
 // Placement: candidate spots around the player, nearest first, filtered by the game side (ground, walls, actors).
 
 #include <algorithm>
@@ -48,16 +48,79 @@ namespace OSV::FrameCheck
 	inline constexpr float kTextBox = 0.25f;
 	inline bool HeadOnScreen(float a_x, float a_y, float a_z, float a_dist) { return OnScreen(a_x, a_y, a_z, a_dist) && a_y >= kTextBox; }
 
-	// Does a head at a_near hide the face at a_far, seen from a_cam? a_near must be nearer the camera than a_far, and the
-	// face must lie inside the cone the near head (with its hair, kHeadRadius) covers from the camera.
-	inline constexpr float kHeadRadius = 15.0f;
-	inline bool HeadHides(const Vec& a_cam, const Vec& a_near, const Vec& a_far)
+	// Does another actor's head or upper body hide a face, seen from a_cam? The nearer actor is two capsules: the head (from
+	// the neck bone through the head bone to the top of the skull, with hair) and the shoulders (from the upper chest to
+	// the neck). The face is the point a little above the head bone. A capsule hides the face when the line from the
+	// camera to the face passes through it at a point well in front of the face. The U playtest's 07 filmed the back of
+	// the player's head; the V playtest's 15 'confession' had Mirabelle's face behind the player's head, bun and shoulder
+	// while the old test (a 15-unit ball around the head bone, which sits at the base of the skull) called it clear.
+	inline constexpr float kHeadRadius = 14.0f;      // the head with its hair, around the neck-to-crown line
+	inline constexpr float kHeadTop = 15.0f;         // the crown above the head bone, along the neck-to-head line
+	inline constexpr float kShoulderRadius = 17.0f;  // the shoulders and neck, around the chest-to-neck line
+	inline constexpr float kFaceUp = 6.0f;           // the face's middle above the head bone
+	inline constexpr float kInFront = 8.0f;          // the capsule must cross the line this far in front of the face
+
+	inline Vec Add(const Vec& a, const Vec& b) { return { a.x + b.x, a.y + b.y, a.z + b.z }; }
+	inline Vec Scale(const Vec& a, float k) { return { a.x * k, a.y * k, a.z * k }; }
+	inline Vec Unit(const Vec& a, const Vec& a_else)
 	{
-		const auto n = Sub(a_near, a_cam), f = Sub(a_far, a_cam);
-		const float dn = Length(n), df = Length(f);
-		if (dn < 1.0f || df < 1.0f || dn + kHeadRadius > df) return false;
-		const float cosA = std::clamp(Dot(n, f) / (dn * df), -1.0f, 1.0f);
-		return std::acos(cosA) < std::atan(kHeadRadius / dn);
+		const float l = Length(a);
+		return l > 1e-3f ? Scale(a, 1.0f / l) : a_else;
+	}
+
+	// the bones one actor's occluders and face are drawn from (a_neck: the neck bone, or the head lowered when missing)
+	struct Body
+	{
+		Vec neck, head, chest;
+	};
+	inline Vec Up(const Body& a_b) { return Unit(Sub(a_b.head, a_b.neck), { 0, 0, 1 }); }
+	inline Vec Face(const Body& a_b) { return Add(a_b.head, Scale(Up(a_b), kFaceUp)); }
+
+	// the nearest approach of segments p0-p1 and q0-q1: the distance and where on p (0..1)
+	inline float SegmentGap(const Vec& p0, const Vec& p1, const Vec& q0, const Vec& q1, float& a_s)
+	{
+		const Vec   d1 = Sub(p1, p0), d2 = Sub(q1, q0), r = Sub(p0, q0);
+		const float a = Dot(d1, d1), e = Dot(d2, d2), f = Dot(d2, r);
+		float s = 0.0f, t = 0.0f;
+		if (a <= 1e-6f && e <= 1e-6f) {
+			a_s = 0.0f;
+			return Length(r);
+		}
+		if (a <= 1e-6f) {
+			t = std::clamp(f / e, 0.0f, 1.0f);
+		} else {
+			const float c = Dot(d1, r);
+			if (e <= 1e-6f) {
+				s = std::clamp(-c / a, 0.0f, 1.0f);
+			} else {
+				const float b = Dot(d1, d2), den = a * e - b * b;
+				s = den > 1e-6f ? std::clamp((b * f - c * e) / den, 0.0f, 1.0f) : 0.0f;
+				t = (b * s + f) / e;
+				if (t < 0.0f) {
+					t = 0.0f;
+					s = std::clamp(-c / a, 0.0f, 1.0f);
+				} else if (t > 1.0f) {
+					t = 1.0f;
+					s = std::clamp((b - c) / a, 0.0f, 1.0f);
+				}
+			}
+		}
+		a_s = s;
+		return Length(Sub(Add(p0, Scale(d1, s)), Add(q0, Scale(d2, t))));
+	}
+
+	// does a_near's head or shoulders hide the face a_face, seen from a_cam?
+	inline bool BodyHides(const Vec& a_cam, const Body& a_near, const Vec& a_face)
+	{
+		const float df = Length(Sub(a_face, a_cam));
+		if (df < 1.0f) return false;
+		const auto crosses = [&](const Vec& q0, const Vec& q1, float a_radius) {
+			float s = 0.0f;
+			const float gap = SegmentGap(a_cam, a_face, q0, q1, s);
+			return gap < a_radius && s * df < df - kInFront;
+		};
+		const Vec crown = Add(a_near.head, Scale(Up(a_near), kHeadTop));
+		return crosses(a_near.neck, crown, kHeadRadius) || crosses(a_near.chest, a_near.neck, kShoulderRadius);
 	}
 
 	// what one actor shows (the game side fills the line checks)
@@ -67,7 +130,7 @@ namespace OSV::FrameCheck
 		bool  headInView = false, headClear = false;
 		bool  chestInView = false, chestClear = false;
 		float nearestBone = 1e9f;   // the camera's distance to the nearest of the actor's bones
-		bool  headBlocked = false;  // the face is behind another actor's head (HeadHides)
+		bool  headBlocked = false;  // the face is behind another actor's head or shoulders (BodyHides)
 	};
 
 	enum class Verdict { Good, InsideActor, Walled, PartnerOut, PartnerBehindHead, PlayerOut, NoActors };
@@ -79,7 +142,7 @@ namespace OSV::FrameCheck
 		case Verdict::InsideActor: return "the camera is inside an actor";
 		case Verdict::Walled: return "the camera is inside or behind a wall";
 		case Verdict::PartnerOut: return "a partner's face is out of frame";
-		case Verdict::PartnerBehindHead: return "a partner's face is behind another actor's head";
+		case Verdict::PartnerBehindHead: return "a partner's face is behind another actor's head or shoulders";
 		case Verdict::PlayerOut: return "the player is out of frame";
 		default: return "no actors";
 		}

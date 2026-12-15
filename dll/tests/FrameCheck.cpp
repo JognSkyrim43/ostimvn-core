@@ -33,13 +33,20 @@ int main()
 	behind.headBlocked = true;                              // U 07: the back of the player's head fills the frame
 	if (Judge({ behind, player }, false) != Verdict::PartnerBehindHead) return 19;
 
+	// a body: the neck 10 and the upper chest 28 units under the head bone
+	const auto body = [](Vec h) { return Body{ { h.x, h.y, h.z - 10 }, h, { h.x, h.y, h.z - 28 } }; };
+	const auto you = body({ 0, 0, 160 }), partnerU = body({ 6, 25, 158 });
 	// U 07: the camera 45 units behind the player's head, the partner's face 25 units past it, a little to the side
-	if (!HeadHides({ 0, -45, 160 }, { 0, 0, 160 }, { 6, 25, 158 })) return 30;
+	if (!BodyHides({ 0, -45, 160 }, you, Face(partnerU))) return 30;
 	// a side view of the same pair: both faces clear
-	if (HeadHides({ 170, 12, 165 }, { 0, 0, 160 }, { 6, 25, 158 })) return 31;
-	// the far head never hides the near one, and a head beside the line doesn't hide
-	if (HeadHides({ 0, -45, 160 }, { 6, 25, 158 }, { 0, 0, 160 })) return 32;
-	if (HeadHides({ 0, -150, 160 }, { 0, 0, 160 }, { 40, 30, 160 })) return 33;
+	if (BodyHides({ 170, 12, 165 }, you, Face(partnerU))) return 31;
+	// the far head never hides the near face, and a head well beside the line doesn't hide
+	if (BodyHides({ 0, -45, 160 }, partnerU, Face(you))) return 32;
+	if (BodyHides({ 0, -150, 160 }, you, Face(body({ 40, 30, 160 })))) return 33;
+	// V 15 'confession': the camera behind the player, Mirabelle's face lower and past the shoulder: hidden (the old
+	// ball around the head bone missed it), and the same face a hand further out is seen
+	if (!BodyHides({ 0, -150, 165 }, you, Face(body({ 18, 40, 134 })))) return 34;
+	if (BodyHides({ 0, -150, 165 }, you, Face(body({ 45, 40, 134 })))) return 35;
 
 	// placement: overlap, and the nearest ring first with the preferred side first
 	if (!Overlaps({ 0, 0, 0 }, { 13, 0, 5 }) || Overlaps({ 0, 0, 0 }, { 60, 0, 0 }) || Overlaps({ 0, 0, 0 }, { 5, 0, 200 })) return 20;

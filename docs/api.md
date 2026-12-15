@@ -837,16 +837,16 @@ Rules
 - **Standing.** Without a seat, `seat` and `focus` beats are skipped and the camera is the plain watch camera.
 - **Focus.** The page has a focus button and a key (`KeyV` by default, rebindable in the page's settings; it works while
   the page has the cursor). The player's switch holds until the next beat that sets `focus`.
-- **Camera.** With Cinematic OStim Camera, `main` films the watch thread (`WatchToggle`) and `seat` films the seat
-  thread as a normal player scene. Without it (or with `WatchCamera` `ostim` / `off`, or when COC doesn't start), `main`
-  is a free-camera shot of the cast from beside or above the seated player: the first of a few spots (each shoulder,
-  above, behind and above, then closer to the cast) with a clear line of sight to the cast is used. `seat` is a front
-  shot of the player.
+- **Camera.** With `WatchCamera` `cinematic` and Cinematic OStim Camera, `main` films the watch thread (`WatchToggle`)
+  and `seat` films the seat thread as a normal player scene. Otherwise (`auto` included: COC filmed a pair on the floor
+  from straight above; or when COC doesn't start), `main` is a free-camera shot of the cast from the seated player's eye
+  level, aimed between the NPCs' chests and heads: the first of a few spots (beside each shoulder, above, behind and
+  above, then closer to the cast) with a clear line of sight to the cast is used. `seat` is a front shot of the player.
 - **Cinematic OStim Camera.** COC films every player scene that starts. OStim VN claims COC's scene for itself before the
-  seat starts, in every `WatchCamera` mode, so COC never films the seat on its own. With `auto` / `cinematic` the claim
-  is released once the seat runs and COC is pointed at the watch. On `focus: "seat"` it hands COC the seat as an OStim
+  seat starts, in every `WatchCamera` mode, so COC never films the seat on its own. With `cinematic` the claim is
+  released once the seat runs and COC is pointed at the watch. On `focus: "seat"` it hands COC the seat as an OStim
   scene; on `focus: "main"` it takes it back. (Holding the claim for the whole watch makes COC's own watch logic treat
-  the player as busy and stop filming the watch.) With `ostim` / `off` the claim holds while the player sits.
+  the player as busy and stop filming the watch.) With `auto` / `ostim` / `off` the claim holds while the player sits.
 - **Improved Camera.** The seat's start (and any OStim player scene) leaves the third-person zoom at Improved Camera's
   first person, and COC's watch won't start then. Before it asks COC to watch, OStim VN sets the zoom past that limit
   (the player's own third-person zoom, else 0.35) and puts the player's zoom back when the watch ends.

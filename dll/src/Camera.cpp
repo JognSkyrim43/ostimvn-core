@@ -562,6 +562,10 @@ namespace OSV::Camera
 			return CocLoaded() && (setting == 0 || setting == 1);
 		}
 
+		// a seated watch's shots: Cinematic OStim Camera only when WatchCamera is cinematic. On auto it filmed the pair from
+		// straight above (the V playtest's 07b male watch from the chair); the seat's own shots look from the chair at eye level.
+		bool SeatCocRoute() { return CocLoaded() && GetSettings().watchCamera == 1; }
+
 		const char* OwnerName(CocOwner a_owner) { return a_owner == CocOwner::OStim ? "OStim" : "OStimVN"; }
 
 		// gives COC's scene back (SceneEndedBy: COC stops filming the player's scene, and nobody owns it)
@@ -675,8 +679,9 @@ namespace OSV::Camera
 			};
 			const RE::NiPoint3 right{ a_dir.y, -a_dir.x, 0.0f }, up{ 0.0f, 0.0f, 1.0f };
 			std::vector<Spot> spots{
-				{ "beside the right shoulder", a_head + a_dir * 25.0f + right * 50.0f + up * 35.0f },
-				{ "beside the left shoulder", a_head + a_dir * 25.0f - right * 50.0f + up * 35.0f },
+				// at the seated player's eye level: from higher up the shot looks down on a pair lying on the floor
+				{ "beside the right shoulder", a_head + a_dir * 25.0f + right * 45.0f + up * 12.0f },
+				{ "beside the left shoulder", a_head + a_dir * 25.0f - right * 45.0f + up * 12.0f },
 				{ "above the player", a_head + a_dir * 20.0f + up * 85.0f },
 				{ "behind and above the player", a_head - a_dir * 50.0f + right * 35.0f + up * 75.0f },
 			};
@@ -728,8 +733,9 @@ namespace OSV::Camera
 			const auto head = Bone(pc, "NPC Head [Head]", 0.85f);
 			RE::NiPoint3 cast{};
 			float count = 0.0f;
+			// aimed between each NPC's chest and head (the chest alone tipped the shot down onto a lying pair)
 			for (const auto actor : Scene::Actors()) {
-				cast += Bone(actor, "NPC Spine2 [Spn2]", 0.5f);
+				cast += (Bone(actor, "NPC Spine2 [Spn2]", 0.5f) + Bone(actor, "NPC Head [Head]", 0.85f)) * 0.5f;
 				count += 1.0f;
 			}
 			if (count > 0.0f) cast /= count;
@@ -792,7 +798,7 @@ namespace OSV::Camera
 			if (held) {
 				g_cocOwner = CocOwner::Ours;
 				logger::info("camera: seat: Cinematic OStim Camera's scene claimed for OStimVN (its own script leaves the seat alone{})",
-					CocRoute() ? "" : "; held while seated, WatchCamera is not cinematic");
+					SeatCocRoute() ? "" : "; held while seated, WatchCamera is not cinematic");
 			} else {
 				logger::warn("camera: seat: Cinematic OStim Camera refused the claim ({}); it may film the seat until the seat runs",
 					a_r.IsBool() ? "another framework owns the player's scene" : "the call failed");
@@ -813,7 +819,7 @@ namespace OSV::Camera
 			g_seated = true;
 		}
 		const auto seq = ++g_wseq;
-		const bool coc = CocRoute();
+		const bool coc = SeatCocRoute();
 		std::string via;
 		if (!a_seat) {
 			if (coc) {
