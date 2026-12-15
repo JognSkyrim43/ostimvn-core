@@ -53,7 +53,9 @@ namespace OSV
 		std::string CurrentSceneId();                     // the running player scene's scene id ("" without one)
 		bool Replay(const std::string& a_script, std::uint64_t a_epoch,
 			std::function<void(bool, const json&)> a_done, std::string& a_err);
-		bool Replaying();                        // replay never sends story effects from the page
+		bool Replaying();                        // a replay sends only presentation events (ReplayRules.h)
+		// a page event during a replay: OSV_ReplayBeat / OSV_ReplayBack / OSV_ReplayEnd (a_completed) or nothing (ReplayRules.h)
+		void ReplayEvent(const std::string& a_script, std::uint64_t a_epoch, const std::string& a_kind, const std::string& a_beat, bool a_completed);
 		std::string PlayingScript();                // Director has started and has not ended it (game thread)
 		void StoryStarted(const std::string& a_script, std::uint64_t a_epoch);
 		void StoryEnded(const std::string& a_script, std::uint64_t a_epoch, const std::string& a_beat, bool a_completed, bool a_failed = false);

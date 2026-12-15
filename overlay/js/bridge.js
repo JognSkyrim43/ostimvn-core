@@ -185,7 +185,9 @@
           case "sets": {   // the DLL returns each flag's value before the change (the Director's Back restores them)
             mockFlags = mockFlags || {};
             const before = {};
-            Object.entries(a.sets || {}).forEach(([k, v]) => {
+            // a replay applies only effect arguments: flags with an "fx" part (dll/src/ReplayRules.h)
+            const fx = (k) => k.split(".").some((p) => p.toLowerCase() === "fx");
+            Object.entries(a.sets || {}).filter(([k]) => !st.replaying || fx(k)).forEach(([k, v]) => {
               if (!(k in before)) before[k] = mockFlags[k] | 0;
               mockFlags[k] = typeof v === "string" && /^[+-]/.test(v) ? (mockFlags[k] | 0) + parseInt(v, 10) : parseInt(v, 10) | 0;
             });

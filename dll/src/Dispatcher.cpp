@@ -27,7 +27,8 @@
 //                                next story (Scene::Chain; docs/api.md section 5, "Then")
 //   replay {script, sceneEpoch} -> rehearse the completed story in the same thread
 //   requirements {script, list} -> one boolean per requires object, evaluated for the running story
-//   sets {sets}               -> change OStim VN flags (saved in the SKSE co-save); returns {before: {key: old value}}
+//   sets {sets}               -> change OStim VN flags (saved in the SKSE co-save); returns {before: {key: old value}}.
+//                                During a replay only effect arguments (ReplayRules.h); events become OSV_Replay* there too
 //                                (the Director undoes a step with them on Back)
 //   event {script, kind, beat, choice, completed, sceneEpoch} -> story lifetime and quest ModEvents (kind start / beat /
 //                                choice / back / end / endbeat: a watch story is on an end beat, so its thread ending counts as completed)
@@ -46,6 +47,7 @@
 #include "Pov.h"
 #include "ReviewNotes.h"
 #include "Scripts.h"
+#include "ReplayRules.h"
 #include "Quests.h"
 #include "Web.h"
 #include "Test.h"
@@ -144,9 +146,22 @@ namespace OSV::Dispatcher
 			} else if (op == "scripts") {
 				data = Scripts::All();
 				Scene::AnnotatePropFallbacks(data);
-			} else if (Scene::Replaying() && (op == "sets" || op == "event" || op == "play" || op == "chain")) {
+			} else if (Scene::Replaying() && (op == "play" || op == "chain")) {
 				ok = false;
 				err = "story effects are disabled during replay";
+			} else if (Scene::Replaying() && op == "sets") {
+				// a replay applies only effect arguments ("*.fx.*" flags, ReplayRules.h); story flags keep the first run's values
+				const auto all = args.contains("sets") ? args["sets"] : json();
+				const auto fx = ReplayRules::EffectArguments(all);
+				if (all.is_object() && fx.size() != all.size()) logger::info("replay: {} story flag(s) left as they are", all.size() - fx.size());
+				data = { { "before", Scripts::ApplySets(fx) } };
+			} else if (Scene::Replaying() && op == "event") {
+				// a replay sends presentation events only (OSV_ReplayBeat / Back / End), never OSV_Beat, OSV_Choice or OSV_ScriptEnd
+				const auto script = Scripts::CanonicalId(args.value("script", std::string()));
+				const auto kind = args.value("kind", std::string());
+				const auto beat = Scripts::CanonicalBeat(script, args.value("beat", std::string()));
+				if (kind == "beat" || kind == "choice" || kind == "back") Framing::Release(kind == "choice" ? "a choice was made" : "the next page");
+				Scene::ReplayEvent(script, args.value("sceneEpoch", std::uint64_t{ 0 }), kind, beat, args.value("completed", false));
 			} else if (op == "replay") {
 				ok = Scene::Replay(args.value("script", std::string()), args.value("sceneEpoch", std::uint64_t{ 0 }),
 					[id](bool a_ok, const json& a_data) {
