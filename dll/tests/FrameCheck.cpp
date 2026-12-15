@@ -143,16 +143,22 @@ int main()
 	if (NextPlaceStep(true, false, false, 40.0f, true) != S::kPlayerWalks) return 29;
 	if (NextPlaceStep(true, true, false, 1.0f, false) != S::kChecked) return 30;
 
-	// Y: the composition. A partner's hips under the text box or the player's head cut at the top is a fault (11 fx_eye,
-	// 03b boast were called good with the player's chest alone in frame); in the player's own eyes the player is skipped
+	// Y: the composition. The player's chest alone in frame (the head and the hips cut) is a fault (11 fx_eye, 03b boast
+	// were called good so); in the player's own eyes the player is skipped
 	{
-		auto hips = partner;
-		hips.pelvisCut = true;
-		if (Judge({ hips, player }, false) != Verdict::Cropped) return 70;
-		auto top = player;
-		top.headCut = true;
-		if (Judge({ partner, top }, false) != Verdict::Cropped) return 71;
-		if (Judge({ partner, top }, true) != Verdict::Good) return 72;
+		auto chestAlone = player;
+		chestAlone.headInView = false;
+		chestAlone.headCut = chestAlone.pelvisCut = true;
+		if (Judge({ partner, chestAlone }, false) != Verdict::Cropped) return 70;
+		if (Judge({ partner, chestAlone }, true) != Verdict::Good) return 72;
+		// AA 08 F 'frost-thick' (Frame Low): J'zargo's face clear with his hips under the choices, the player's head past
+		// the top edge over her chest and hips: called cropped, a good shot
+		auto jzargo = partner;
+		jzargo.pelvisCut = true;
+		auto her = player;
+		her.headInView = false;
+		her.headCut = true;
+		if (Judge({ jzargo, her }, false) != Verdict::Good) return 71;
 		// the best of bad shots: a face seen beats a face behind a body
 		auto seen = partner, blocked = partner;
 		blocked.headBlocked = true;

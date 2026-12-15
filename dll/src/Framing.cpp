@@ -292,11 +292,13 @@ namespace OSV::Framing
 				s.headBlocked = inTheWay != nullptr;
 				// the composition (the projection alone): the head and the hips inside the frame's margin and above the text
 				s.headCut = !s.headInView;
+				bool hipsUnderText = false;   // on the screen but under the text box or the choices (the log tells them apart)
 				{
 					const auto hips = Ray::Bone(actor, "NPC Pelvis [Pelv]", 0.5f);
 					float x = 0, y = 0, z = 0;
 					project(hips, x, y, z);
 					s.pelvisCut = !FrameCheck::HeadOnScreen(x, y, z, hips.GetDistance(at), a_minY);
+					hipsUnderText = s.pelvisCut && FrameCheck::OnScreen(x, y, z, hips.GetDistance(at));
 				}
 				const char* name = actor->GetDisplayFullName();
 				out.detail += fmt::format("{}{}: head {}{}{}{}{}, chest {}{}, hips {}, nearest bone {:.0f}", out.detail.empty() ? "" : "; ", name ? name : "?",
@@ -304,7 +306,8 @@ namespace OSV::Framing
 					inTheWay ? " behind the body of " : "", inTheWay ? inTheWay : "",
 					byWater ? std::string(" behind the water's surface") :
 					byThing ? fmt::format(" behind an object {:.0f} units in front of it", block.at.GetDistance(headAt)) : std::string(),
-					s.chestInView ? "in frame" : "out of frame", s.chestInView && !s.chestClear ? " but hidden" : "", s.pelvisCut ? "out of frame" : "in frame",
+					s.chestInView ? "in frame" : "out of frame", s.chestInView && !s.chestClear ? " but hidden" : "",
+					hipsUnderText ? "under the text" : s.pelvisCut ? "out of frame" : "in frame",
 					s.nearestBone);
 				// the face's middle (a little above the head bone) and the chest, in front of the camera only
 				const auto face = FrameCheck::Face(BodyOf(actor));
