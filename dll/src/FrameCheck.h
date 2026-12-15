@@ -9,7 +9,8 @@
 //  - every partner's head must be in frame (the face is what the page's text talks to), above the text box
 //  - the player (third person or a free camera) must show the head or the chest
 // "In frame but hidden" (no clear line) is no fault: arms and clothes cross a face in ordinary animations. It only goes
-// to the log. A partner's face behind another actor's head or shoulders is a fault (BodyHides): the U playtest's 07
+// to the log, unless a wall or furniture stands well in front of the face (StaticHides) or the water's surface is between
+// (WaterHides). A partner's face behind another actor's head, shoulders or torso is a fault (BodyHides): the U playtest's 07
 // filmed the back of the player's head for whole pages, and the Havok line test went through it (actors' heads and hair
 // have no collision a line can hit) and called the shot good.
 // Placement: candidate spots around the player, nearest first, filtered by the game side (ground, walls, actors).
@@ -46,7 +47,13 @@ namespace OSV::FrameCheck
 	// The T playtest: 08's bath shot had both heads just above the bottom edge (the bodies under the water, the faces
 	// behind the text) and the check called it good. Projection y runs from 0 at the bottom to 1 at the top.
 	inline constexpr float kTextBox = 0.25f;
-	inline bool HeadOnScreen(float a_x, float a_y, float a_z, float a_dist) { return OnScreen(a_x, a_y, a_z, a_dist) && a_y >= kTextBox; }
+	// With a choice prompt the choice list stands over the text box, to about a third of the screen's height: the W
+	// playtest's 14 'look' had both heads just above the text box, under the choices and behind a footboard, called good.
+	inline constexpr float kChoiceBox = 0.36f;
+	inline bool HeadOnScreen(float a_x, float a_y, float a_z, float a_dist, float a_minY = kTextBox)
+	{
+		return OnScreen(a_x, a_y, a_z, a_dist) && a_y >= a_minY;
+	}
 
 	// Does another actor's head or upper body hide a face, seen from a_cam? The nearer actor is two capsules: the head (from
 	// the neck bone through the head bone to the top of the skull, with hair) and the shoulders (from the upper chest to
@@ -68,10 +75,18 @@ namespace OSV::FrameCheck
 		return l > 1e-3f ? Scale(a, 1.0f / l) : a_else;
 	}
 
-	// the bones one actor's occluders and face are drawn from (a_neck: the neck bone, or the head lowered when missing)
+	// The torso under the shoulders (pelvis to upper chest) and the shoulders' width (upper arm to upper arm) hide a face
+	// too: the W playtest's 15 'confession' filmed Mirabelle behind the player's back from chest height, called clear.
+	inline constexpr float kTorsoRadius = 15.0f;
+	inline constexpr float kArmsRadius = 9.0f;
+
+	// the bones one actor's occluders and face are drawn from (a_neck: the neck bone, or the head lowered when missing;
+	// torso: pelvis and upper arms were read)
 	struct Body
 	{
-		Vec neck, head, chest;
+		Vec  neck, head, chest;
+		Vec  pelvis{}, lArm{}, rArm{};
+		bool torso = false;
 	};
 	inline Vec Up(const Body& a_b) { return Unit(Sub(a_b.head, a_b.neck), { 0, 0, 1 }); }
 	inline Vec Face(const Body& a_b) { return Add(a_b.head, Scale(Up(a_b), kFaceUp)); }
@@ -120,7 +135,24 @@ namespace OSV::FrameCheck
 			return gap < a_radius && s * df < df - kInFront;
 		};
 		const Vec crown = Add(a_near.head, Scale(Up(a_near), kHeadTop));
-		return crosses(a_near.neck, crown, kHeadRadius) || crosses(a_near.chest, a_near.neck, kShoulderRadius);
+		if (crosses(a_near.neck, crown, kHeadRadius) || crosses(a_near.chest, a_near.neck, kShoulderRadius)) return true;
+		return a_near.torso && (crosses(a_near.pelvis, a_near.chest, kTorsoRadius) || crosses(a_near.lArm, a_near.rArm, kArmsRadius));
+	}
+
+	// A wall or furniture the line to a face hits this far or more in front of the face hides it (a footboard, a bed
+	// post, a table). Nearer than that it is what the head rests on or against (a pillow, the bed, a chair's back).
+	inline constexpr float kBlockGap = 30.0f;
+	inline bool StaticHides(float a_hitToFace) { return a_hitToFace >= kBlockGap; }
+
+	// The water's surface: a camera in the band around it films the surface edge-on (the T and W playtests' 08 bath: J'zargo
+	// at the water line, barely seen), and a face on the other side of the surface from the camera is hidden.
+	// a_water: not finite when there is no water here.
+	inline constexpr float kWaterBand = 10.0f;
+	inline bool CameraAtWaterLine(float a_camZ, float a_water) { return std::isfinite(a_water) && std::abs(a_camZ - a_water) < kWaterBand; }
+	inline bool WaterHides(float a_camZ, float a_faceZ, float a_water)
+	{
+		if (!std::isfinite(a_water)) return false;
+		return CameraAtWaterLine(a_camZ, a_water) || (a_camZ > a_water) != (a_faceZ > a_water);
 	}
 
 	// what one actor shows (the game side fills the line checks)
@@ -130,10 +162,11 @@ namespace OSV::FrameCheck
 		bool  headInView = false, headClear = false;
 		bool  chestInView = false, chestClear = false;
 		float nearestBone = 1e9f;   // the camera's distance to the nearest of the actor's bones
-		bool  headBlocked = false;  // the face is behind another actor's head or shoulders (BodyHides)
+		bool  headBlocked = false;  // the face is behind another actor's head, shoulders or torso (BodyHides)
+		bool  headWalled = false;   // the face is behind a wall, furniture (StaticHides) or the water's surface (WaterHides)
 	};
 
-	enum class Verdict { Good, InsideActor, Walled, PartnerOut, PartnerBehindHead, PlayerOut, NoActors };
+	enum class Verdict { Good, InsideActor, Walled, PartnerOut, PartnerBehindHead, PartnerBehindThing, PlayerOut, NoActors };
 
 	inline const char* Name(Verdict a_v)
 	{
@@ -142,7 +175,8 @@ namespace OSV::FrameCheck
 		case Verdict::InsideActor: return "the camera is inside an actor";
 		case Verdict::Walled: return "the camera is inside or behind a wall";
 		case Verdict::PartnerOut: return "a partner's face is out of frame";
-		case Verdict::PartnerBehindHead: return "a partner's face is behind another actor's head or shoulders";
+		case Verdict::PartnerBehindHead: return "a partner's face is behind another actor's head or body";
+		case Verdict::PartnerBehindThing: return "a partner's face is behind furniture, a wall or the water's surface";
 		case Verdict::PlayerOut: return "the player is out of frame";
 		default: return "no actors";
 		}
@@ -160,6 +194,8 @@ namespace OSV::FrameCheck
 			if (!a.player && !a.headInView) return Verdict::PartnerOut;
 		for (const auto& a : a_actors)
 			if (!a.player && a.headBlocked) return Verdict::PartnerBehindHead;
+		for (const auto& a : a_actors)
+			if (!a.player && a.headWalled) return Verdict::PartnerBehindThing;
 		if (!a_firstPerson)
 			for (const auto& a : a_actors)
 				if (a.player && !(a.headInView || a.chestInView)) return Verdict::PlayerOut;

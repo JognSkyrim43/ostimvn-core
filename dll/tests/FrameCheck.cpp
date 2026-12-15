@@ -1,5 +1,7 @@
 #include "FrameCheck.h"
 
+#include <limits>
+
 int main()
 {
 	using namespace OSV::FrameCheck;
@@ -47,6 +49,25 @@ int main()
 	// ball around the head bone missed it), and the same face a hand further out is seen
 	if (!BodyHides({ 0, -150, 165 }, you, Face(body({ 18, 40, 134 })))) return 34;
 	if (BodyHides({ 0, -150, 165 }, you, Face(body({ 45, 40, 134 })))) return 35;
+	// W 15 'confession': the camera behind the player at chest height, Mirabelle's face low behind the player's back, under
+	// the shoulders: hidden by the torso; without the torso (only head and shoulders) it was called clear
+	auto back = you;
+	back.pelvis = { 0, 0, 100 };
+	back.lArm = { -18, 0, 140 };
+	back.rArm = { 18, 0, 140 };
+	back.torso = true;
+	if (!BodyHides({ 0, -150, 130 }, back, Face(body({ 5, 40, 94 })))) return 36;
+	if (BodyHides({ 0, -150, 130 }, you, Face(body({ 5, 40, 94 })))) return 37;
+	if (BodyHides({ 150, -10, 130 }, back, Face(body({ 5, 40, 94 })))) return 38;   // from the side: clear
+
+	// W 14 'look': a face just above the text box but under the choice list
+	if (!HeadOnScreen(0.5f, 0.3f, 0.9f, 200.0f) || HeadOnScreen(0.5f, 0.3f, 0.9f, 200.0f, kChoiceBox)) return 40;
+	auto walled = partner;
+	walled.headWalled = true;                               // a footboard in front of the face
+	if (Judge({ walled, player }, false) != Verdict::PartnerBehindThing) return 41;
+	// W 08 bath: the camera at the water line, a face under the surface; no water here
+	if (!WaterHides(102.0f, 140.0f, 100.0f) || !WaterHides(140.0f, 95.0f, 100.0f) || WaterHides(140.0f, 120.0f, 100.0f)) return 42;
+	if (WaterHides(102.0f, 140.0f, -std::numeric_limits<float>::infinity())) return 43;
 
 	// placement: overlap, and the nearest ring first with the preferred side first
 	if (!Overlaps({ 0, 0, 0 }, { 13, 0, 5 }) || Overlaps({ 0, 0, 0 }, { 60, 0, 0 }) || Overlaps({ 0, 0, 0 }, { 5, 0, 200 })) return 20;

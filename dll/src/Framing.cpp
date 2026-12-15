@@ -95,6 +95,10 @@ namespace OSV::Framing
 		std::string   g_sceneId;       // OStim's scene now (SceneMoved)
 		bool          g_joinPage = false;   // the player's scene came from a join or swap: its first page is checked
 		std::string   g_pageBeat;           // the page now (the watch that resumes after the story shot hands back)
+		std::string   g_pageWhy;            // why the page is checked ("choice", "end", ...)
+
+		// a choice prompt or the end panel stands over the text box: faces must sit higher
+		float MinFaceY(const std::string& a_why) { return a_why == "choice" || a_why == "end" ? FrameCheck::kChoiceBox : FrameCheck::kTextBox; }
 
 		void Check(std::uint64_t a_seq, std::string a_beat, std::string a_why, int a_attempt);
 		void Verify(std::uint64_t a_seq, std::uint32_t a_tried, const char* a_spot);
@@ -133,7 +137,28 @@ namespace OSV::Framing
 			const auto root = a_actor->Get3D();
 			const auto neckNode = root ? root->GetObjectByName("NPC Neck [Neck]") : nullptr;
 			const auto neck = neckNode ? neckNode->world.translate : head - RE::NiPoint3{ 0.0f, 0.0f, 10.0f };
-			return { V(neck), V(head), V(Ray::Bone(a_actor, "NPC Spine2 [Spn2]", 0.6f)) };
+			FrameCheck::Body body{ V(neck), V(head), V(Ray::Bone(a_actor, "NPC Spine2 [Spn2]", 0.6f)) };
+			const auto pelvis = root ? root->GetObjectByName("NPC Pelvis [Pelv]") : nullptr;
+			const auto lArm = root ? root->GetObjectByName("NPC L UpperArm [LUar]") : nullptr;
+			const auto rArm = root ? root->GetObjectByName("NPC R UpperArm [RUar]") : nullptr;
+			if (pelvis && lArm && rArm) {
+				body.pelvis = V(pelvis->world.translate);
+				body.lArm = V(lArm->world.translate);
+				body.rArm = V(rArm->world.translate);
+				body.torso = true;
+			}
+			return body;
+		}
+
+		// the water's surface where the actors are (a bath, a lake); not finite when there is none near them
+		float WaterAt(const std::vector<RE::Actor*>& a_actors)
+		{
+			for (const auto a : a_actors) {
+				const float w = a->GetWaterHeight();
+				// only near the bodies: the sea far under a cliff-top house is no occluder
+				if (std::isfinite(w) && w > a->GetPositionZ() - 60.0f && w < a->GetPositionZ() + 250.0f) return w;
+			}
+			return std::numeric_limits<float>::quiet_NaN();
 		}
 
 		// is a_actor's face behind another actor's head or shoulders, seen from a_at? (a_skip: a body that doesn't count,
@@ -201,13 +226,15 @@ namespace OSV::Framing
 			}
 		}
 
-		FrameCheck::Verdict Judge(const std::vector<RE::Actor*>& a_actors, bool a_firstPerson, std::string& a_detail)
+		// a_minY: the lowest a face may sit on screen (FrameCheck::kChoiceBox with a choice prompt up)
+		FrameCheck::Verdict Judge(const std::vector<RE::Actor*>& a_actors, bool a_firstPerson, std::string& a_detail, float a_minY = FrameCheck::kTextBox)
 		{
 			const auto camera = RE::Main::WorldRootCamera();
 			if (!camera) return FrameCheck::Verdict::NoActors;
 			const auto at = camera->world.translate;
 			const RE::NiRect<float> port{ 0.0f, 1.0f, 1.0f, 0.0f };
 			const auto pc = RE::PlayerCharacter::GetSingleton();
+			const float water = WaterAt(a_actors);
 			std::vector<FrameCheck::ActorSight> sights;
 			for (const auto actor : a_actors) {
 				if (!actor->Get3D()) continue;
@@ -219,22 +246,31 @@ namespace OSV::Framing
 				}
 				// every other actor is in the way (a bystander too), except the player's own body in front of the player's own eyes
 				const RE::Actor* lookPast = a_firstPerson ? pc : nullptr;
-				const auto look = [&](const RE::NiPoint3& p, bool a_head, bool& inView, bool& clear) {
+				const auto look = [&](const RE::NiPoint3& p, bool a_head, bool& inView, bool& clear, Ray::Hit* a_block) {
 					float x = 0, y = 0, z = 0;
 					RE::NiCamera::WorldPtToScreenPt3(camera->GetRuntimeData().worldToCam, port, p, x, y, z, 1e-5f);
-					inView = a_head ? FrameCheck::HeadOnScreen(x, y, z, p.GetDistance(at)) : FrameCheck::OnScreen(x, y, z, p.GetDistance(at));
-					const auto line = inView ? Ray::SeenPast(at, p, actor, lookPast) : std::optional<bool>(false);
+					inView = a_head ? FrameCheck::HeadOnScreen(x, y, z, p.GetDistance(at), a_minY) : FrameCheck::OnScreen(x, y, z, p.GetDistance(at));
+					const auto line = inView ? Ray::SeenPast(at, p, actor, lookPast, a_block) : std::optional<bool>(false);
 					clear = line.value_or(true);   // no answer from the world: trust the projection
 				};
-				look(Ray::Bone(actor, "NPC Head [Head]", 0.9f), true, s.headInView, s.headClear);
-				look(Ray::Bone(actor, "NPC Spine2 [Spn2]", 0.6f), false, s.chestInView, s.chestClear);
+				const auto headAt = Ray::Bone(actor, "NPC Head [Head]", 0.9f);
+				Ray::Hit block;
+				look(headAt, true, s.headInView, s.headClear, &block);
+				look(Ray::Bone(actor, "NPC Spine2 [Spn2]", 0.6f), false, s.chestInView, s.chestClear, nullptr);
+				// a wall or furniture well in front of the face (a footboard; not the pillow under it), or the water's surface
+				const bool byThing = s.headInView && !s.headClear && block.hit && !(block.ref && block.ref->As<RE::Actor>()) &&
+				                     FrameCheck::StaticHides(block.at.GetDistance(headAt));
+				const bool byWater = s.headInView && FrameCheck::WaterHides(at.z, headAt.z + FrameCheck::kFaceUp, water);
+				s.headWalled = byThing || byWater;
 				// heads and hair have no collision the line test can hit: each nearer head and shoulders are checked instead
 				const char* inTheWay = s.headInView ? HeadInTheWay(at, actor, a_actors, a_firstPerson ? pc : nullptr) : nullptr;
 				s.headBlocked = inTheWay != nullptr;
 				const char* name = actor->GetDisplayFullName();
-				a_detail += fmt::format("{}{}: head {}{}{}{}, chest {}{}, nearest bone {:.0f}", a_detail.empty() ? "" : "; ", name ? name : "?",
+				a_detail += fmt::format("{}{}: head {}{}{}{}{}, chest {}{}, nearest bone {:.0f}", a_detail.empty() ? "" : "; ", name ? name : "?",
 					s.headInView ? "in frame" : "out of frame", s.headInView && !s.headClear ? " but hidden" : "",
-					inTheWay ? " behind the head of " : "", inTheWay ? inTheWay : "",
+					inTheWay ? " behind the body of " : "", inTheWay ? inTheWay : "",
+					byWater ? std::string(" behind the water's surface") :
+					byThing ? fmt::format(" behind an object {:.0f} units in front of it", block.at.GetDistance(headAt)) : std::string(),
 					s.chestInView ? "in frame" : "out of frame", s.chestInView && !s.chestClear ? " but hidden" : "", s.nearestBone);
 				sights.push_back(s);
 			}
@@ -246,6 +282,10 @@ namespace OSV::Framing
 				mid /= static_cast<float>(a_actors.size());
 				walled = !Ray::ClearTo(mid, at, nullptr, {}).value_or(true);
 				if (walled) a_detail += "; a wall between them and the camera";
+				if (FrameCheck::CameraAtWaterLine(at.z, water)) {
+					walled = true;
+					a_detail += "; the camera at the water's surface";
+				}
 			}
 			return FrameCheck::Judge(sights, a_firstPerson, walled);
 		}
@@ -302,15 +342,20 @@ namespace OSV::Framing
 			d /= d.Length();
 			const RE::NiPoint3 s{ d.y, -d.x, 0.0f }, up{ 0.0f, 0.0f, 1.0f };
 			const float r = std::clamp(150.0f + spread, 150.0f, 320.0f);
-			const std::vector<Spot> spots{
+			std::vector<Spot> spots{
 				{ "from the right side", centre + s * r + up * 35.0f },
 				{ "from the left side", centre - s * r + up * 35.0f },
 				{ "from behind the partner, right", centre + s * (r * 0.7f) + d * (r * 0.7f) + up * 55.0f },
 				{ "from behind the partner, left", centre - s * (r * 0.7f) + d * (r * 0.7f) + up * 55.0f },
 				{ "over the player's right shoulder", centre + s * (r * 0.7f) - d * (r * 0.7f) + up * 55.0f },
 				{ "over the player's left shoulder", centre - s * (r * 0.7f) - d * (r * 0.7f) + up * 55.0f },
-				{ "from above", centre + s * 60.0f + up * (r + 40.0f) },
+				// high, but not straight down: from overhead the faces were the tops of heads (the W playtest's 07 end page)
+				{ "from above", centre + s * (r * 0.6f) + up * (r * 0.85f) },
 			};
+			// over the water's surface, never at it or under it: the W playtest's 08 bath shot sat at the water line with
+			// J'zargo under the surface
+			if (const float water = WaterAt(actors); std::isfinite(water))
+				for (auto& spot : spots) spot.at.z = std::max(spot.at.z, water + 40.0f);
 			const Spot* pick = nullptr;
 			const Spot* best = nullptr;
 			const Spot* firstUntried = nullptr;
@@ -408,7 +453,7 @@ namespace OSV::Framing
 			if (!cam || !cam->IsInFreeCameraMode()) return;
 			if (NowMs() - g_handAt.load() < kHandQuietMs) return;   // the player took the camera
 			std::string detail;
-			const auto verdict = Judge(Scene::Actors(), false, detail);
+			const auto verdict = Judge(Scene::Actors(), false, detail, MinFaceY(g_pageWhy));
 			const bool page = a_spot == nullptr;   // a shot held over from the last page
 			const auto what = page ? std::string("the story shot held over to this page") : fmt::format("the story shot {}", a_spot);
 			if (verdict == FrameCheck::Verdict::Good || verdict == FrameCheck::Verdict::NoActors) {
@@ -515,7 +560,7 @@ namespace OSV::Framing
 			const bool first = FirstPerson(cam);
 			const auto actors = Scene::Actors();
 			std::string detail;
-			const auto verdict = Judge(actors, first, detail);
+			const auto verdict = Judge(actors, first, detail, MinFaceY(a_why));
 			if (verdict == FrameCheck::Verdict::Good || verdict == FrameCheck::Verdict::NoActors) {
 				g_badStreak = 0;
 				if (a_attempt == 1) logger::info("camera: framing: {}: {} ({}{})", where, FrameCheck::Name(verdict), StateName(cam), first ? ", the player's eyes" : "");
@@ -577,6 +622,7 @@ namespace OSV::Framing
 		g_badStreak = 0;
 		const auto seq = ++g_seq;
 		g_pageBeat = a_beat;
+		g_pageWhy = a_why;
 		// our shot in place of Cinematic OStim Camera's holds until the scene moves on; the actors may have moved under it
 		// (the V playtest's 07b swap: the same wall over the next pages), so it is looked at again on each page
 		if (g_taken.on) {
@@ -644,4 +690,12 @@ namespace OSV::Framing
 	}
 
 	std::vector<RE::ActorHandle> LastPartners() { return g_partners; }
+
+	bool OnScreen(const std::vector<RE::Actor*>& a_actors, std::string& a_said)
+	{
+		std::string detail;
+		const auto verdict = Judge(a_actors, false, detail);
+		a_said = fmt::format("{} ({})", FrameCheck::Name(verdict), detail);
+		return verdict == FrameCheck::Verdict::Good || verdict == FrameCheck::Verdict::NoActors;
+	}
 }
