@@ -164,7 +164,8 @@
     return Bridge.call("event", Object.assign({ script: D.name, sceneEpoch }, args)).catch(() => {});
   }
   /** apply sets; with a step, remember each flag's value before it (the first one wins) so Back can restore it.
-      During a replay the DLL applies only effect arguments ("*.fx.*" flags) and returns only those */
+      During a replay the DLL applies effect arguments ("*.fx.*" flags) to the saved flags and every other flag only to
+      the replay's own, which its requirements read (ReplayRules.h); Back restores both the same way */
   function sets(obj, step) {
     if (!obj || !Object.keys(obj).length) return;
     const writes = flagWrites;

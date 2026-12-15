@@ -130,7 +130,8 @@ namespace OSV::Scripts
 		}
 
 		// the game state a requires block asks about (all but furniture), for Requires.cpp RequiresWhy
-		GateFacts FactsFor(const json& rq, const json& cast, const std::map<std::string, RE::Actor*>& roles)
+		GateFacts FactsFor(const json& rq, const json& cast, const std::map<std::string, RE::Actor*>& roles,
+			const std::function<std::int32_t(const std::string&)>& readFlag = {})
 		{
 			GateFacts f;
 			if (!rq.is_object()) return f;
@@ -168,7 +169,7 @@ namespace OSV::Scripts
 				f.hour = cal ? cal->GetHour() : 12.0f;
 			}
 			if (rq.contains("flags")) {
-				for (auto& [k, cond] : rq["flags"].items()) f.flags[k] = GetFlag(k);
+				for (auto& [k, cond] : rq["flags"].items()) f.flags[k] = readFlag ? readFlag(k) : GetFlag(k);
 			}
 			if (rq.contains("nearby")) {
 				for (auto& [r, dist] : rq["nearby"].items()) {
@@ -204,14 +205,16 @@ namespace OSV::Scripts
 	bool LocationIs(const RE::BGSLocation* a_loc, const std::string& a_place) { return PlaceIs(a_loc, a_place); }
 	bool PlayerWherePasses(const json& a_where) { return WherePasses(a_where, WhereNow(a_where)); }
 
-	json CheckRequirements(const std::string& a_script, const json& a_list, const std::map<std::string, RE::Actor*>& a_roles)
+	json CheckRequirements(const std::string& a_script, const json& a_list, const std::map<std::string, RE::Actor*>& a_roles,
+		const std::function<std::int32_t(const std::string&)>& a_readFlag)
 	{
 		const auto st = State();
 		const auto& sc = st->all.at(st->ids.Resolve(a_script));
 		const auto cast = sc.value("cast", json::object());
 		auto passes = json::array();
 		for (const auto& rq : a_list)
-			passes.push_back(BadRequirements(rq).empty() && !rq.contains("furniture") && RequiresWhy(rq, cast, a_roles).empty());
+			passes.push_back(BadRequirements(rq).empty() && !rq.contains("furniture") &&
+				RequiresWhy(rq, cast, FactsFor(rq, cast, a_roles, a_readFlag)).empty());
 		return passes;
 	}
 

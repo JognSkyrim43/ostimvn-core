@@ -85,6 +85,7 @@
 
   // ---------------------------------------------------------------- browser mock (no game)
   let mockFlags = null;
+  let replayFlags = {};   // a replay's own story flags (dll/src/ReplayRules.h FlagOverlay): read first, dropped at its end
   function makeMock() {
     let sequenceTimer = 0, completed = "";
     const ids = ["mock_a", "mock_b", "mock_c", "mock_d", "mock_e"];
@@ -160,6 +161,7 @@
             if (!st.active || st.replaying || completed !== a.script || a.script !== st.script) return Promise.reject(new Error("unavailable"));
             const story = window.OSV_SCRIPTS[st.script];
             st.replaying = true;
+            replayFlags = {};
             st.opening = story.beats[story.start].scene || "";
             if (st.opening && st.opening !== st.sceneId) {
               st.sceneId = st.name = st.opening;
@@ -170,6 +172,7 @@
           }
           case "event":
             if (a.kind === "end" && a.completed) completed = a.script;
+            if (a.kind === "end" && st.replaying) replayFlags = {};
             console.log("mock " + op, a); return Promise.resolve({});
           case "menu": console.log("mock " + op, a); return Promise.resolve({});
           case "requirements":
@@ -178,18 +181,21 @@
               if (rq.hour && !(rq.hour[0] <= rq.hour[1] ? 12 >= rq.hour[0] && 12 < rq.hour[1] : 12 >= rq.hour[0] || 12 < rq.hour[1])) return false;
               return Object.entries(rq.flags || {}).every(([key, value]) => {
                 const [, op, raw] = /^(>=|<=|==|!=|>|<)?(-?\d+)$/.exec(String(value).replace(/\s/g, "")) || [];
-                const old = (mockFlags && mockFlags[key]) | 0, n = Number(raw);
+                const old = (st.replaying && key in replayFlags ? replayFlags[key] : mockFlags && mockFlags[key]) | 0, n = Number(raw);
                 return op === ">=" ? old >= n : op === "<=" ? old <= n : op === ">" ? old > n : op === "<" ? old < n : op === "!=" ? old !== n : old === n;
               });
             }));
           case "sets": {   // the DLL returns each flag's value before the change (the Director's Back restores them)
             mockFlags = mockFlags || {};
             const before = {};
-            // a replay applies only effect arguments: flags with an "fx" part (dll/src/ReplayRules.h)
+            // a replay applies effect arguments (flags with an "fx" part) to the saved flags and every other flag to its
+            // own, which its conditions read first (dll/src/ReplayRules.h)
             const fx = (k) => k.split(".").some((p) => p.toLowerCase() === "fx");
-            Object.entries(a.sets || {}).filter(([k]) => !st.replaying || fx(k)).forEach(([k, v]) => {
-              if (!(k in before)) before[k] = mockFlags[k] | 0;
-              mockFlags[k] = typeof v === "string" && /^[+-]/.test(v) ? (mockFlags[k] | 0) + parseInt(v, 10) : parseInt(v, 10) | 0;
+            Object.entries(a.sets || {}).forEach(([k, v]) => {
+              const to = st.replaying && !fx(k) ? replayFlags : mockFlags;
+              const old = (to === replayFlags && !(k in replayFlags) ? mockFlags[k] : to[k]) | 0;
+              if (!(k in before)) before[k] = old;
+              to[k] = typeof v === "string" && /^[+-]/.test(v) ? old + parseInt(v, 10) : parseInt(v, 10) | 0;
             });
             console.log("mock sets", a.sets, "flags", JSON.stringify(mockFlags));
             return Promise.resolve({ before });

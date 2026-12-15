@@ -61,6 +61,7 @@ namespace OSV::Scene
 		inline std::vector<RE::ActorHandle> g_replayCast;     // the completed run's actors in OStim slot order
 		inline bool                  g_replaying = false;
 		inline bool                  g_replayEndSent = false;   // OSV_ReplayEnd went out for this replay (once)
+		inline ReplayRules::FlagOverlay g_replayFlags;          // the replay's own story flags; dropped at its start, end and stop
 		inline json                  g_offers = json::array();   // scripts with trigger "manual" the player may start (game thread only)
 		inline std::uint64_t         g_startSeq = 0;        // bumps on every start / end event: a late metadata answer for an old one is dropped
 		// Persistent OActor overrides that OStim's migration snapshot omits, keyed by actor and setting.
