@@ -66,7 +66,7 @@
     // a seated watch: the player's own meter, and what the camera shows
     const seat = watch && st.seat && st.seat.bound ? st.seat : null;
     if (seat) {
-      el.actors.innerHTML += `<div class="meter me seat"><div class="nm"><span>${esc("You, seated")}</span>` +
+      el.actors.innerHTML += `<div class="meter me seat"><div class="nm"><span>${esc(I18n.uiWord("youSeated"))}</span>` +
         `${seat.climaxes ? `<span class="n">${seat.climaxes | 0}</span>` : ""}</div>` +
         `<span class="bar"><i style="width:${Math.max(0, Math.min(100, seat.excitement | 0))}%"></i></span></div>`;
     }
@@ -142,7 +142,7 @@
     const cs = window.Director ? Director.choices() : [];
     // the prompt: the beat's own `prompt` (a translated text), else a plain one
     const D = window.Director, beat = D && D.active && D.script && D.script.beats[D.beatId];
-    const ask = cs.length ? `<div class="ask" dir="auto">${esc(beat && beat.prompt ? VN.fill(beat.prompt) : "What do you do?")}</div>` : "";
+    const ask = cs.length ? `<div class="ask" dir="auto">${esc(beat && beat.prompt ? VN.fill(beat.prompt) : I18n.uiWord("whatDo"))}</div>` : "";
     let html = ask + cs.map((c, i) => `<button type="button" class="k" dir="auto" data-c="${i}"${P.locked ? " disabled" : ""}>${esc(VN.fill(c.text))}</button>`).join("");
     // no story playing: the stories the player may start in this scene (scripts with trigger "manual", state.offers)
     const offers = (!window.Director || !Director.active) && P.st && P.st.offers || [];

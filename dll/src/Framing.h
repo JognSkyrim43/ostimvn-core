@@ -6,8 +6,13 @@ namespace OSV
 	// the view should show the actors. A transition clip is checked too, but only logged. A moment after such a page
 	// shows, the rendered camera is checked (FrameCheck.h: every partner's face in frame, the player in frame, the camera
 	// not inside a body). When it shows nothing:
-	//  - Cinematic OStim Camera is filming: it keeps the camera. It is asked for a new shot (Camera::CutNow) when its
-	//    build can be, else nothing happens.
+	//  - Cinematic OStim Camera is filming: it is asked for a new shot (Camera::CutNow) when its build can be; else it is
+	//    stopped, OStim VN's story shot (below) takes the view across pages, and COC films again (CinematicOStimCamera.Start)
+	//    as soon as OStim's scene moves to another node. The T playtest: COC filmed a painting, vials or the floor of a
+	//    bath for whole stories and nothing happened.
+	//  While COC is installed, every page (not only those above) is also watched every few seconds for COC's later cuts
+	//  (its own clock, 6-12 s a shot): two bad checks in a row act as above. A face under the text box (the bottom
+	//  quarter of the screen) counts as out of frame.
 	//  - else OStim VN's story shot for that page: the free camera at a spot with a clear view of every face (the seat's
 	//    main shot method, Camera.cpp MainShotFree).
 	// Never: a POV the camera selector picked, Improved Camera's first person, a watch story's camera, a camera the
@@ -19,6 +24,7 @@ namespace OSV
 		void Release(const char* a_why);                                       // the page moved on: our shot ends, COC back
 		void Tick();                                                           // each poll tick of the story's scene
 		void SceneEnd();                                                       // the scene ended or a game loads
+		void SceneMoved(const std::string& a_sceneId);                         // OStim's scene node now: a shot in place of COC's ends
 		// the partners of the player's last story scene (kept past its end, for the placement after it)
 		std::vector<RE::ActorHandle> LastPartners();
 	}

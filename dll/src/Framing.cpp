@@ -16,6 +16,10 @@ namespace OSV::Framing
 		constexpr int  kFirstCheckMs = 900;     // after the page shows: the camera's cut for the new scene has landed
 		constexpr int  kSecondCheckMs = 4000;   // once more while the page stays up (a cinematic cut after the first)
 		constexpr long long kHandQuietMs = 8000;   // the player turned the camera by hand this recently: left alone
+		// Cinematic OStim Camera cuts on its own clock (6-12 s a shot): its later cuts are watched while a page is up
+		constexpr int kWatchMs = 2500;
+		constexpr int kWatchLast = 50;            // about two minutes on one page
+		constexpr int kFirstWatch = 2;            // attempts 0 and 1 are the page's own checks, 2 on the watch
 
 		const char* kBones[] = { "NPC Head [Head]", "NPC Spine2 [Spn2]", "NPC Spine1 [Spn1]", "NPC Pelvis [Pelv]", "NPC L UpperArm [LUar]",
 			"NPC R UpperArm [RUar]", "NPC L Thigh [LThg]", "NPC R Thigh [RThg]", "NPC L Calf [LClf]", "NPC R Calf [RClf]" };
@@ -71,7 +75,20 @@ namespace OSV::Framing
 		std::uint64_t                 g_seq = 0;       // bumps on each page, release and scene end: late checks are dropped
 		std::string                   g_lastPage;      // "<epoch>:<visit>": one check per page
 		bool                          g_actedThisPage = false;
+		int                           g_badStreak = 0;  // bad watch checks in a row (a cut that lands bad for a moment isn't acted on)
 		std::vector<RE::ActorHandle>  g_partners;
+
+		// Cinematic OStim Camera stopped by OStim VN (a build without CutNow): our story shot holds across pages until
+		// OStim's scene moves on, then COC films again (Start with the same partner)
+		struct Taken
+		{
+			bool            on = false;
+			std::uint64_t   id = 0;
+			RE::ActorHandle partner;
+		};
+		Taken         g_taken;
+		std::uint64_t g_takeIds = 0;
+		std::string   g_sceneId;       // OStim's scene now (SceneMoved)
 
 		void After(int a_ms, std::function<void()> a_fn)
 		{
@@ -97,6 +114,20 @@ namespace OSV::Framing
 		};
 
 		bool CocLoaded() { return GetModuleHandleW(L"CinematicOStimCamera.dll") != nullptr; }
+
+		// CinematicOStimCamera.Start(partner) / Stop(): each only records a request; COC acts on its next frame
+		bool CocCall(const char* a_fn, RE::Actor* a_partner)
+		{
+			const auto vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
+			RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> none;
+			if (!vm) return false;
+			if (a_partner) {
+				auto args = RE::MakeFunctionArguments(std::move(a_partner));
+				return vm->DispatchStaticCall("CinematicOStimCamera", a_fn, args, none);
+			}
+			auto args = RE::MakeFunctionArguments();
+			return vm->DispatchStaticCall("CinematicOStimCamera", a_fn, args, none);
+		}
 		bool IcLoaded() { return GetModuleHandleW(L"ImprovedCameraSE.dll") != nullptr || GetModuleHandleW(L"ImprovedCamera.dll") != nullptr; }
 
 		// is Cinematic OStim Camera filming now? a_then(false) without it
@@ -154,15 +185,15 @@ namespace OSV::Framing
 				std::vector<RE::Actor*> blockers;
 				for (const auto other : a_actors)
 					if (other != actor && !(a_firstPerson && other == pc)) blockers.push_back(other);
-				const auto look = [&](const RE::NiPoint3& p, bool& inView, bool& clear) {
+				const auto look = [&](const RE::NiPoint3& p, bool a_head, bool& inView, bool& clear) {
 					float x = 0, y = 0, z = 0;
 					RE::NiCamera::WorldPtToScreenPt3(camera->GetRuntimeData().worldToCam, port, p, x, y, z, 1e-5f);
-					inView = FrameCheck::OnScreen(x, y, z, p.GetDistance(at));
+					inView = a_head ? FrameCheck::HeadOnScreen(x, y, z, p.GetDistance(at)) : FrameCheck::OnScreen(x, y, z, p.GetDistance(at));
 					const auto line = inView ? Ray::ClearTo(at, p, actor, blockers) : std::optional<bool>(false);
 					clear = line.value_or(true);   // no answer from the world: trust the projection
 				};
-				look(Ray::Bone(actor, "NPC Head [Head]", 0.9f), s.headInView, s.headClear);
-				look(Ray::Bone(actor, "NPC Spine2 [Spn2]", 0.6f), s.chestInView, s.chestClear);
+				look(Ray::Bone(actor, "NPC Head [Head]", 0.9f), true, s.headInView, s.headClear);
+				look(Ray::Bone(actor, "NPC Spine2 [Spn2]", 0.6f), false, s.chestInView, s.chestClear);
 				const char* name = actor->GetDisplayFullName();
 				a_detail += fmt::format("{}{}: head {}{}, chest {}{}, nearest bone {:.0f}", a_detail.empty() ? "" : "; ", name ? name : "?",
 					s.headInView ? "in frame" : "out of frame", s.headInView && !s.headClear ? " but hidden" : "",
@@ -315,54 +346,6 @@ namespace OSV::Framing
 			else logger::warn("camera: framing: no spot shows every face; the story shot {} ({} of {} faces clear)", use.name, std::max(bestClear, 0), actors.size());
 		}
 
-		void Check(std::uint64_t a_seq, std::string a_beat, std::string a_why, bool a_last)
-		{
-			if (a_seq != g_seq || g_actedThisPage || !Scene::Active()) return;
-			const auto cam = RE::PlayerCamera::GetSingleton();
-			if (!cam) return;
-			const auto where = fmt::format("{} '{}'", a_why, a_beat);
-			if (Pov::Current() != "cinematic") {
-				logger::info("camera: framing: {}: the camera selector shows an actor's eyes; left alone", where);
-				return;
-			}
-			if (Camera::WatchState() != "none") return;   // a seat's own shot
-			if (const auto ago = NowMs() - g_handAt.load(); ago < kHandQuietMs) {
-				logger::info("camera: framing: {}: the player moved the camera {:.1f} s ago; left alone", where, ago / 1000.0);
-				return;
-			}
-			const bool first = FirstPerson(cam);
-			const auto actors = Scene::Actors();
-			std::string detail;
-			const auto verdict = Judge(actors, first, detail);
-			if (verdict == FrameCheck::Verdict::Good || verdict == FrameCheck::Verdict::NoActors) {
-				if (a_last) logger::info("camera: framing: {}: {} ({}{})", where, FrameCheck::Name(verdict), StateName(cam), first ? ", the player's eyes" : "");
-				else After(kSecondCheckMs - kFirstCheckMs, [a_seq, a_beat, a_why]() { Check(a_seq, a_beat, a_why, true); });
-				return;
-			}
-			if (first) {
-				logger::info("camera: framing: {}: {} in the player's own first-person view; left alone ({})", where, FrameCheck::Name(verdict), detail);
-				return;
-			}
-			// a transition moves heads about by itself: taking the camera then reads as a lost camera
-			if (a_why == "transition") {
-				logger::info("camera: framing: {}: {} ({}; {}); a transition: the camera is left alone", where, FrameCheck::Name(verdict), StateName(cam), detail);
-				return;
-			}
-			g_actedThisPage = true;
-			CocFilming([a_seq, where, verdict, detail](bool a_coc) {
-				if (a_seq != g_seq) return;
-				const auto c = RE::PlayerCamera::GetSingleton();
-				if (a_coc) {   // its camera is never taken from it: a new shot when this build can be asked for one
-					const bool asked = Camera::CutNow("framing");
-					logger::info("camera: framing: {}: {} ({}; {}); Cinematic OStim Camera is filming: {}", where, FrameCheck::Name(verdict),
-						StateName(c), detail, asked ? "asked it for a new shot" : "left alone (no CutNow in this build)");
-					return;
-				}
-				logger::info("camera: framing: {}: {} ({}; {}); the story shot for this page", where, FrameCheck::Name(verdict), StateName(c), detail);
-				Shoot(a_seq);
-			});
-		}
-
 		void LeaveFree(const Held& a_held)
 		{
 			const auto cam = RE::PlayerCamera::GetSingleton();
@@ -373,6 +356,119 @@ namespace OSV::Framing
 					if (!stack.empty() && stack.back() == kFreeContext) map->PopInputContext(kFreeContext);
 				}
 			}
+		}
+
+		// Cinematic OStim Camera films a bad shot and this build can't be asked for a new one (no CutNow): it is stopped,
+		// the story shot takes the view, and COC films again when OStim's scene moves on (SceneMoved) with a fresh starting
+		// shot. The player's choice to film with COC stands; only the shot that shows no one is replaced.
+		void TakeOver(const std::string& a_where)
+		{
+			RE::Actor* partner = nullptr;
+			const auto pc = RE::PlayerCharacter::GetSingleton();
+			for (const auto a : Scene::Actors())
+				if (a != pc) {
+					partner = a;
+					break;
+				}
+			if (!partner) return;
+			const auto id = ++g_takeIds;
+			g_taken = { true, id, partner->GetHandle() };
+			if (!CocCall("Stop", nullptr)) {
+				g_taken = {};
+				logger::warn("camera: framing: {}: CinematicOStimCamera.Stop could not be called; left alone", a_where);
+				return;
+			}
+			logger::info("camera: framing: {}: Cinematic OStim Camera (no CutNow in this build) is stopped; the story shot holds until the scene moves on, then it films again", a_where);
+			// COC leaves its free camera on its next frame; the story shot after that
+			After(400, [id]() {
+				if (!g_taken.on || g_taken.id != id || !Scene::Active()) return;
+				Shoot(g_seq);
+			});
+		}
+
+		void HandBack(const char* a_why, bool a_restart)
+		{
+			if (!g_taken.on) return;
+			const auto taken = std::exchange(g_taken, {});
+			if (g_held.on) LeaveFree(std::exchange(g_held, {}));
+			if (!a_restart) {
+				logger::info("camera: framing: the story shot ends ({}); Cinematic OStim Camera stays off", a_why);
+				return;
+			}
+			logger::info("camera: framing: the story shot ends ({}); Cinematic OStim Camera films again", a_why);
+			After(250, [partner = taken.partner]() {
+				if (!Scene::Active() || g_taken.on) return;
+				const auto p = partner.get();
+				if (!p || !CocCall("Start", p.get())) logger::warn("camera: framing: Cinematic OStim Camera could not be started again");
+			});
+		}
+
+		// a_attempt 0 and 1: the page's own checks (a choice, an end, an effect, a transition), a moment after it shows and
+		// once more. From kFirstWatch on: Cinematic OStim Camera's later cuts, every kWatchMs while the page is up (any
+		// page while COC is installed); a watch acts only on two bad checks in a row and only on COC's shot.
+		void Check(std::uint64_t a_seq, std::string a_beat, std::string a_why, int a_attempt)
+		{
+			if (a_seq != g_seq || g_actedThisPage || g_taken.on || !Scene::Active()) return;
+			const auto cam = RE::PlayerCamera::GetSingleton();
+			if (!cam) return;
+			const bool watch = a_attempt >= kFirstWatch;
+			const auto where = fmt::format("{} '{}'", a_why.empty() ? "page" : a_why, a_beat);
+			const auto next = [&]() {
+				if (!CocLoaded() || a_attempt >= kWatchLast || a_why == "transition") return;
+				const int ms = a_attempt == 0 ? kSecondCheckMs - kFirstCheckMs : kWatchMs;
+				After(ms, [a_seq, a_beat, a_why, attempt = a_attempt + 1]() { Check(a_seq, a_beat, a_why, attempt); });
+			};
+			if (Pov::Current() != "cinematic") {
+				if (!watch) logger::info("camera: framing: {}: the camera selector shows an actor's eyes; left alone", where);
+				return;
+			}
+			if (Camera::WatchState() != "none") return;   // a seat's own shot
+			if (const auto ago = NowMs() - g_handAt.load(); ago < kHandQuietMs) {
+				if (!watch) logger::info("camera: framing: {}: the player moved the camera {:.1f} s ago; left alone", where, ago / 1000.0);
+				g_badStreak = 0;
+				next();
+				return;
+			}
+			const bool first = FirstPerson(cam);
+			const auto actors = Scene::Actors();
+			std::string detail;
+			const auto verdict = Judge(actors, first, detail);
+			if (verdict == FrameCheck::Verdict::Good || verdict == FrameCheck::Verdict::NoActors) {
+				g_badStreak = 0;
+				if (a_attempt == 1) logger::info("camera: framing: {}: {} ({}{})", where, FrameCheck::Name(verdict), StateName(cam), first ? ", the player's eyes" : "");
+				next();
+				return;
+			}
+			if (first) {
+				if (!watch) logger::info("camera: framing: {}: {} in the player's own first-person view; left alone ({})", where, FrameCheck::Name(verdict), detail);
+				return;
+			}
+			// a transition moves heads about by itself: taking the camera then reads as a lost camera
+			if (a_why == "transition") {
+				logger::info("camera: framing: {}: {} ({}; {}); a transition: the camera is left alone", where, FrameCheck::Name(verdict), StateName(cam), detail);
+				return;
+			}
+			if (watch && ++g_badStreak < 2) {
+				next();
+				return;
+			}
+			g_actedThisPage = true;
+			CocFilming([a_seq, where, verdict, detail, watch](bool a_coc) {
+				if (a_seq != g_seq) return;
+				const auto c = RE::PlayerCamera::GetSingleton();
+				if (a_coc) {   // a new shot when this build can be asked for one, else our shot until the scene moves on
+					logger::info("camera: framing: {}: {} ({}; {}); Cinematic OStim Camera is filming", where, FrameCheck::Name(verdict), StateName(c), detail);
+					if (Camera::CutNow("framing")) logger::info("camera: framing: {}: asked Cinematic OStim Camera for a new shot", where);
+					else TakeOver(where);
+					return;
+				}
+				if (watch) {   // the watch is for COC's cuts; any other camera is the player's (OStim's free camera)
+					g_actedThisPage = false;
+					return;
+				}
+				logger::info("camera: framing: {}: {} ({}; {}); the story shot for this page", where, FrameCheck::Name(verdict), StateName(c), detail);
+				Shoot(a_seq);
+			});
 		}
 	}
 
@@ -391,15 +487,21 @@ namespace OSV::Framing
 		Release("the next page");
 		g_lastPage = key;
 		g_actedThisPage = false;
+		g_badStreak = 0;
 		const auto seq = ++g_seq;
-		if (a_why.empty()) return;   // an ordinary page: the camera is the camera's business
-		After(kFirstCheckMs, [seq, a_beat, a_why]() { Check(seq, a_beat, a_why, false); });
+		if (g_taken.on) return;   // our shot in place of Cinematic OStim Camera's holds until the scene moves on
+		// an ordinary page: the camera is the camera's business, except Cinematic OStim Camera's cuts to a wall
+		if (a_why.empty()) {
+			if (CocLoaded()) After(kWatchMs, [seq, a_beat]() { Check(seq, a_beat, "", kFirstWatch); });
+			return;
+		}
+		After(kFirstCheckMs, [seq, a_beat, a_why]() { Check(seq, a_beat, a_why, 0); });
 	}
 
 	void Release(const char* a_why)
 	{
 		++g_seq;
-		if (!g_held.on) return;
+		if (!g_held.on || g_taken.on) return;   // a shot in place of COC's ends when the scene moves on (SceneMoved)
 		const auto held = std::exchange(g_held, {});
 		LeaveFree(held);
 		logger::info("camera: framing: the story shot ends ({})", a_why);
@@ -418,10 +520,19 @@ namespace OSV::Framing
 		if (withPlayer) g_partners = std::move(partners);
 	}
 
+	void SceneMoved(const std::string& a_sceneId)
+	{
+		if (a_sceneId.empty() || a_sceneId == g_sceneId) return;
+		g_sceneId = a_sceneId;
+		HandBack("the scene moved on", true);
+	}
+
 	void SceneEnd()
 	{
 		++g_seq;
 		g_lastPage.clear();
+		g_sceneId.clear();
+		HandBack("the scene ended", false);
 		if (g_held.on) {
 			const auto held = std::exchange(g_held, {});
 			LeaveFree(held);

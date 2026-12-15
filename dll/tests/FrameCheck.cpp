@@ -8,6 +8,8 @@ int main()
 	if (OnScreen(0.5f, 0.02f, 0.9f, 200.0f)) return 3;      // on the very edge (07: the ceiling, heads cut off)
 	if (OnScreen(0.5f, 0.5f, 0.9f, 5.0f)) return 4;         // in the camera's face
 	if (OnScreen(1.4f, 0.5f, 0.9f, 200.0f)) return 5;       // off to the side
+	if (HeadOnScreen(0.5f, 0.2f, 0.9f, 200.0f)) return 6;   // T 08 bath: the faces low, behind the text box
+	if (!HeadOnScreen(0.5f, 0.6f, 0.9f, 200.0f)) return 7;
 
 	ActorSight partner{ false, true, true, true, true, 120.0f }, player{ true, true, true, true, true, 90.0f };
 	if (Judge({ partner, player }, false) != Verdict::Good) return 10;

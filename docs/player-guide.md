@@ -145,10 +145,12 @@ interface (the **OStim** button), the key is left to Prism.
   eyes and picks the scene up again when you go back. Not in VR, and not in watch stories (they have **Look at**).
 - **Choices and the end of a story:** when a choice, the end panel or an effect is on the page (not during an
   undressing or another short transition) and the camera shows none of the actors (a wall, the ceiling, the inside of
-  your armour, a face cut off), OStim VN puts the camera at a spot that shows every face for that page. While Cinematic
-  OStim Camera films, it keeps the camera: OStim VN only asks it for a new shot (builds with `CutNow`; older ones are
-  left alone). The camera is also left alone when you picked someone's eyes, in your own first-person view, in watch
-  stories, and when you turned the camera yourself in the last few seconds.
+  your armour, a face cut off or hidden under the text box), OStim VN puts the camera at a spot that shows every face
+  for that page. While Cinematic OStim Camera films, OStim VN asks it for a new shot (builds with `CutNow`); with
+  older builds it stops Cinematic OStim Camera, shows its own shot until the scene moves to the next position, and
+  then starts Cinematic OStim Camera again. Cinematic OStim Camera's own cuts are also watched on every page: a shot
+  that shows no one for a few seconds is replaced the same way. The camera is left alone when you picked someone's
+  eyes, in your own first-person view, in watch stories, and when you turned the camera yourself in the last few seconds.
 - **Where you stand afterwards:** when a story leaves you standing inside another actor or facing a wall, you are moved
   a step to a free spot facing your partner (also after a trip back from a story's own room).
 - **Hide your head in first person:** with Improved Camera's first person, while the OStim VN panel shows, your own
@@ -247,9 +249,11 @@ The log is `Documents\My Games\Skyrim Special Edition\SKSE\OStimVN.log`.
 - `WebPort`: the Characters page's port (0 = off);
 - `LogLevel`: how much goes to `OStimVN.log`;
 - `PollMs`: how often the panel refreshes while a scene runs (milliseconds);
-- `SkyrimNetMemory`, `SkyrimNetAutoMemory`: the two SkyrimNet settings (1 on, 0 off; the MCM's win);
+- `SkyrimNetMemory`, `SkyrimNetAutoMemory`: the two SkyrimNet settings (1 on, 0 off; the MCM's win); no memory is
+  sent while SkyrimNet's Global AI is off;
 - `PovFocus` (and `PovFocusSettleMs`, default 400): the view from an actor's eyes follows the action (the nearest
   partner's face and where the bodies meet) and glides there; 0 looks where the head faces;
 - `CameraReframe` (and `CameraReframeDelayMs`, default 500), `HideHeadFirstPerson`, `SceneWarmth`, `QuestGiverMarkers`: the
   settings above (the MCM's win); `QuestGiverMarkerModel`: the marker's model, a path under `meshes`;
-- `[Dev] Commands`: developer console commands; leave it at 0.
+- `[Dev] Commands`: developer console commands; leave it at 0. `[Dev] Testing` (or the environment variable
+  `OSTIMVN_TESTING=1`): an automated playtest; OStim VN then sends nothing to SkyrimNet.

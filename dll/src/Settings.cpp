@@ -172,6 +172,7 @@ namespace OSV
 			if (key == "questgivermarkermodel") return set(s.questGiverMarkerModel, a_val);
 			if (key == "watchdistance") return set(s.watchDistance, std::clamp(ParseUInt(a_val, s.watchDistance), 500u, 20000u));
 			if (key == "commands") return set(s.devCommands, ParseBool(a_val, s.devCommands));   // [Dev]
+			if (key == "testing") return set(s.devTesting, ParseBool(a_val, s.devTesting));      // [Dev]
 			// the MCM
 			if (key == "ishow") {
 				const bool was = s.enabled, wasAll = s.showAll;
