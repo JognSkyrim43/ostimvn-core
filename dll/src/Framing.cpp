@@ -26,9 +26,10 @@ namespace OSV::Framing
 		constexpr int kVerifyMs = 1000;
 		constexpr int kShotSpots = 5;   // the Y playtest's 02 F: the first three spots were all behind the bed frame
 		// a CutNow's new shot is looked at this long after the ask (COC cuts on its next frame, then settles), and at most
-		// kMaxCuts asks a page: then COC's shot is left as it is (OStim VN never stops Cinematic OStim Camera)
+		// kMaxCuts asks a page: then COC's shot is left as it is (OStim VN never stops Cinematic OStim Camera). 4: in the AB
+		// playtest about 1 in 3 of COC's new shots was good, and 2 asks left 7 pages on a bad shot
 		constexpr int kCutRecheckMs = 1100;
-		constexpr int kMaxCuts = 2;
+		constexpr int kMaxCuts = 4;
 
 		const char* kBones[] = { "NPC Head [Head]", "NPC Spine2 [Spn2]", "NPC Spine1 [Spn1]", "NPC Pelvis [Pelv]", "NPC L UpperArm [LUar]",
 			"NPC R UpperArm [RUar]", "NPC L Thigh [LThg]", "NPC R Thigh [RThg]", "NPC L Calf [LClf]", "NPC R Calf [RClf]" };
@@ -97,7 +98,7 @@ namespace OSV::Framing
 		void Check(std::uint64_t a_seq, std::string a_beat, std::string a_why, int a_attempt);
 		void Verify(std::uint64_t a_seq, std::uint32_t a_tried, const char* a_spot);
 		void AskCut(std::uint64_t a_seq, const std::string& a_where);
-		void CutRecheck(std::uint64_t a_seq, std::string a_where);
+		void CutRecheck(std::uint64_t a_seq, std::string a_where, int a_ask);
 
 		void After(int a_ms, std::function<void()> a_fn)
 		{
@@ -732,22 +733,31 @@ namespace OSV::Framing
 			if (g_cutAsks >= kMaxCuts) return LeaveCoc(a_where, fmt::format("{} new shots asked on this page already", g_cutAsks));
 			if (!Camera::CutNow("framing")) return LeaveCoc(a_where, "this build has no CutNow to ask for a new shot");
 			++g_cutAsks;
-			logger::info("camera: framing: {}: asked Cinematic OStim Camera for a new shot; looked at in {:.1f} s", a_where, kCutRecheckMs / 1000.0);
-			After(kCutRecheckMs, [a_seq, a_where]() { CutRecheck(a_seq, a_where); });
+			logger::info("camera: framing: {}: asked Cinematic OStim Camera for a new shot (ask {} of {}); looked at in {:.1f} s", a_where, g_cutAsks, kMaxCuts,
+				kCutRecheckMs / 1000.0);
+			After(kCutRecheckMs, [a_seq, a_where, ask = g_cutAsks]() { CutRecheck(a_seq, a_where, ask); });
 		}
 
-		void CutRecheck(std::uint64_t a_seq, std::string a_where)
+		// a new shot that is never looked at still ends the page's framing lines (the AB playtest's 'unfasten' asked, then
+		// the next page came: its log just stopped)
+		void CutUnjudged(const std::string& a_where, int a_ask, const char* a_why)
 		{
-			if (a_seq != g_seq || !Scene::Active()) return;
+			logger::info("camera: framing: {}: the new shot (ask {} of {}) wasn't looked at: {}", a_where, a_ask, kMaxCuts, a_why);
+		}
+
+		void CutRecheck(std::uint64_t a_seq, std::string a_where, int a_ask)
+		{
+			if (a_seq != g_seq || !Scene::Active()) return CutUnjudged(a_where, a_ask, "the page moved on or the scene ended first");
 			const auto cam = RE::PlayerCamera::GetSingleton();
-			if (!cam || Pov::Current() != "cinematic" || Camera::WatchState() != "none") return;
+			if (!cam || Pov::Current() != "cinematic") return CutUnjudged(a_where, a_ask, "the camera selector shows an actor's eyes");
+			if (Camera::WatchState() != "none") return CutUnjudged(a_where, a_ask, "a seat's own shot is on screen");
 			if (NowMs() - g_handAt.load() < kHandQuietMs) {
 				logger::info("camera: framing: {}: the new shot: the player moved the camera; left alone", a_where);
 				return;
 			}
 			const bool first = FirstPerson(cam);
-			JudgeThen(Scene::Actors(), first, MinFaceY(g_pageWhy), [a_seq, a_where, first](FrameCheck::Verdict verdict, std::string detail, [[maybe_unused]] int score) {
-				if (a_seq != g_seq || !Scene::Active()) return;
+			JudgeThen(Scene::Actors(), first, MinFaceY(g_pageWhy), [a_seq, a_where, a_ask, first](FrameCheck::Verdict verdict, std::string detail, [[maybe_unused]] int score) {
+				if (a_seq != g_seq || !Scene::Active()) return CutUnjudged(a_where, a_ask, "the page moved on or the scene ended while it was judged");
 				if (first || verdict == FrameCheck::Verdict::Good || verdict == FrameCheck::Verdict::NoActors) {
 					logger::info("camera: framing: {}: the new shot: {} ({}); watched again", a_where, FrameCheck::Name(verdict), detail);
 					// its later cuts are watched on this page like any other
@@ -757,7 +767,10 @@ namespace OSV::Framing
 					return;
 				}
 				CocFilming([a_seq, a_where, verdict, detail](bool a_coc) {
-					if (a_seq != g_seq) return;
+					if (a_seq != g_seq) {
+						logger::info("camera: framing: {}: the new shot: {} ({}); the page moved on before another ask", a_where, FrameCheck::Name(verdict), detail);
+						return;
+					}
 					if (!a_coc) {
 						logger::info("camera: framing: {}: the new shot: {} ({}); Cinematic OStim Camera stopped filming; left alone", a_where, FrameCheck::Name(verdict), detail);
 						return;
