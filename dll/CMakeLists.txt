@@ -157,7 +157,6 @@ add_commonlibsse_plugin(${PROJECT_NAME}
 		src/Framing.cpp
 		src/EndPlacement.cpp
 		src/Warmth.cpp
-		src/GiverMarkers.cpp
 		src/Dispatcher.cpp
 		src/Test.cpp
 		src/Characters.cpp

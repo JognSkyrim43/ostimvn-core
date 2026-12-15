@@ -230,15 +230,6 @@
           }
         },
         {
-          "id": "bQuestGiverMarkers:Stories",
-          "text": "Marker over story givers",
-          "type": "toggle",
-          "help": "A small marker above people who offer a [VN] story topic right now.",
-          "valueOptions": {
-            "sourceType": "ModSettingBool"
-          }
-        },
-        {
           "type": "empty"
         },
         {
