@@ -30,6 +30,7 @@
 #include "ReplayCast.h"
 #include "ReplayRules.h"
 #include "StoryLifetime.h"
+#include "StoryEquips.h"
 #include "OStimVN_OStimAPI.h"
 
 #ifdef GetObject
@@ -68,6 +69,8 @@ namespace OSV::Scene
 		inline std::map<std::pair<RE::FormID, std::string>, json> g_overrides;
 		struct PartialClothes { std::uint32_t off = 0, on = 0; };
 		inline std::map<RE::FormID, PartialClothes> g_partialClothes;
+		// the playing story's equip objects still on, per actor: put back after a positions migration (StoryEquips.h)
+		inline StoryEquips::Ledger   g_equips;
 		inline bool                  g_owned = false;       // the running player thread was started through OStim VN
 		inline std::map<std::string, std::uint32_t> g_roles;          // the cast bound to the thread's actors: role -> FormID (state.roles)
 		// watch stories: the thread holds only NPCs and the player watches (BindWatch, docs/api.md section 12)

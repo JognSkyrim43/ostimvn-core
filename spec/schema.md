@@ -61,7 +61,11 @@ and put `"positions": ["guide", "player"]` on the beat where the guide takes ove
 The order applies before the beat's scene and follows the chosen path until another beat changes it.
 A change fades through an OStim thread migration: OStim NG can't reorder a running thread, so it stops the thread
 and starts a new one on the same node, furniture and speed. The story and role bindings continue, and Cinematic
-OStim Camera films on across it (OStim VN keeps the old thread's end from reaching its key script). A refused
+OStim Camera films on across it (OStim VN keeps the old thread's end from reaching its key script). The new thread
+gets back the faces, the partial clothes and the story's equip objects: every `equip` type a beat put on and no later
+`unequip` took off goes back on the same actor (matched by actor, not by slot), and the log says
+`migration: re-applied N equip(s)`. A beat that equips the same type again needs no workaround: an item already on
+stays one item. The list starts empty with each story (and each replay) and is dropped at its end. A refused
 change logs a warning and leaves the order alone. A scene with the roles already mirrored (a `_Reversed` scene)
 avoids the migration and its fade altogether.
 
