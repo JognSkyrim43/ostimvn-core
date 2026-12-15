@@ -651,16 +651,30 @@ namespace OSV::Framing
 			logger::info("camera: framing: {}: Cinematic OStim Camera's shot is left as it is ({}); not checked again on this page", a_where, a_why);
 		}
 
+		// why a check of page a_seq is dropped (nullptr: it goes on)
+		const char* Dropped(std::uint64_t a_seq)
+		{
+			if (!Scene::Active()) return "the scene ended";
+			if (a_seq != g_seq) return "the page moved on";
+			if (g_actedThisPage) return "the page's camera was acted on already";
+			return nullptr;
+		}
+
 		// a_attempt 0 and 1: the page's own checks (a choice, an end, an effect, a transition), a moment after it shows and
 		// once more. From kFirstWatch on: Cinematic OStim Camera's later cuts, every kWatchMs while the page is up (any
 		// page while COC is installed); a watch acts only on two bad checks in a row and only on COC's shot.
 		void Check(std::uint64_t a_seq, std::string a_beat, std::string a_why, int a_attempt)
 		{
-			if (a_seq != g_seq || g_actedThisPage || !Scene::Active()) return;
-			const auto cam = RE::PlayerCamera::GetSingleton();
-			if (!cam) return;
 			const bool watch = a_attempt >= kFirstWatch;
 			const auto where = fmt::format("{} '{}'", a_why.empty() ? "page" : a_why, a_beat);
+			// the page's own checks end with a line whatever happens (02 F's 'invitation' and 'supper', 2026-12-15, logged
+			// "checked again in 3.1 s", then the next page came first and the log just stopped); the watch stays quiet
+			const auto drop = [where, watch, a_attempt](const char* a_reason) {
+				if (!watch) logger::info("camera: framing: {}: {} wasn't taken: {}", where, a_attempt == 0 ? "the look" : "the second look", a_reason);
+			};
+			if (const auto why = Dropped(a_seq)) return drop(why);
+			const auto cam = RE::PlayerCamera::GetSingleton();
+			if (!cam) return drop("no player camera");
 			const auto next = [a_seq, a_beat, a_why, a_attempt]() {
 				// a transition gets its second look (its clip has settled by then); only COC's cuts are watched after that
 				if (a_why == "transition" ? a_attempt != 0 : !CocLoaded() || a_attempt >= kWatchLast) return;
@@ -671,7 +685,7 @@ namespace OSV::Framing
 				if (!watch) logger::info("camera: framing: {}: the camera selector shows an actor's eyes; left alone", where);
 				return;
 			}
-			if (Camera::WatchState() != "none") return;   // a seat's own shot
+			if (Camera::WatchState() != "none") return drop("a seat's own shot is on screen");
 			if (const auto ago = NowMs() - g_handAt.load(); ago < kHandQuietMs) {
 				if (!watch) logger::info("camera: framing: {}: the player moved the camera {:.1f} s ago; left alone", where, ago / 1000.0);
 				g_badStreak = 0;
@@ -679,8 +693,8 @@ namespace OSV::Framing
 				return;
 			}
 			const bool first = FirstPerson(cam);
-			JudgeThen(Scene::Actors(), first, MinFaceY(a_why), [a_seq, a_beat, a_why, a_attempt, first, where, watch, next](FrameCheck::Verdict verdict, std::string detail, [[maybe_unused]] int score) {
-				if (a_seq != g_seq || g_actedThisPage || !Scene::Active()) return;
+			JudgeThen(Scene::Actors(), first, MinFaceY(a_why), [a_seq, a_beat, a_why, a_attempt, first, where, watch, next, drop](FrameCheck::Verdict verdict, std::string detail, [[maybe_unused]] int score) {
+				if (const auto why = Dropped(a_seq)) return drop(why);
 				const auto cam = RE::PlayerCamera::GetSingleton();
 				if (verdict == FrameCheck::Verdict::Good || verdict == FrameCheck::Verdict::NoActors) {
 					g_badStreak = 0;
@@ -707,7 +721,10 @@ namespace OSV::Framing
 				}
 				g_actedThisPage = true;
 				CocFilming([a_seq, where, verdict, detail, watch](bool a_coc) {
-					if (a_seq != g_seq) return;
+					if (a_seq != g_seq) {
+						if (!watch) logger::info("camera: framing: {}: {} ({}); the page moved on before it was acted on", where, FrameCheck::Name(verdict), detail);
+						return;
+					}
 					const auto c = RE::PlayerCamera::GetSingleton();
 					if (a_coc) {   // a new shot when this build can be asked for one (looked at again), else COC's shot is left
 						logger::info("camera: framing: {}: {} ({}; {}); Cinematic OStim Camera is filming", where, FrameCheck::Name(verdict), StateName(c), detail);
@@ -719,7 +736,7 @@ namespace OSV::Framing
 						return;
 					}
 					logger::info("camera: framing: {}: {} ({}; {}); the story shot for this page", where, FrameCheck::Name(verdict), StateName(c), detail);
-					Shoot(a_seq);
+					if (!Shoot(a_seq)) logger::info("camera: framing: {}: no story shot was placed (the page moved on, or no camera or actors)", where);
 				});
 			});
 		}
