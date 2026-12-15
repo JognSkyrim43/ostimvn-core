@@ -69,6 +69,61 @@ int main()
 	if (!WaterHides(102.0f, 140.0f, 100.0f) || !WaterHides(140.0f, 95.0f, 100.0f) || WaterHides(140.0f, 120.0f, 100.0f)) return 42;
 	if (WaterHides(102.0f, 140.0f, -std::numeric_limits<float>::infinity())) return 43;
 
+	// the depth buffer: a value back to a distance, standard and reversed, and the two told apart
+	{
+		const float n = 15.0f, f = 10000.0f;
+		const auto stdZ = [&](float w) { return f / (f - n) * (1.0f - n / w); };
+		const auto revZ = [&](float w) { return (n * f / w - n) / (f - n); };
+		const auto about = [](std::optional<float> v, float w) { return v && std::abs(*v - w) < 0.5f; };
+		if (!about(LinearDepth(stdZ(200.0f), n, f, false), 200.0f) || !about(LinearDepth(stdZ(40.0f), n, f, false), 40.0f)) return 50;
+		if (!about(LinearDepth(revZ(200.0f), n, f, true), 200.0f) || !about(LinearDepth(revZ(900.0f), n, f, true), 900.0f)) return 51;
+		// read the wrong way, an actor 200 units away lands nowhere near itself (the anchors pick the way)
+		if (const auto w = LinearDepth(stdZ(200.0f), n, f, true); w && Classify(*w, 200.0f) == DepthAt::Itself) return 52;
+		if (const auto w = LinearDepth(revZ(200.0f), n, f, false); w && Classify(*w, 200.0f) == DepthAt::Itself) return 53;
+		// the game's projection fitted on two points along the view axis reads a third
+		const auto fit = FitDepth(stdZ(100.0f), 100.0f, stdZ(1000.0f), 1000.0f);
+		if (!fit || !about(LinearDepth(stdZ(300.0f), *fit), 300.0f)) return 54;
+		if (FitDepth(0.5f, 100.0f, 0.5f, 101.0f)) return 55;   // too close in depth to tell
+		// texture rows run from the top, projection y from the bottom
+		if (PixelOf(0.0f, 1.0f, 1920, 1080) != std::pair<std::uint32_t, std::uint32_t>{ 0, 0 }) return 56;
+		if (PixelOf(1.0f, 0.0f, 1920, 1080) != std::pair<std::uint32_t, std::uint32_t>{ 1919, 1079 }) return 57;
+		if (PixelOf(0.5f, 0.75f, 1920, 1080).second != 270) return 58;
+	}
+	// a face's five readings: a curtain or a tapestry well in front covers it; the actor's own hair or an arm on one or two
+	// probes doesn't; a face not drawn there (the wall behind) is unknown, never covered
+	{
+		const float e[kProbes] = { 250, 250, 250, 250, 250 };
+		const float curtain[kProbes] = { 80, 82, 79, 81, 80 }, hair[kProbes] = { 240, 238, 245, 250, 242 }, arm[kProbes] = { 200, 205, 250, 248, 251 };
+		const float wall[kProbes] = { 900, 900, 905, 899, 902 };
+		if (Look(curtain, e) != DepthLook::Covered) return 60;
+		if (Look(hair, e) != DepthLook::Clear) return 61;
+		if (Look(arm, e) == DepthLook::Covered) return 62;
+		if (Look(wall, e) != DepthLook::Unknown) return 63;
+	}
+	// the depth look folded into the line checks
+	{
+		auto covered = partner;
+		ApplyDepth(covered, DepthLook::Covered, DepthLook::Unknown);   // W 03b: the canopy curtain, no collision, called good
+		if (Judge({ covered, player }, false) != Verdict::PartnerCovered) return 64;
+		auto ghost = walled;                                            // a collision box the frame doesn't draw in front of the face
+		ApplyDepth(ghost, DepthLook::Clear, DepthLook::Unknown);
+		if (Judge({ ghost, player }, false) != Verdict::Good) return 65;
+		auto wet = walled;                                              // the water's surface stays the line test's call
+		wet.headWater = true;
+		ApplyDepth(wet, DepthLook::Clear, DepthLook::Unknown);
+		if (Judge({ wet, player }, false) != Verdict::PartnerBehindThing) return 66;
+		auto behindHead = behind;                                       // another head a few units in front reads as "itself"
+		ApplyDepth(behindHead, DepthLook::Clear, DepthLook::Unknown);
+		if (Judge({ behindHead, player }, false) != Verdict::PartnerBehindHead) return 67;
+		auto me = player;                                               // the player's head and chest behind a bedpost
+		ApplyDepth(me, DepthLook::Covered, DepthLook::Covered);
+		if (Judge({ partner, me }, false) != Verdict::PlayerOut) return 68;
+		auto offScreen = partner;                                       // out of frame stays out of frame
+		offScreen.headInView = false;
+		ApplyDepth(offScreen, DepthLook::Covered, DepthLook::Unknown);
+		if (Judge({ offScreen, player }, false) != Verdict::PartnerOut) return 69;
+	}
+
 	// placement: overlap, and the nearest ring first with the preferred side first
 	if (!Overlaps({ 0, 0, 0 }, { 13, 0, 5 }) || Overlaps({ 0, 0, 0 }, { 60, 0, 0 }) || Overlaps({ 0, 0, 0 }, { 5, 0, 200 })) return 20;
 	const auto spots = Candidates({ 0, 0, 0 }, { 1, 0, 0 });

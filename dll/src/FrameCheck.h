@@ -13,11 +13,15 @@
 // (WaterHides). A partner's face behind another actor's head, shoulders or torso is a fault (BodyHides): the U playtest's 07
 // filmed the back of the player's head for whole pages, and the Havok line test went through it (actors' heads and hair
 // have no collision a line can hit) and called the shot good.
+// The depth buffer (Depth.cpp; DepthLook below) adds what no line sees: a curtain, a tapestry, hair or clutter drawn well in
+// front of a face covers it (PartnerCovered). When the buffer can't be read on a setup, the lines alone decide.
 // Placement: candidate spots around the player, nearest first, filtered by the game side (ground, walls, actors).
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <optional>
+#include <utility>
 #include <vector>
 
 namespace OSV::FrameCheck
@@ -155,6 +159,94 @@ namespace OSV::FrameCheck
 		return CameraAtWaterLine(a_camZ, a_water) || (a_camZ > a_water) != (a_faceZ > a_water);
 	}
 
+	// ---- the depth buffer: what the rendered frame shows at a face (Depth.cpp reads the pixels)
+	// Havok lines miss what has no collision: curtains, tapestries, hair, small clutter at the lens. The rendered frame's
+	// depth at the face's pixels does not: a surface well nearer than the face covers it. Each face is read at its middle
+	// and four points around it (kProbeSpread units right, left, up and down); a majority decides.
+	inline constexpr float kProbeSpread = 6.0f;
+	inline constexpr float kDepthBehind = 15.0f;   // a reading this far behind the point: nothing of the actor drawn there
+	inline constexpr int   kProbes = 5;
+
+	// the depth buffer's value (0..1) as a distance along the view axis. a_reversed: 1 at the near plane, 0 at the far
+	// one (some renderers and post-process injectors flip it). nullopt: the value isn't a depth between the planes.
+	inline std::optional<float> LinearDepth(float a_d, float a_near, float a_far, bool a_reversed)
+	{
+		if (!std::isfinite(a_d) || !(a_near > 0.0f) || !(a_far > a_near)) return std::nullopt;
+		const float den = a_reversed ? a_near + a_d * (a_far - a_near) : a_far - a_d * (a_far - a_near);
+		if (!(den > 0.0f)) return std::nullopt;
+		return a_near * a_far / den;
+	}
+
+	// a point's pixel in a a_width x a_height texture; projection y runs from 0 at the bottom, texture rows from the top
+	inline std::pair<std::uint32_t, std::uint32_t> PixelOf(float a_x, float a_y, std::uint32_t a_width, std::uint32_t a_height)
+	{
+		const auto clampTo = [](float v, std::uint32_t n) {
+			return static_cast<std::uint32_t>(std::clamp(v * static_cast<float>(n), 0.0f, static_cast<float>(n - 1)));
+		};
+		return { clampTo(a_x, a_width), clampTo(1.0f - a_y, a_height) };
+	}
+
+	// one reading (linear) against the depth the point itself would have: nearer by kBlockGap or more is something in
+	// front of it (an arm or the actor's own hair stays under that); within the band it is the actor; farther, nothing
+	// of the actor is drawn there
+	enum class DepthAt { Covered, Itself, Beyond };
+	inline DepthAt Classify(float a_read, float a_expect)
+	{
+		if (a_read < a_expect - kBlockGap) return DepthAt::Covered;
+		if (a_read > a_expect + kDepthBehind) return DepthAt::Beyond;
+		return DepthAt::Itself;
+	}
+
+	// what the depth buffer says about one face (kProbes readings): a majority covered, a majority the face, else unknown
+	enum class DepthLook { Unknown, Clear, Covered };
+	inline DepthLook Look(const float* a_read, const float* a_expect, int a_n = kProbes)
+	{
+		int covered = 0, itself = 0;
+		for (int i = 0; i < a_n; ++i) {
+			const auto c = Classify(a_read[i], a_expect[i]);
+			covered += c == DepthAt::Covered;
+			itself += c == DepthAt::Itself;
+		}
+		if (covered * 2 > a_n) return DepthLook::Covered;
+		if (itself * 2 > a_n) return DepthLook::Clear;
+		return DepthLook::Unknown;
+	}
+
+	// The game's own projection as a depth curve, when the frustum's planes aren't the ones the renderer used: a perspective
+	// projection's depth is z = a + b / w (w the distance along the view axis), so two points' projected z and w give a and
+	// b. nullopt: the points are too close in depth to tell.
+	struct DepthFit
+	{
+		float a = 0, b = 0;
+	};
+	inline std::optional<DepthFit> FitDepth(float a_z1, float a_w1, float a_z2, float a_w2)
+	{
+		if (!(std::abs(a_w1 - a_w2) > 5.0f) || !(a_w1 > 0.0f) || !(a_w2 > 0.0f)) return std::nullopt;
+		const float a = (a_z1 * a_w1 - a_z2 * a_w2) / (a_w1 - a_w2);
+		const float b = a_z1 * a_w1 - a * a_w1;
+		if (!std::isfinite(a) || !std::isfinite(b) || std::abs(b) < 1e-6f) return std::nullopt;
+		return DepthFit{ a, b };
+	}
+	inline std::optional<float> LinearDepth(float a_d, const DepthFit& a_fit)
+	{
+		const float den = a_d - a_fit.a;
+		if (!std::isfinite(a_d) || std::abs(den) < 1e-9f) return std::nullopt;
+		const float w = a_fit.b / den;
+		if (!(w > 0.0f) || !std::isfinite(w)) return std::nullopt;
+		return w;
+	}
+
+	// Is the buffer read the right way? Anchors are points on the actors (each face's and chest's middle): the buffer is
+	// trusted only once some anchor reads as itself. a_linear: the anchors' readings with one way of reading; returns how
+	// many read as themselves.
+	inline int AnchorsMatching(const std::vector<std::optional<float>>& a_linear, const std::vector<float>& a_expect)
+	{
+		int n = 0;
+		for (std::size_t i = 0; i < a_linear.size() && i < a_expect.size(); ++i)
+			if (a_linear[i] && Classify(*a_linear[i], a_expect[i]) == DepthAt::Itself) ++n;
+		return n;
+	}
+
 	// what one actor shows (the game side fills the line checks)
 	struct ActorSight
 	{
@@ -164,9 +256,25 @@ namespace OSV::FrameCheck
 		float nearestBone = 1e9f;   // the camera's distance to the nearest of the actor's bones
 		bool  headBlocked = false;  // the face is behind another actor's head, shoulders or torso (BodyHides)
 		bool  headWalled = false;   // the face is behind a wall, furniture (StaticHides) or the water's surface (WaterHides)
+		bool  headWater = false;    // ... of which the water's surface
+		bool  headCovered = false;  // the depth buffer: something drawn well in front of the face
 	};
 
-	enum class Verdict { Good, InsideActor, Walled, PartnerOut, PartnerBehindHead, PartnerBehindThing, PlayerOut, NoActors };
+	// The depth buffer's look at a face and chest folded into the line checks. Covered: the face is hidden (a partner's)
+	// or out of frame (the player's head or chest). Clear: a Havok hit "in front of the face" was a collision shape not
+	// drawn there, so it no longer hides the face. A Clear never cancels BodyHides: another actor's head a few units in
+	// front of the face reads as "itself" too.
+	inline void ApplyDepth(ActorSight& a_s, DepthLook a_head, DepthLook a_chest)
+	{
+		if (a_s.headInView && a_head == DepthLook::Covered) {
+			if (a_s.player) a_s.headInView = false;
+			else a_s.headCovered = true;
+		}
+		if (a_s.headInView && a_head == DepthLook::Clear && a_s.headWalled && !a_s.headWater) a_s.headWalled = false;
+		if (a_s.player && a_s.chestInView && a_chest == DepthLook::Covered) a_s.chestInView = false;
+	}
+
+	enum class Verdict { Good, InsideActor, Walled, PartnerOut, PartnerBehindHead, PartnerBehindThing, PlayerOut, NoActors, PartnerCovered };
 
 	inline const char* Name(Verdict a_v)
 	{
@@ -178,6 +286,7 @@ namespace OSV::FrameCheck
 		case Verdict::PartnerBehindHead: return "a partner's face is behind another actor's head or body";
 		case Verdict::PartnerBehindThing: return "a partner's face is behind furniture, a wall or the water's surface";
 		case Verdict::PlayerOut: return "the player is out of frame";
+		case Verdict::PartnerCovered: return "a partner's face is covered on screen (the depth buffer: something drawn in front of it)";
 		default: return "no actors";
 		}
 	}
@@ -196,6 +305,8 @@ namespace OSV::FrameCheck
 			if (!a.player && a.headBlocked) return Verdict::PartnerBehindHead;
 		for (const auto& a : a_actors)
 			if (!a.player && a.headWalled) return Verdict::PartnerBehindThing;
+		for (const auto& a : a_actors)
+			if (!a.player && a.headCovered) return Verdict::PartnerCovered;
 		if (!a_firstPerson)
 			for (const auto& a : a_actors)
 				if (a.player && !(a.headInView || a.chestInView)) return Verdict::PlayerOut;

@@ -6,8 +6,10 @@ namespace OSV
 	// the view should show the actors. A transition clip is checked too: a bad first look is only logged, a bad second look a
 	// few seconds later is acted on. So is the first page after a join or swap (Joined). A moment after such a page
 	// shows, the rendered camera is checked (FrameCheck.h: every partner's face in frame, the player in frame, the camera
-	// not inside a body). When it shows nothing:
-	//  - Cinematic OStim Camera is filming: it is asked for a new shot (Camera::CutNow) when its build can be; else it is
+	// not inside a body, no face covered: line tests plus the rendered frame's depth at each face, Depth.h, when it reads).
+	// When it shows nothing:
+	//  - Cinematic OStim Camera is filming: it is asked for a new shot (Camera::CutNow) when its build can be, and that shot
+	//    is checked once more about a second later (at most 2 asks a page); still bad, or no CutNow in its build: it is
 	//    stopped, OStim VN's story shot (below) takes the view across pages, and COC films again (CinematicOStimCamera.Start)
 	//    as soon as OStim's scene moves to another node. The T playtest: COC filmed a painting, vials or the floor of a
 	//    bath for whole stories and nothing happened.
@@ -27,9 +29,10 @@ namespace OSV
 		void SceneEnd();                                                       // the scene ended or a game loads
 		void SceneMoved(const std::string& a_sceneId);                         // OStim's scene node now: a shot in place of COC's ends
 		void Joined();                                                         // the player's scene came from a join or swap: its first page is checked
-		// the rendered camera judged on a_actors as a page is (FrameCheck.h): true when it shows them; a_said: the verdict
-		// and what each actor shows. The seat's own shot checks itself with it (Camera.cpp).
-		bool OnScreen(const std::vector<RE::Actor*>& a_actors, std::string& a_said);
+		// the rendered camera judged on a_actors as a page is (FrameCheck.h, with the depth buffer when it reads): a_then(true)
+		// when it shows them, with the verdict and what each actor shows; a frame or two later (the depth read), game thread.
+		// The seat's own shot checks itself with it (Camera.cpp).
+		void OnScreen(const std::vector<RE::Actor*>& a_actors, std::function<void(bool, std::string)> a_then);
 		// the partners of the player's last story scene (kept past its end, for the placement after it)
 		std::vector<RE::ActorHandle> LastPartners();
 	}
