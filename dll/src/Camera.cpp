@@ -752,17 +752,19 @@ namespace OSV::Camera
 				SeatShot(false, a_used);
 				return;
 			}
-			std::string said;
-			if (Framing::OnScreen(Scene::Actors(), said)) {
-				logger::info("camera: seat: the shot on screen: {}", said);
-				return;
-			}
-			if (a_used + 1 >= kSeatSpots) {
-				logger::warn("camera: seat: the shot on screen: {}; no more spots tried", said);
-				return;
-			}
-			logger::info("camera: seat: the shot on screen: {}; the next spot", said);
-			SeatShot(false, a_used + 1);
+			Framing::OnScreen(Scene::Actors(), [a_seq, a_used](bool a_good, std::string said) {
+				if (g_wseq != a_seq || g_wmode != WMode::Shoulder || !g_seated) return;
+				if (a_good) {
+					logger::info("camera: seat: the shot on screen: {}", said);
+					return;
+				}
+				if (a_used + 1 >= kSeatSpots) {
+					logger::warn("camera: seat: the shot on screen: {}; no more spots tried", said);
+					return;
+				}
+				logger::info("camera: seat: the shot on screen: {}; the next spot", said);
+				SeatShot(false, a_used + 1);
+			});
 		}
 
 		// main: the NPCs, from beside or above the seated player (MainShotFree; a third-person orbit over the shoulder

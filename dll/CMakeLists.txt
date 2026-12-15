@@ -155,6 +155,7 @@ add_commonlibsse_plugin(${PROJECT_NAME}
 		src/Camera.cpp
 		src/Pov.cpp
 		src/Framing.cpp
+		src/Depth.cpp
 		src/EndPlacement.cpp
 		src/Warmth.cpp
 		src/GiverMarkers.cpp
