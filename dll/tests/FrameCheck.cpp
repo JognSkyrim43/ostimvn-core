@@ -29,6 +29,17 @@ int main()
 	if (Judge({ partner, away }, true) != Verdict::Good) return 15;
 	if (Judge({}, false) != Verdict::NoActors) return 16;
 	if (Judge({ partner, player }, false, true) != Verdict::Walled) return 17;   // 04: a textured plane across the view
+	auto behind = partner;
+	behind.headBlocked = true;                              // U 07: the back of the player's head fills the frame
+	if (Judge({ behind, player }, false) != Verdict::PartnerBehindHead) return 19;
+
+	// U 07: the camera 45 units behind the player's head, the partner's face 25 units past it, a little to the side
+	if (!HeadHides({ 0, -45, 160 }, { 0, 0, 160 }, { 6, 25, 158 })) return 30;
+	// a side view of the same pair: both faces clear
+	if (HeadHides({ 170, 12, 165 }, { 0, 0, 160 }, { 6, 25, 158 })) return 31;
+	// the far head never hides the near one, and a head beside the line doesn't hide
+	if (HeadHides({ 0, -45, 160 }, { 6, 25, 158 }, { 0, 0, 160 })) return 32;
+	if (HeadHides({ 0, -150, 160 }, { 0, 0, 160 }, { 40, 30, 160 })) return 33;
 
 	// placement: overlap, and the nearest ring first with the preferred side first
 	if (!Overlaps({ 0, 0, 0 }, { 13, 0, 5 }) || Overlaps({ 0, 0, 0 }, { 60, 0, 0 }) || Overlaps({ 0, 0, 0 }, { 5, 0, 200 })) return 20;

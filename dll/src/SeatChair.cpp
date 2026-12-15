@@ -15,7 +15,9 @@ namespace OSV::Scene
 	{
 		using namespace std::chrono_literals;
 		constexpr std::array<RE::FormID, 2> kChairBases{ 0x06B691, 0x0B9C04 };   // Skyrim.esm NobleChair01, CommonChair02
-		constexpr float kMinFromCast = 170.0f, kMaxFromCast = 380.0f;
+		// from the first cast actor: never nearer than kMinFromCast, so the chair stands outside a ring or circle the scene
+		// sits in (the U playtest's 07b conjured one 170 units away, inside the candles, beside the pair)
+		constexpr float kMinFromCast = 280.0f, kMaxFromCast = 400.0f;
 
 		RE::FormID              g_chair = 0;      // the conjured chair now (0: none)
 		std::uint64_t           g_chairSeq = 0;

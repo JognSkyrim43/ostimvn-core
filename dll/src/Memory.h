@@ -223,6 +223,40 @@ namespace OSV::Memory
 		return { true, true, {}, {} };
 	}
 
+	// SkyrimNet's Global AI switch as its own config file has it (Data/SKSE/Plugins/SkyrimNet/config/SkyrimNet.yaml):
+	// "general:" at the top level, then an indented "globalAIEnabled: true|false" before the next top-level key.
+	// nullopt when the file has no such line (then the API's answer decides).
+	inline std::optional<bool> GlobalAiFromYaml(const std::string& a_yaml)
+	{
+		bool inGeneral = false;
+		std::size_t pos = 0;
+		while (pos <= a_yaml.size()) {
+			auto end = a_yaml.find('\n', pos);
+			if (end == std::string::npos) end = a_yaml.size();
+			std::string line = a_yaml.substr(pos, end - pos);
+			pos = end + 1;
+			if (!line.empty() && line.back() == '\r') line.pop_back();
+			if (const auto hash = line.find('#'); hash != std::string::npos) line.erase(hash);
+			const auto first = line.find_first_not_of(" \t");
+			if (first == std::string::npos) continue;
+			const auto last = line.find_last_not_of(" \t");
+			const std::string body = line.substr(first, last - first + 1);
+			if (first == 0) {
+				inGeneral = body == "general:";
+				continue;
+			}
+			if (!inGeneral || !body.starts_with("globalAIEnabled:")) continue;
+			auto value = body.substr(16);
+			value.erase(0, value.find_first_not_of(" \t"));
+			if (value.size() >= 2 && (value.front() == '"' || value.front() == '\'') && value.back() == value.front())
+				value = value.substr(1, value.size() - 2);
+			if (value == "true" || value == "True" || value == "TRUE") return true;
+			if (value == "false" || value == "False" || value == "FALSE") return false;
+			return std::nullopt;
+		}
+		return std::nullopt;
+	}
+
 	// Once per story run: the run id (else the script and scene epoch) is remembered for the session's last runs.
 	class OncePerRun
 	{

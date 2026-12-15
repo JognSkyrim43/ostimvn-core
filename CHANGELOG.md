@@ -6,7 +6,10 @@
 - Fixed: "Snap to nearby bed" missed beds a few steps away: bedding or a canopy on the bed counted as a wall, and an NPC's own bed counted as taken because their sleep package reserves it. Stories now start on the player's bed in the Hall of Attainment and on Colette's bed.
 - Added: `OStimVN.SetNextFurniture(ref)`: a story mod can name the bed (or other furniture) the next start uses.
 - Fixed: In Russian, the choice header "What do you do?" and the seated watch's "You, seated" were in English (all panel languages now have them).
-- Fixed: OStim VN no longer sends story memories to SkyrimNet while SkyrimNet's Global AI is off, or in an automated playtest (`[Dev] Testing = 1` or `OSTIMVN_TESTING=1`).
+- Fixed: OStim VN no longer sends story memories to SkyrimNet while SkyrimNet's Global AI is off, or in an automated playtest (`[Dev] Testing = 1` or `OSTIMVN_TESTING=1`). The first version of this fix asked SkyrimNet for the switch under the wrong name and always got "on"; it now reads SkyrimNet's own config file and asks its API under the right name.
+- Fixed: The story camera now notices when a face is hidden behind another actor's head (it saw through heads before and called such shots good), checks a transition page again a few seconds in and fixes the view if no one is still in frame, and checks the first page after a swap or join. After a swap, Cinematic OStim Camera films your new scene even when it couldn't film the watch before it.
+- Fixed: A seated watch with `setup.seat.summon` looks for a chair a little farther out before it conjures one, and a conjured chair stands at least 280 units from the scene (one appeared inside a summoning circle, next to the couple).
+- Fixed: The panel's "Story:" before the title is translated (Russian, German, French, Spanish, Polish, Ukrainian).
 - Fixed: The game no longer crashes about a second after a conjured creature (`summon`, e.g. a werewolf) leaves at the end of a story. The creature is disabled first and removed a few seconds later.
 - Fixed: In a watch story the "You" portrait now matches your character's sex (a male watcher got a female portrait).
 - Fixed: Back no longer plays an undressing animation again on actors who have already taken those clothes off. It goes to where that animation ended. Back still doesn't put clothes back on.
