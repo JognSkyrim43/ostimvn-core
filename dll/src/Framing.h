@@ -9,7 +9,7 @@ namespace OSV
 	// not inside a body, no face covered: line tests plus the rendered frame's depth at each face, Depth.h, when it reads).
 	// When it shows nothing:
 	//  - Cinematic OStim Camera is filming: it is asked for a new shot (Camera::CutNow) when its build can be, and that shot
-	//    is checked once more about a second later; still bad, it is asked again (at most 2 asks a page). After that, or
+	//    is checked once more about a second later; still bad, it is asked again (at most 4 asks a page). After that, or
 	//    with no CutNow in its build, COC's shot is left as it is and logged: OStim VN never stops Cinematic OStim Camera
 	//    (the user's rule). The verdicts stay in the log, which is how playtests measure COC's shots.
 	//  While COC is installed, every page (not only those above) is also watched every few seconds for COC's later cuts
