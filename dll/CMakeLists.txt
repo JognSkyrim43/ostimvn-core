@@ -156,6 +156,7 @@ add_commonlibsse_plugin(${PROJECT_NAME}
 		src/Pov.cpp
 		src/Framing.cpp
 		src/Depth.cpp
+		src/LoadGuard.cpp
 		src/EndPlacement.cpp
 		src/Warmth.cpp
 		src/Dispatcher.cpp
