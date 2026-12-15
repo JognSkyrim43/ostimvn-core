@@ -399,7 +399,7 @@ A standing ending on a bed still replays on that bed. A story with no opening no
 If enabled, bystander privacy applies throughout a private replay. If the opening move fails,
 Finish stays available. Replay skips the story's entry conditions. Requirements on lines, choices and routes
 read current game state, including the flags after the
-original story's end effects. A quest start's `onEnd` and ending-specific effects run once for the original ending.
+original story's end effects, with the replay's own choices on top (below). A quest start's `onEnd` and ending-specific effects run once for the original ending.
 A replayed ending closes the scene, including an ending that normally leads into `then`. Scene playback and temporary
 actor presentation still run during rehearsal.
 
@@ -412,14 +412,21 @@ A replay looks like the first play and changes no story state. Per event kind:
 | `OSV_Back` | `OSV_ReplayBack` (`script:beat`) |
 | `OSV_Choice`, the last-choice write | nothing |
 | `OSV_ScriptEnd`, `OSV_ScriptRunEnd`, the story's own `sets`, `onEnd` | `OSV_ReplayEnd` (strArg the script id; numArg 1 = the replay reached its end, 0 = it stopped first) |
-| beat and choice `sets` | only effect arguments: flags with a dot-separated part `fx` (`mymod.fx.actor`, `fx.anchor`) |
+| beat and choice `sets` | effect arguments (flags with a dot-separated part `fx`: `mymod.fx.actor`, `fx.anchor`) as on the first play; every other flag only for this replay (below) |
 
 So a story mod keeps its quest logic (stages, rewards, journal, counters) on the story events and its visual effects
 (wards, overlays, shaders, body changes, invisibility) on both: register the effect handler for `OSV_Beat` and
 `OSV_ReplayBeat`, reset the effects on `OSV_ReplayStart` (the first run's end may have left them on) and clear them on
 `OSV_ReplayEnd` as on `OSV_ScriptEnd`. An effect that takes its target from a flag gets it from an `fx` flag the beat
-sets: those are applied on a replay too, before the beat's event, while every other flag keeps the value the first run
-left (lines, routes and choices read those). The rule is in `dll/src/ReplayRules.h`.
+sets: those are applied on a replay too, before the beat's event.
+
+Every other flag a replay's beat or choice sets is the replay's own. The replay's requirements on lines, choices and
+routes see it first, then the saved value, so a different choice in the replay plays its own route (a choice that sets
+`mymod.route` to 2 reaches the beats that require it, even when the first run left 1). The saved flags never change:
+after the replay, or when it stops early, every story flag, done flag and booking has the first run's value again and
+the replay's own are dropped. Back in a replay restores the replay's own flags the same way. Papyrus doesn't see a
+replay's own flags: `OStimVN.GetFlag` and quest dialogue conditions read the saved values during a replay too, so an
+effect that must follow the replay's choice reads an `fx` flag. The rule is in `dll/src/ReplayRules.h`.
 
 ### Then: one evening, several stories, other furniture
 

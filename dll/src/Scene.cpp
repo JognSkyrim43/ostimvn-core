@@ -109,6 +109,7 @@ namespace OSV::Scene
 		{
 			g_replayCast.clear();
 			g_replaying = false;
+			g_replayFlags.Clear();
 			g_script = a_script;
 			PublishScript();
 			g_scriptRun = std::move(a_run);

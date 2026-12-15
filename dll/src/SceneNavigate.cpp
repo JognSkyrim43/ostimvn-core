@@ -220,6 +220,7 @@ namespace OSV::Scene
 					Quests::StopStoryEscort();
 					g_replaying = true;
 					g_replayEndSent = false;
+					g_replayFlags.Clear();
 					g_replayCast.clear();
 					Bystanders::Tick(g_script);
 					landed["replaying"] = true;
@@ -246,6 +247,8 @@ namespace OSV::Scene
 		if (send == ReplayRules::Send::None) return;
 		if (send == ReplayRules::Send::End) {
 			if (std::exchange(g_replayEndSent, true)) return;
+			if (g_replayFlags.Size()) logger::info("replay: its {} own flag(s) dropped", g_replayFlags.Size());
+			g_replayFlags.Clear();
 			Scripts::SendEvent(ReplayRules::EventName(send), a_script, a_completed ? 1.0f : 0.0f);
 			return;
 		}
@@ -261,7 +264,24 @@ namespace OSV::Scene
 		}
 		std::map<std::string, RE::Actor*> roles;
 		for (const auto& [r, f] : g_roles) roles[r] = RE::TESForm::LookupByID<RE::Actor>(f);
-		a_result = Scripts::CheckRequirements(a_script, a_list, roles);
+		if (g_replaying && !g_replayEndSent) {
+			// a replay's conditions see its own choices first (ReplayRules::FlagOverlay), then the saved flags
+			a_result = Scripts::CheckRequirements(a_script, a_list, roles,
+				[](const std::string& a_key) { return g_replayFlags.Read(a_key, Scripts::GetFlag); });
+		} else {
+			a_result = Scripts::CheckRequirements(a_script, a_list, roles);
+		}
 		return true;
+	}
+
+	json ReplaySets(const json& a_sets)
+	{
+		// effect arguments to the saved flags (the story mod's effects read them in Papyrus with the next beat's event);
+		// the rest only to the replay's own flags, which its conditions read (CheckRequirements)
+		if (!g_replaying || g_replayEndSent) return Scripts::ApplySets(ReplayRules::EffectArguments(a_sets));
+		const auto before = ReplayRules::ApplyReplaySets(a_sets, g_replayFlags,
+			[](const json& a_fx) { return Scripts::ApplySets(a_fx); }, Scripts::GetFlag);
+		if (const auto n = ReplayRules::StoryFlags(a_sets).size()) logger::info("replay: {} story flag(s) set for this replay only", n);
+		return before;
 	}
 }

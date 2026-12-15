@@ -13,7 +13,9 @@ namespace OSV
 		json        All();                          // { id: script (+ "pack") }
 		json        PortraitStories();              // { portrait pack id: first linking story pack's name }
 		std::vector<std::string> NewerApiPacks();   // packs left out: their pack.json "api" is above kApiVersion
-		json        CheckRequirements(const std::string& a_script, const json& a_list, const std::map<std::string, RE::Actor*>& a_roles);
+		// a_readFlag: how a flag condition reads its flag (a replay's own flags, ReplayRules.h); empty: the saved flags
+		json        CheckRequirements(const std::string& a_script, const json& a_list, const std::map<std::string, RE::Actor*>& a_roles,
+			const std::function<std::int32_t(const std::string&)>& a_readFlag = {});
 		bool        IsFollower(RE::Actor* a_actor);
 		bool        LocationIs(const RE::BGSLocation* a_loc, const std::string& a_place);   // a requires.where place: a kind ("inn") or a location id (or its children)
 		bool        PlayerWherePasses(const json& a_where);   // the player is where requires.where says

@@ -74,7 +74,8 @@ place, back in the opening scene, dressed as at the start, with the excitement r
 hint.
 
 The **Replay** tag is visible while you read the rehearsal. Your original choices and quest progress stay saved.
-You can choose different routes using the flags from the completed run, and **Finish** closes the rehearsal. **Offer replay at story end** is on by default
+You can make different choices and they play their own routes; afterwards the game keeps the choices of your first
+run. **Finish** closes the rehearsal. **Offer replay at story end** is on by default
 and can be turned off in the overlay Settings or under **OStim VN > Overlay** in the MCM.
 
 ## Controls

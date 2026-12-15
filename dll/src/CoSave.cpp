@@ -1,6 +1,7 @@
 // The flags and last choices saved with the game (SKSE co-save), with the run counter, Transform.cpp's record and
 // SceneWatch.cpp's watch poses.
 #include "ScriptsInternal.h"
+#include "ReplayRules.h"
 #include "Summon.h"
 
 namespace OSV::Scripts
@@ -159,20 +160,11 @@ namespace OSV::Scripts
 				const auto key = FoldId(k);
 				const auto it = g_flags.find(key);
 				const auto old = it == g_flags.end() ? 0 : it->second;
-				std::int32_t value = 0;
-				if (v.is_number_integer()) value = v.get<std::int32_t>();
-				else if (v.is_string()) {
-					const auto& text = v.get_ref<const std::string&>();
-					try {
-						const auto n = std::stoi(text);
-						value = (text.front() == '+' || text.front() == '-') ? old + n : n;
-					} catch (...) {
-						continue;
-					}
-				} else continue;
+				const auto value = ReplayRules::SetValue(v, old);   // the same parse as a replay's own flags
+				if (!value) continue;
 				if (touched.insert(key).second) before[k] = old;
-				g_flags[key] = value;
-				logger::info("flag {} = {}", k, value);
+				g_flags[key] = *value;
+				logger::info("flag {} = {}", k, *value);
 			}
 		}
 		if (a_notifyQuests && !before.empty()) Quests::FlagsChanged();
