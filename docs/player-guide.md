@@ -222,7 +222,7 @@ The log is `Documents\My Games\Skyrim Special Edition\SKSE\OStimVN.log`.
 | Problem | Check |
 |---|---|
 | No overlay in a scene I started myself | Intended: by default only scenes started through OStim VN (story mods) get it. In the MCM set **Show the overlay** to **Every OStim scene** (or `Show = all` in the ini) |
-| A story mod's story never plays | It may have no version for your character's and partner's sexes (the log says `sexes`). Its requirements (a follower, a quest stage, a bed nearby…) may not be met; its README says what it needs. Stories that fit show as Play buttons |
+| A story mod's story never plays | It may have no version for your character's and partner's sexes (the log says `sexes`). When a start is refused for `sexes` or `requirements`, the console (~) says which slot of the scene no one can take and why. Its requirements (a follower, a quest stage, a bed nearby…) may not be met; its README says what it needs. Stories that fit show as Play buttons |
 | Stories go back when you load an older save | That is intended: story progress is kept in your save |
 | No overlay at all | Was the scene started by a story mod (or is `Show = all` set)? Is the player in the scene? Are Magelight UI and OStim new enough? Is `OStimVN.dll` loaded (the log exists)? |
 | OStim refuses to start a scene | OStim's "intended sex only" setting and the scene's actors; this is OStim's own rule |

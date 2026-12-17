@@ -58,6 +58,7 @@ osv_test(camera-zoom osv-camera-zoom-test CameraZoom.cpp)
 osv_test(destination-route osv-destination-route-test DestinationRoute.cpp)
 osv_test(key-codes osv-key-codes-test KeyCodes.cpp)
 osv_test(pov-head osv-pov-head-test PovHead.cpp)
+osv_test(refusal-detail osv-refusal-detail-test RefusalDetail.cpp)
 osv_test(pov-aim osv-pov-aim-test PovAim.cpp)
 osv_test(load-guard osv-load-guard-test LoadGuard.cpp)
 

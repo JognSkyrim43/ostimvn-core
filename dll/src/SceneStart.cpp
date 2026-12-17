@@ -87,6 +87,8 @@ namespace OSV::Scene
 
 	void DestinationRefused(const std::string& a_script, const std::string& a_questRun, const std::string& a_why)
 	{
+		// every StartScript / StartAtDestination refusal (OSVCall start too): the detail of "sexes" / "requirements"
+		Scripts::ReportRefusal(a_script, a_why, true);
 		if (a_questRun.empty()) return;
 		// a Papyrus native (VM thread): Quests' start state and the backoff are the game thread's
 		SKSE::GetTaskInterface()->AddTask([a_script, a_questRun, a_why, notice = RefusalNoticeFor(a_why)] {

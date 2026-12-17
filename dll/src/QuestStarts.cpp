@@ -170,12 +170,20 @@ namespace OSV::Quests
 			if (isCurrent) subtitles->RemoveSubtitle(actor.get());
 		}
 
+		// a_version: the version whose check gave a_reason; for "sexes" / "requirements" its detail (which slot no actor can
+		// take) goes to the log and the console, and the default notice names that slot
 		void RefuseStart(const StartDef& a_start, RE::Actor* a_actor, const std::string& a_name,
-			const std::string& a_reason, std::uint64_t a_generation)
+			const std::string& a_reason, std::uint64_t a_generation, const std::string& a_version = {})
 		{
+			// an event start (on) refuses quietly: its detail goes to the log only
+			const auto brief = a_version.empty() ? std::string() : Scripts::ReportRefusal(a_version, a_reason, a_start.on.empty());
 			if (!a_start.on.empty()) return;
 			const std::string text = a_start.refuse.empty() ? "Not now." : a_start.refuse;
 			if (!a_start.dialogueRefusals) {
+				if (a_start.refuse.empty() && !brief.empty()) {
+					Notify(a_name + ": Not now: " + brief + " (details: console ~)");
+					return;
+				}
 				const auto reason = a_start.refuse.empty() && !a_reason.empty() && a_reason != "busy" ? " (" + a_reason + ")" : "";
 				Notify(a_name + ": " + text + reason);
 				return;
@@ -878,7 +886,7 @@ namespace OSV::Quests
 		{
 			StartDef start;
 			RE::ActorHandle actor;
-			std::string who, firstWhy, story;
+			std::string who, firstWhy, firstVersion, story;
 			std::size_t next = 0;
 			std::deque<std::string> versions;
 			std::vector<StoryOption> fit;
@@ -903,7 +911,7 @@ namespace OSV::Quests
 					const auto why = t.firstWhy.empty() ? "the actor is gone" : t.firstWhy;
 					logger::info("quests: no story of '{}' can play now: {}", st.id, why);
 					Summon::Finish(t.summons, false);
-					RefuseStart(st, actor.get(), t.who, why, t.generation);
+					RefuseStart(st, actor.get(), t.who, why, t.generation, t.firstVersion);
 				} else if (st.menu && t.fit.size() > 1) ShowMenu(st, t.actor, std::move(t.fit), t.generation, std::move(t.summons));
 				else PlayOption(st, t.fit[0], t.actor, t.generation, t.launch, std::move(t.summons));
 				return;
@@ -941,7 +949,10 @@ namespace OSV::Quests
 							"no available opening scene matches the cast (" + why + ")" : why;
 						logger::warn("summon: start '{}': story '{}' cannot play: {}", t.start.id, option.version, reason);
 					}
-					if (t.firstWhy.empty()) t.firstWhy = why;
+					if (t.firstWhy.empty()) {
+						t.firstWhy = why;
+						t.firstVersion = option.version;
+					}
 				}
 				TryNextStory(a_check);
 			}, RE::BSFixedString(version), cast);

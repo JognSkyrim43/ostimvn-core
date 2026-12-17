@@ -361,6 +361,19 @@ namespace OSV::Scenes
 		return out;
 	}
 
+	std::optional<std::vector<SlotNeeds>> SlotNeedsOf(const std::string& a_sceneId)
+	{
+		if (!g_ready.load()) return std::nullopt;
+		std::scoped_lock l(g_lock);
+		const auto it = g_sceneSlots.find(Lower(a_sceneId));
+		const auto types = g_slotTypes.find(Lower(a_sceneId));
+		if (it == g_sceneSlots.end() || types == g_slotTypes.end() || types->second.size() != it->second.size()) return std::nullopt;
+		std::vector<SlotNeeds> out;
+		for (std::size_t i = 0; i < it->second.size(); ++i)
+			out.push_back({ types->second[i], it->second[i].sex, { it->second[i].requirements.begin(), it->second[i].requirements.end() } });
+		return out;
+	}
+
 	PoseClass::Pose PoseOf(const std::string& a_sceneId)
 	{
 		if (!g_ready.load()) return PoseClass::Pose::Unknown;
@@ -521,6 +534,28 @@ namespace OSV::Scenes
 			if (kw && a_actor->HasKeyword(kw)) return "npc";
 		}
 		return {};
+	}
+
+	std::optional<bool> ActorMeets(RE::Actor* a_actor, const std::string& a_requirement)
+	{
+		if (!a_actor) return true;   // OStim: a null actor meets every requirement
+		EnsureTypes();
+		const auto dh = RE::TESDataHandler::GetSingleton();
+		const auto schlonged = dh ? dh->LookupForm<RE::BGSPerk>(0xEDD, "OStim.esp") : nullptr;   // OStimSchlongifiedCondition
+		std::scoped_lock l(g_typeLock);
+		const auto it = g_requirements.find(Lower(a_requirement));
+		if (it == g_requirements.end()) return false;   // no actor property gives it: never in the set
+		// OStim's ActorPropertyList::get: the first entry (highest perk level) whose conditions hold, else false
+		std::optional<bool> unsure;   // the schlong entry's value, when it read false here but might hold in OStim's check
+		for (const auto& e : it->second) {
+			if (e.perk->perkConditions.IsTrue(a_actor, a_actor)) {
+				if (unsure && *unsure != e.meets) return std::nullopt;
+				return e.meets;
+			}
+			if (e.perk == schlonged && !unsure) unsure = e.meets;
+		}
+		if (unsure && *unsure) return std::nullopt;
+		return false;
 	}
 
 	bool FitsSceneActors(const std::string& a_sceneId, const std::vector<RE::Actor*>& a_actors,

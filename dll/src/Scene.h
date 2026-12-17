@@ -34,6 +34,7 @@ namespace OSV
 		void RevertSeatChair();
 		void SeatChairLoaded();
 		void RestoreWatchPoses();
+		bool UnrestrictedNavigation();                    // OStim's MCM setting: only the actor types limit scenes
 		bool IntendedSexOnly();                           // OStim's MCM setting: actors only take slots of their own sex
 		// the actor's sex as OStim fills slots (Trait/Condition.cpp ActorCondition::create): 'M', 'F', or 'B' (both: a
 		// female with a schlong while OStim's "futa uses male role" is on). In the running player thread from OStim's own

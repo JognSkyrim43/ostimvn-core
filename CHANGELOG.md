@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.18.0 (unreleased)
+
+Refusals
+- A start refused for `sexes` or `requirements` now says why: the console and OStimVN.log list the start scene, each slot and which actors fit it, and name the slot no one can take. `OSVCall check` prints the same.
+- A quest start's default notice names that slot, e.g. `Lydia: Not now: slot 1 of <scene> is for a male actor (details: console ~)`. A start with its own refusal text keeps it.
+
 ## 0.17.0
 
 Crash fix
