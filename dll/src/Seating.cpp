@@ -1,6 +1,7 @@
 // Binding a script's cast to actors, choosing the version of a story that fits them, and the actor order for
 // OStim's slots (the pairing, setup.dominant and setup.positions; tools/test-seating.js mirrors it).
 #include "ScriptsInternal.h"
+#include "RefusalDetail.h"
 
 namespace OSV::Scripts
 {
@@ -397,6 +398,129 @@ namespace OSV::Scripts
 		}
 	}
 
+	namespace
+	{
+		// The detail of the last new-thread Choose refused for "sexes" or "requirements", per asked id (resolved), until a
+		// refusal reports it (ReportRefusal) or a later Choose for that id passes. CheckScript is polled by mods, so
+		// the check itself prints nothing.
+		struct Refusal
+		{
+			std::string              why, brief;
+			std::vector<std::string> lines;
+		};
+		std::mutex                      g_refusalLock;
+		std::map<std::string, Refusal> g_refusals;
+
+		std::string NameOf(RE::Actor* a_actor)
+		{
+			if (!a_actor) return "None";
+			const char* n = a_actor->GetDisplayFullName();
+			std::string name = n && *n ? n : fmt::format("{:08X}", a_actor->GetFormID());
+			return a_actor->IsPlayerRef() ? name + " [player]" : name;
+		}
+
+		// What OStim VN can tell of why no order of a_actors starts a_version (CheckCore order: the pairing, then the
+		// start scene's slots). Only what was checked is claimed; a requirement the DLL can't read is "not checked".
+		Refusal Diagnose(const Loaded& a_st, const std::string& a_asked, const std::string& a_version, const std::vector<RE::Actor*>& a_actors,
+			const WhoMap& a_who, const std::string& a_why)
+		{
+			Refusal out{ a_why, {}, {} };
+			const auto& sc = a_st.all[a_version];
+			const auto  start = StartSceneOf(a_st, a_version);
+			std::vector<std::string> names;
+			std::vector<RefusalDetail::Actor> actors;
+			for (const auto a : a_actors) {
+				names.push_back(NameOf(a));
+				const auto it = a_who.find(a);
+				actors.push_back({ NameOf(a), it != a_who.end() ? it->second.type : std::string(), it != a_who.end() ? it->second.sex : 'M', {} });
+			}
+			const auto story = a_version == a_asked ? "'" + a_version + "'" : "'" + a_asked + "' (version '" + a_version + "')";
+			out.lines.push_back(fmt::format("{} can't start with {}: {}", story, RefusalDetail::Join(names), a_why));
+			const bool sexOnly = Scene::IntendedSexOnly();
+			const bool free = Scene::UnrestrictedNavigation();
+			RefusalDetail::Result r;
+			// "sexes" from the story's own pairing (the types and sexes it is written for)
+			const auto pairing = PairingOf(sc);
+			bool       pairingFails = false;
+			std::vector<RefusalDetail::Slot> pslots;
+			if (a_why == "sexes" && !pairing.empty()) {
+				for (const auto& p : pairing) pslots.push_back({ p.type, p.sex, {} });
+				std::vector<std::vector<RefusalDetail::Check>> checks;
+				if (pslots.size() == actors.size()) {
+					for (const auto& s : pslots) {
+						auto& row = checks.emplace_back();
+						for (const auto& a : actors) row.push_back(RefusalDetail::CheckOne(s, a, { true, false }));
+					}
+					pairingFails = !RefusalDetail::Assignable(checks, true);
+				} else pairingFails = true;
+			}
+			const auto sceneName = Scene::SceneName(start);
+			if (pairingFails) {
+				out.lines.push_back("The story's pairing (the types and sexes it is written for) doesn't take these actors:");
+				r = RefusalDetail::Diagnose(pslots, actors, { true, false }, "pairing slot", "", false);
+			} else if (const auto needs = Scenes::SlotNeedsOf(start); needs) {
+				std::set<std::string> reqs;
+				std::vector<RefusalDetail::Slot> slots;
+				for (const auto& n : *needs) {
+					slots.push_back({ n.type, n.sex, n.requirements });
+					reqs.insert(n.requirements.begin(), n.requirements.end());
+				}
+				for (std::size_t i = 0; i < a_actors.size(); ++i)
+					for (const auto& q : reqs) actors[i].meets[q] = Scenes::ActorMeets(a_actors[i], q);
+				out.lines.push_back(fmt::format("Start scene {}{}. OStim: intended sex only {}{}", start, sceneName.empty() ? "" : " ('" + sceneName + "')",
+					sexOnly ? "on" : "off", free ? ", unrestricted navigation on (only types count)" : ""));
+				r = RefusalDetail::Diagnose(slots, actors, { sexOnly && !free, !free }, "slot", start, a_why == "requirements");
+			} else {
+				out.lines.push_back(fmt::format("Start scene {}: OStim VN can't read its slots (no scene file, or the scene files are not read yet)", start));
+				r.lines.push_back("Actors: " + RefusalDetail::Join(names));
+				r.brief = a_why == "requirements" ? "OStim refused " + start + " (its own actor check)" : "the actors don't fit " + start;
+				r.lines.push_back("=> " + r.brief);
+			}
+			out.lines.insert(out.lines.end(), r.lines.begin(), r.lines.end());
+			out.brief = std::move(r.brief);
+			return out;
+		}
+
+		void NoteRefusal(const Loaded& a_st, const std::string& a_asked, const std::string& a_version, const std::vector<RE::Actor*>& a_actors,
+			const WhoMap& a_who, const std::string& a_why)
+		{
+			if (a_why != "sexes" && a_why != "requirements") {
+				std::scoped_lock l(g_refusalLock);
+				if (a_why.empty()) g_refusals.erase(a_asked);
+				return;
+			}
+			auto r = Diagnose(a_st, a_asked, a_version, a_actors, a_who, a_why);
+			std::scoped_lock l(g_refusalLock);
+			if (g_refusals.size() > 64) g_refusals.clear();
+			g_refusals[a_asked] = std::move(r);
+		}
+	}
+
+	std::string ReportRefusal(const std::string& a_id, const std::string& a_why, bool a_console)
+	{
+		if (a_why != "sexes" && a_why != "requirements") return {};
+		Refusal r;
+		try {
+			const auto key = State()->ids.Resolve(a_id);
+			std::scoped_lock l(g_refusalLock);
+			const auto it = g_refusals.find(key);
+			if (it == g_refusals.end() || it->second.why != a_why) return {};
+			r = std::move(it->second);
+			g_refusals.erase(it);
+		} catch (const std::exception& e) {
+			logger::error("refusal of {}: {}", a_id, e.what());
+			return {};
+		}
+		for (const auto& line : r.lines) logger::warn("refusal: {}", line);
+		if (a_console)
+			if (const auto tasks = SKSE::GetTaskInterface())
+				tasks->AddTask([lines = r.lines] {
+					if (const auto con = RE::ConsoleLog::GetSingleton())
+						for (const auto& line : lines) con->Print("OStim VN: %s", line.c_str());
+				});
+		return r.brief;
+	}
+
 	static Pick ChooseFor(const std::string& a_id, const std::vector<RE::Actor*>& a_actors, CastUse a_use, const RoleMap* a_roles,
 		const std::set<std::string>* a_except, bool a_exactVersion = false)
 	{
@@ -415,7 +539,8 @@ namespace OSV::Scripts
 				for (const auto& v : *a_except) except.insert(st->ids.Resolve(v));
 				std::erase_if(cands, [&](const std::string& c) { return except.contains(c); });
 			}
-			Eval       best;
+			Eval        best;
+			std::string bestId;   // the version that gave best's reason
 			const auto who = WhoOf(a_actors);   // types and sexes, once (perk conditions per actor)
 			// each version in file order, tried in full (every order of the actors, for a new thread) before the next. First
 			// with the game sexes; then, when an actor may take either sex's slot in OStim (futa), with that too.
@@ -443,8 +568,14 @@ namespace OSV::Scripts
 							e = { "scenes", 3, {}, {} };
 						}
 					}
-					if (e.why.empty()) return remember(c, std::move(e));
-					if (e.stage > best.stage) best = std::move(e);
+					if (e.why.empty()) {
+						if (starting) NoteRefusal(*st, id, c, a_actors, who, "");
+						return remember(c, std::move(e));
+					}
+					if (e.stage > best.stage) {
+						best = std::move(e);
+						bestId = c;
+					}
 				}
 			}
 			const auto player = RE::PlayerCharacter::GetSingleton();
@@ -453,6 +584,7 @@ namespace OSV::Scripts
 					auto e = Evaluate(*st, c, { player }, who, CastUse::Starting, both, nullptr);
 					if (e.why.empty()) return remember(c, std::move(e));
 				}
+			if (starting && !bestId.empty()) NoteRefusal(*st, id, bestId, a_actors, who, best.why);
 			return { "", {}, best.why.empty() ? std::string("unknown-script") : best.why, {} };
 		} catch (const std::exception& e) {
 			logger::error("script {}: {} (a field of an unexpected type?): it can't play", a_id, e.what());

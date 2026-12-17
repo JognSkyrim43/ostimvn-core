@@ -252,6 +252,17 @@ own Play button. For a story with versions the reason is the one of the version 
 count, then sexes, then the rest). OStim's "intended sex only" setting no longer decides: versions are checked against
 the scenes' slots either way. Every failure is also logged to `OStimVN.log`. Compare reasons with `==` (Papyrus ignores case; the game may hand back `"Scenes"`).
 
+**Why `sexes` or `requirements`.** The reason key stays one word. When a start is refused for one of these two (a quest
+start, `StartScript`, `OSVCall start`), OStim VN also prints a few lines to the console (`OStim VN: ...`) and to
+`OStimVN.log`: the start scene, each actor (type, sex as OStim counts it), each slot (type, intended sex, the actor
+requirements of the slot and its actions) with which actors fit it and why the others don't (wrong type, wrong sex,
+lacks `mouth`...), and one line that names the slot no actor can take. `OSVCall check <id>` prints the same lines.
+`CheckScript` alone prints nothing (mods poll it). The actor requirements are mirrored from OStim's `actor properties`
+files. A requirement that hangs on OStim's schlong check can't be read outside OStim's own check; the lines say "not
+checked" for it and never name it as the cause. When nothing explains OStim's refusal, they say so. A quest start's
+default notice names that slot: `Lydia: Not now: slot 1 of <scene id> is for a male actor (details: console ~)`; a
+start with its own `refuse` text keeps it.
+
 **Another mod's animations.** A beat can use any pack's scene. Give it a `fallback` (a base OStim scene, or a list) for
 players without that pack. On the first game load the DLL swaps in the first installed fallback. A beat without one
 keeps the current scene. A new thread starts with the first available story scene or lets OStim pick its opening
@@ -468,7 +479,7 @@ thread:
 
 | Question | From | OStim VN |
 |---|---|---|
-| "Add actors?" (a list of nearby people), "Who do you want to be?" | OStim | skipped: `StartScript` and `OSVTest` always give a starting scene the actors fulfil (`CheckScript` says `"requirements"` otherwise) |
+| "Add actors?" (a list of nearby people), "Who do you want to be?" | OStim | skipped: `StartScript` and `OSVTest` always give a starting scene the actors fulfil (`CheckScript` says `"requirements"` otherwise; the console says which slot, section 4 "Why `sexes` or `requirements`") |
 | "Use bed?", furniture choice | OStim | skipped: `StartScript` sets the furniture or turns it off |
 | "Configure Scene" (intent and roles), AI evaluation, undressing, narration, AI actions in the scene (position, pace, intent, stop, join) | OStimNet for SkyrimNet | every OStim VN thread carries the metadata `ostimnet:ignore`. OStimNet doesn't read it yet; until it does it treats the thread like any other. Its window's Cancel leaves the thread to OStim VN; any other choice hands it to OStimNet's AI |
 

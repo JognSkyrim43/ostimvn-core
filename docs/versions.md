@@ -44,7 +44,9 @@ nothing about pairings goes inside a beat. Authors write the versions they want;
   takes the group: the main script and its versions, in file order, main first. Each version is tried in full before
   the next: the actors in every order that fits its seated `pairing` and its first scene's slots (`*` fits both
   sexes), ranked dom / sub first, then `positions`, then the given order, and accepted by OStim's own start check.
-  The first version with such an order plays. Otherwise the check reason is `"sexes"` (or `"requirements"`).
+  The first version with such an order plays. Otherwise the check reason is `"sexes"` (or `"requirements"`); a refused
+  start prints which slot no actor can take, and why, to the console and the log (`docs/api.md`, "Why `sexes` or
+  `requirements`").
 - **Sexes as OStim fills slots** (OStim `Trait/Condition.cpp`): male = `M`; female = `F`; a female that OStim lets take
   male slots ("futa uses male role" on, SoS or TNG installed, the actor counted as having one) fits both. The choice
   first tries the game sexes, then counts such actors as either. In a running thread the DLL uses OStim's own actor

@@ -290,6 +290,8 @@ namespace OSV::Test
 			RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> cb{ new Callback([fn, a_arg](const Var& r) {
 				std::string v = r.IsString() ? "\"" + std::string(r.GetString()) + "\"" : r.IsInt() ? std::to_string(r.GetSInt()) : r.IsBool() ? (r.GetBool() ? "true" : "false") : "(none)";
 				Print(fn + "(" + a_arg + ") = " + v);
+				// OSVCall check: the detail of a "sexes" / "requirements" answer (a start's refusal prints its own)
+				if (r.IsString() && fn.starts_with("CheckScript")) Scripts::ReportRefusal(a_arg, std::string(r.GetString()), true);
 			}) };
 			const auto args = RE::MakeFunctionArguments(RE::BSFixedString(a_arg), std::move(a_args)...);
 			if (!vm->DispatchStaticCall("OStimVN", a_fn, args, cb)) Print(fn + ": could not call it (is OStimVN.pex installed?)");

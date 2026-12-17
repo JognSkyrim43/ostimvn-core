@@ -70,6 +70,10 @@ namespace OSV
 		std::optional<Pick> LastPick(const std::string& a_version);
 		// the cast bound to the actors in their order (a dev test, or a thread without a carried binding)
 		std::map<std::string, RE::Actor*> Roles(const std::string& a_id, const std::vector<RE::Actor*>& a_actors);
+		// A refused start's detail ("sexes" / "requirements" only): the last new-thread Choose for a_id that gave a_why noted which
+		// slot of the start scene (or of the pairing) no actor can take and why. Taken once: logged (warn), printed to the
+		// console when a_console. Returns the one-line reason for a notification, or "" when there is none for a_why.
+		std::string ReportRefusal(const std::string& a_id, const std::string& a_why, bool a_console);
 		// "" or the failing requirement's key (Choose(...).why)
 		std::string Check(const std::string& a_id, const std::vector<RE::Actor*>& a_actors, bool a_newThread = false);
 		std::string CheckVersion(const std::string& a_versionId, const std::vector<RE::Actor*>& a_actors);   // that version only, slots as they are

@@ -1049,6 +1049,7 @@ namespace OSV::Scene
 	}
 
 	bool IntendedSexOnly() { return g_thread && g_thread->IsIntendedSexOnly(); }
+	bool UnrestrictedNavigation() { return g_thread && g_thread->IsUnrestrictedNavigation(); }
 
 	std::string SceneSpelling(const std::string& a_sceneId)
 	{
